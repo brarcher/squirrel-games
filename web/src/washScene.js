@@ -1,0 +1,1394 @@
+import { SQUIRREL_ZONES } from "./constants.js";
+import { getCurrentStep, getStepProgress } from "./state.js";
+
+/**
+ * Interactive 2D cartoon canvas for the poor owner's backyard squirrel wash.
+ * Handles pointer/touch interaction, tool rendering, squirrel expressions,
+ * dirt/bubbles/water/styling visuals, and celebratory particles.
+ */
+export class WashScene {
+  constructor(canvas, callbacks = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.callbacks = callbacks;
+
+    this.time = 0;
+    this.squirrelCenter = { x: 455, y: 282 };
+    this.squirrelScale = 128;
+
+    this.pointer = {
+      x: 455,
+      y: 282,
+      inside: false,
+      down: false,
+    };
+
+    this.particles = [];
+    this.floatingTexts = [];
+    this.idleTimer = 0;
+    this.spookAnim = null;
+    this.celebrateAnim = null;
+
+    this._bindPointerEvents();
+  }
+
+  _bindPointerEvents() {
+    const getPos = (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      const scaleX = this.canvas.width / rect.width;
+      const scaleY = this.canvas.height / rect.height;
+      return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY,
+      };
+    };
+
+    this.canvas.addEventListener("pointerdown", (e) => {
+      this.canvas.setPointerCapture(e.pointerId);
+      const pos = getPos(e);
+      this.pointer.x = pos.x;
+      this.pointer.y = pos.y;
+      this.pointer.inside = true;
+      this.pointer.down = true;
+      this.idleTimer = 0;
+      if (this.callbacks.onPointerDown) {
+        this.callbacks.onPointerDown(pos);
+      }
+    });
+
+    this.canvas.addEventListener("pointermove", (e) => {
+      const pos = getPos(e);
+      this.pointer.x = pos.x;
+      this.pointer.y = pos.y;
+      this.pointer.inside = true;
+      if (this.pointer.down) {
+        this.idleTimer = 0;
+      }
+    });
+
+    const release = () => {
+      this.pointer.down = false;
+    };
+    this.canvas.addEventListener("pointerup", release);
+    this.canvas.addEventListener("pointercancel", release);
+    this.canvas.addEventListener("pointerleave", () => {
+      this.pointer.inside = false;
+      this.pointer.down = false;
+    });
+  }
+
+  getNormalizedPointer() {
+    return {
+      nx: (this.pointer.x - this.squirrelCenter.x) / this.squirrelScale,
+      ny: (this.pointer.y - this.squirrelCenter.y) / this.squirrelScale,
+    };
+  }
+
+  isPointerNearSquirrel() {
+    if (!this.pointer.inside) return false;
+    const { nx, ny } = this.getNormalizedPointer();
+    return Math.hypot(nx, ny) <= 1.25;
+  }
+
+  spawnToolParticles(stepId, dryMode, styleMode) {
+    const x = this.pointer.x;
+    const y = this.pointer.y;
+
+    if (stepId === "wet" || stepId === "rinse") {
+      for (let i = 0; i < 2; i++) {
+        this.particles.push({
+          kind: "drop",
+          x: x - 12 + (Math.random() - 0.5) * 30,
+          y: y + 8 + Math.random() * 10,
+          vx: (Math.random() - 0.5) * 40,
+          vy: 120 + Math.random() * 70,
+          r: 4 + Math.random() * 3.5,
+          life: 0.45,
+          maxLife: 0.45,
+          color: stepId === "rinse" ? "#74d4ff" : "#4ea8de",
+        });
+      }
+    } else if (stepId === "shampoo") {
+      this.particles.push({
+        kind: "blob",
+        x: x + (Math.random() - 0.5) * 20,
+        y: y + 6,
+        vx: (Math.random() - 0.5) * 25,
+        vy: 30 + Math.random() * 25,
+        r: 6 + Math.random() * 4,
+        life: 0.4,
+        maxLife: 0.4,
+        color: "#fff8f0",
+      });
+    } else if (stepId === "scrub") {
+      for (let i = 0; i < 2; i++) {
+        this.particles.push({
+          kind: "bubble",
+          x: x + (Math.random() - 0.5) * 34,
+          y: y + (Math.random() - 0.5) * 34,
+          vx: (Math.random() - 0.5) * 45,
+          vy: -40 - Math.random() * 45,
+          r: 5 + Math.random() * 7,
+          life: 0.8,
+          maxLife: 0.8,
+          color: "#ffffff",
+        });
+      }
+    } else if (stepId === "dry") {
+      if (dryMode === "towel") {
+        this.particles.push({
+          kind: "puff",
+          x: x + (Math.random() - 0.5) * 24,
+          y: y + (Math.random() - 0.5) * 24,
+          vx: (Math.random() - 0.5) * 30,
+          vy: -25,
+          r: 7,
+          life: 0.35,
+          maxLife: 0.35,
+          color: "rgba(255,255,255,0.7)",
+        });
+      } else {
+        const fast = dryMode === "dryer_high";
+        this.particles.push({
+          kind: "wind",
+          x: x + 22,
+          y: y + (Math.random() - 0.5) * 26,
+          vx: fast ? 260 : 140,
+          vy: (Math.random() - 0.5) * 35,
+          r: fast ? 26 : 16,
+          life: 0.28,
+          maxLife: 0.28,
+          color: fast ? "#ffb703" : "#90e0ef",
+        });
+      }
+    } else if (stepId === "style") {
+      this.particles.push({
+        kind: "star",
+        x: x + (Math.random() - 0.5) * 34,
+        y: y + (Math.random() - 0.5) * 34,
+        vx: (Math.random() - 0.5) * 45,
+        vy: -45 - Math.random() * 35,
+        r: 6 + Math.random() * 4,
+        life: 0.65,
+        maxLife: 0.65,
+        color: styleMode === "gel" ? "#48cae4" : "#ffd166",
+      });
+    }
+  }
+
+  triggerStepCelebration(text) {
+    const { x, y } = this.squirrelCenter;
+    for (let i = 0; i < 16; i++) {
+      const ang = (Math.PI * 2 * i) / 16;
+      this.particles.push({
+        kind: "star",
+        x,
+        y: y - 15,
+        vx: Math.cos(ang) * (90 + Math.random() * 70),
+        vy: Math.sin(ang) * (90 + Math.random() * 70) - 35,
+        r: 7 + Math.random() * 4,
+        life: 0.85,
+        maxLife: 0.85,
+        color: i % 2 === 0 ? "#ffd166" : "#72efdd",
+      });
+    }
+    this.floatingTexts.push({
+      text,
+      x,
+      y: y - 115,
+      vy: -36,
+      life: 1.35,
+      maxLife: 1.35,
+      color: "#2b593f",
+    });
+  }
+
+  triggerWashComplete(squirrel, rewardText) {
+    this.celebrateAnim = { squirrel, timer: 0, duration: 1.5 };
+    const { x, y } = this.squirrelCenter;
+    for (let i = 0; i < 28; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 80 + Math.random() * 140;
+      this.particles.push({
+        kind: i % 3 === 0 ? "bubble" : "star",
+        x,
+        y: y - 20,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 60,
+        r: 6 + Math.random() * 6,
+        life: 1.2,
+        maxLife: 1.2,
+        color: ["#ffd166", "#ff8fab", "#72efdd", "#90e0ef"][i % 4],
+      });
+    }
+    this.floatingTexts.push({
+      text: rewardText,
+      x,
+      y: y - 125,
+      vy: -32,
+      life: 1.9,
+      maxLife: 1.9,
+      color: "#7f4f24",
+    });
+  }
+
+  triggerSpookExit(squirrel) {
+    this.spookAnim = { squirrel, timer: 0, duration: 1.1 };
+    this.floatingTexts.push({
+      text: "EEK! Too loud!",
+      x: this.squirrelCenter.x,
+      y: this.squirrelCenter.y - 110,
+      vy: -42,
+      life: 1.3,
+      maxLife: 1.3,
+      color: "#c1121f",
+    });
+  }
+
+  update(dt) {
+    this.time += dt;
+    if (!this.pointer.down) {
+      this.idleTimer += dt;
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.kind === "drop") {
+        p.vy += 320 * dt;
+      }
+    }
+
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const f = this.floatingTexts[i];
+      f.life -= dt;
+      f.y += f.vy * dt;
+      if (f.life <= 0) {
+        this.floatingTexts.splice(i, 1);
+      }
+    }
+
+    if (this.spookAnim) {
+      this.spookAnim.timer += dt;
+      if (this.spookAnim.timer >= this.spookAnim.duration) {
+        this.spookAnim = null;
+      }
+    }
+
+    if (this.celebrateAnim) {
+      this.celebrateAnim.timer += dt;
+      if (this.celebrateAnim.timer >= this.celebrateAnim.duration) {
+        this.celebrateAnim = null;
+      }
+    }
+  }
+
+  render(session, queue) {
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. Sunny backyard setting (poor owner starting outdoors with worn tub)
+    this._drawBackyardBackground(ctx, w, h);
+
+    // 2. Waiting squirrels sitting on a wooden log on the left
+    this._drawWaitingQueue(ctx, queue);
+
+    // 3. Back half of the worn clawfoot tub + water
+    this._drawTubBack(ctx);
+
+    // 4. Squirrel in tub (active session, celebrating, or leaping away spooked)
+    if (this.spookAnim) {
+      const t = this.spookAnim.timer / this.spookAnim.duration;
+      const jumpX = this.squirrelCenter.x + t * 340;
+      const jumpY = this.squirrelCenter.y - Math.sin(t * Math.PI) * 180;
+      this._drawCartoonSquirrel(ctx, this.spookAnim.squirrel, null, {
+        x: jumpX,
+        y: jumpY,
+        scale: this.squirrelScale * 0.92,
+        expression: "spooked",
+        rotation: t * 0.55,
+      });
+    } else if (this.celebrateAnim) {
+      const hop = Math.abs(Math.sin(this.celebrateAnim.timer * 10)) * 22;
+      this._drawCartoonSquirrel(ctx, this.celebrateAnim.squirrel, null, {
+        x: this.squirrelCenter.x,
+        y: this.squirrelCenter.y - hop,
+        scale: this.squirrelScale,
+        expression: "happy",
+        sparkleClean: true,
+        finishedStyle: this.celebrateAnim.squirrel._lastStyle || "comb",
+      });
+    } else if (session) {
+      this._drawActiveSquirrel(ctx, session);
+    } else {
+      this._drawEmptyTubPrompt(ctx);
+    }
+
+    // 5. Front half of worn tub (with cute metal patch!)
+    this._drawTubFront(ctx);
+
+    // 6. Gentle zone hint ring for younger kids if idle on a step
+    if (session && !session.completed && !session.spooked && this.idleTimer > 1.4) {
+      this._drawHintRing(ctx, session);
+    }
+
+    // 7. Particles & floating celebration labels
+    this._drawParticles(ctx);
+    this._drawFloatingTexts(ctx);
+
+    // 8. Cartoon cursor tool when hovering over wash area with an active squirrel
+    if (session && !session.completed && !session.spooked && this.pointer.inside) {
+      const step = getCurrentStep(session);
+      if (step) {
+        this._drawToolAtPointer(ctx, step.id, session.dryMode, session.styleMode);
+      }
+    }
+  }
+
+  _drawBackyardBackground(ctx, w, h) {
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, 260);
+    sky.addColorStop(0, "#a8e0ff");
+    sky.addColorStop(1, "#e5f6ff");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, 260);
+
+    // Friendly sun + clouds
+    ctx.fillStyle = "#ffe169";
+    ctx.beginPath();
+    ctx.arc(825, 62, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    this._drawCloud(ctx, 140 + Math.sin(this.time * 0.25) * 14, 68, 0.9);
+    this._drawCloud(ctx, 640 + Math.cos(this.time * 0.2) * 12, 54, 0.78);
+
+    // Backyard wooden fence (humble worn-plank look)
+    const fenceTop = 148;
+    const fenceBottom = 328;
+    const plankW = 54;
+    for (let x = 0; x < w; x += plankW) {
+      const shade = (Math.floor(x / plankW) % 3) * 8;
+      ctx.fillStyle = `rgb(${214 - shade}, ${178 - shade}, ${134 - shade})`;
+      ctx.strokeStyle = "#8a623c";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 2, fenceBottom);
+      ctx.lineTo(x + 2, fenceTop + 14);
+      ctx.lineTo(x + plankW / 2, fenceTop + (x % 108 === 0 ? 4 : 0));
+      ctx.lineTo(x + plankW - 2, fenceTop + 14);
+      ctx.lineTo(x + plankW - 2, fenceBottom);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Horizontal fence rail
+    ctx.fillStyle = "#c29463";
+    ctx.fillRect(0, 212, w, 16);
+    ctx.strokeStyle = "#8a623c";
+    ctx.strokeRect(0, 212, w, 16);
+
+    // Hand-painted cardboard sign nailed to fence (poor owner charm!)
+    ctx.save();
+    ctx.translate(760, 178);
+    ctx.rotate(0.05);
+    ctx.fillStyle = "#d9b382";
+    ctx.strokeStyle = "#5c3d22";
+    ctx.lineWidth = 3;
+    this._roundRect(ctx, -78, -32, 156, 62, 6);
+    ctx.fill();
+    ctx.stroke();
+    // Little nails
+    ctx.fillStyle = "#55606e";
+    ctx.beginPath();
+    ctx.arc(-66, -20, 3.5, 0, Math.PI * 2);
+    ctx.arc(66, -20, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#452815";
+    ctx.textAlign = "center";
+    ctx.font = '800 16px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+    ctx.fillText("SQUIRREL WASH", 0, -5);
+    ctx.font = '700 13px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+    ctx.fillStyle = "#7f4f24";
+    ctx.fillText("Pay in Nuts! 🌰", 0, 16);
+    ctx.restore();
+
+    // Lush green backyard grass
+    const grass = ctx.createLinearGradient(0, 322, 0, h);
+    grass.addColorStop(0, "#8ed06b");
+    grass.addColorStop(1, "#69b34c");
+    ctx.fillStyle = grass;
+    ctx.fillRect(0, 322, w, h - 322);
+
+    // Subtle grass tufts
+    ctx.strokeStyle = "#4d9136";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    const tufts = [
+      [75, 455],
+      [210, 488],
+      [705, 470],
+      [815, 410],
+      [140, 360],
+    ];
+    for (const [tx, ty] of tufts) {
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx - 6, ty - 11);
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx + 1, ty - 13);
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx + 7, ty - 10);
+      ctx.stroke();
+    }
+  }
+
+  _drawCloud(ctx, x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.beginPath();
+    ctx.arc(-28, 6, 20, 0, Math.PI * 2);
+    ctx.arc(0, -4, 26, 0, Math.PI * 2);
+    ctx.arc(28, 6, 19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawWaitingQueue(ctx, queue) {
+    // Wooden waiting log on the left
+    ctx.save();
+    ctx.fillStyle = "#9c6644";
+    ctx.strokeStyle = "#4f311c";
+    ctx.lineWidth = 3;
+    this._roundRect(ctx, 26, 378, 178, 30, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Log rings end
+    ctx.fillStyle = "#ddb892";
+    ctx.beginPath();
+    ctx.ellipse(200, 393, 9, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#3f5e2a";
+    ctx.font = '800 13px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.fillText(
+      queue.length > 0 ? `Waiting Line (${queue.length})` : "Waiting Log",
+      115,
+      428,
+    );
+
+    // Draw up to 4 waiting mini squirrels on the log
+    queue.slice(0, 4).forEach((sq, idx) => {
+      const sx = 172 - idx * 42;
+      const sy = 362 + Math.sin(this.time * 3 + idx) * 2.5;
+      this._drawMiniWaitingSquirrel(ctx, sq, sx, sy);
+    });
+    ctx.restore();
+  }
+
+  _drawMiniWaitingSquirrel(ctx, sq, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = sq.fur.outline;
+    ctx.lineWidth = 2.2;
+
+    // Fluffy tail
+    ctx.fillStyle = sq.fur.tail;
+    ctx.beginPath();
+    ctx.ellipse(-12, -2, 8, 14, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Body + head
+    ctx.fillStyle = sq.fur.body;
+    ctx.beginPath();
+    ctx.ellipse(2, 6, 10, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(5, -8, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Ear
+    ctx.beginPath();
+    ctx.arc(1, -16, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Eye
+    ctx.fillStyle = "#1f1916";
+    ctx.beginPath();
+    ctx.arc(9, -9, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tiny mud dot so you can tell they need a wash!
+    ctx.fillStyle = "#6c4829";
+    ctx.beginPath();
+    ctx.arc(1, 5, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawTubBack(ctx) {
+    const cx = this.squirrelCenter.x;
+    const tubY = 362;
+    ctx.save();
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(44, 87, 30, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(cx, 466, 200, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Worn claw feet
+    this._drawClawFoot(ctx, cx - 134, 444, -1);
+    this._drawClawFoot(ctx, cx + 134, 444, 1);
+
+    // Back rim of worn porcelain/tin tub
+    ctx.fillStyle = "#e3edf2";
+    ctx.strokeStyle = "#485460";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(cx, tubY - 12, 206, 38, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Bath water surface
+    ctx.fillStyle = "#7fd1f7";
+    ctx.beginPath();
+    ctx.ellipse(cx, tubY - 6, 192, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _drawTubFront(ctx) {
+    const cx = this.squirrelCenter.x;
+    const tubY = 362;
+    ctx.save();
+
+    // Animated water ripples
+    ctx.fillStyle = "#61c0ee";
+    ctx.beginPath();
+    ctx.moveTo(cx - 190, tubY - 4);
+    for (let x = -190; x <= 190; x += 38) {
+      const wy = Math.sin(this.time * 3 + x * 0.04) * 3;
+      ctx.lineTo(cx + x, tubY - 2 + wy);
+    }
+    ctx.lineTo(cx + 190, tubY + 22);
+    ctx.lineTo(cx - 190, tubY + 22);
+    ctx.closePath();
+    ctx.fill();
+
+    // Front tub body (slightly weathered off-white with a cute riveted metal patch!)
+    const tubGrad = ctx.createLinearGradient(cx, tubY - 12, cx, tubY + 96);
+    tubGrad.addColorStop(0, "#f7f5ee");
+    tubGrad.addColorStop(0.75, "#e6e2d5");
+    tubGrad.addColorStop(1, "#cfc9b8");
+    ctx.fillStyle = tubGrad;
+    ctx.strokeStyle = "#485460";
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 208, tubY - 10);
+    ctx.quadraticCurveTo(cx, tubY + 24, cx + 208, tubY - 10);
+    ctx.bezierCurveTo(cx + 194, tubY + 74, cx + 124, tubY + 96, cx, tubY + 96);
+    ctx.bezierCurveTo(cx - 124, tubY + 96, cx - 194, tubY + 74, cx - 208, tubY - 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cute patchwork plate on the worn tub (shows humble beginnings!)
+    ctx.save();
+    ctx.translate(cx - 88, tubY + 46);
+    ctx.rotate(0.14);
+    ctx.fillStyle = "#b8c2cc";
+    ctx.strokeStyle = "#485460";
+    ctx.lineWidth = 2.5;
+    this._roundRect(ctx, -22, -14, 44, 28, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#5c6773";
+    for (const [rx, ry] of [[-15, -8], [15, -8], [-15, 8], [15, 8]]) {
+      ctx.beginPath();
+      ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Rim highlight
+    ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 178, tubY + 3);
+    ctx.quadraticCurveTo(cx - 65, tubY + 20, cx + 40, tubY + 17);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawClawFoot(ctx, x, y, dir) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir, 1);
+    ctx.fillStyle = "#b08968";
+    ctx.strokeStyle = "#485460";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(-10, -14);
+    ctx.lineTo(10, -14);
+    ctx.lineTo(18, 14);
+    ctx.quadraticCurveTo(6, 20, -4, 12);
+    ctx.quadraticCurveTo(-14, 20, -22, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawEmptyTubPrompt(ctx) {
+    ctx.save();
+    ctx.fillStyle = "#3a4552";
+    ctx.font = '800 20px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.fillText("Waiting for the next squirrel...", this.squirrelCenter.x, 265);
+    ctx.restore();
+  }
+
+  _drawActiveSquirrel(ctx, session) {
+    const stress = session.stress;
+    const isBlowingHigh =
+      this.pointer.down &&
+      getCurrentStep(session)?.id === "dry" &&
+      session.dryMode === "dryer_high";
+
+    let expression = "normal";
+    if (stress >= 65) {
+      expression = "stressed";
+    } else if (stress >= 35) {
+      expression = "nervous";
+    } else if (this.pointer.down && this.isPointerNearSquirrel()) {
+      expression = "happy";
+    }
+
+    const shake =
+      stress >= 65
+        ? Math.sin(this.time * 48) * 5
+        : isBlowingHigh
+          ? Math.sin(this.time * 32) * 2.5
+          : 0;
+    const bob = Math.sin(this.time * 2.4) * 3;
+
+    this._drawCartoonSquirrel(ctx, session.squirrel, session, {
+      x: this.squirrelCenter.x + shake,
+      y: this.squirrelCenter.y + bob,
+      scale: this.squirrelScale,
+      expression,
+      isBlowingHigh,
+    });
+  }
+
+  _drawCartoonSquirrel(ctx, squirrel, session, opts) {
+    const {
+      x,
+      y,
+      scale,
+      expression = "normal",
+      rotation = 0,
+      isBlowingHigh = false,
+      sparkleClean = false,
+      finishedStyle = null,
+    } = opts;
+    const fur = squirrel.fur;
+
+    const wetProg = session ? getStepProgress(session, "wet") : 0;
+    const dryProg = session ? getStepProgress(session, "dry") : 1;
+    const styleProg = session ? getStepProgress(session, "style") : sparkleClean ? 1 : 0;
+    const activeStyle = finishedStyle || (session ? session.styleMode : "comb");
+
+    // Visual wetness factor (rises during wet, drops during dry)
+    const wetness = session ? Math.max(0, wetProg * (1 - dryProg)) : 0;
+    const combFluff = activeStyle === "comb" ? styleProg : 0;
+    const gelAmount = activeStyle === "gel" ? styleProg : 0;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+
+    // 1. Big bushy tail (expands extra fluffy when combed!)
+    const tailScale = 1 + combFluff * 0.22 - wetness * 0.08;
+    ctx.save();
+    ctx.translate(-0.24 * scale, 0.2 * scale);
+    ctx.scale(tailScale, tailScale);
+    if (isBlowingHigh) {
+      ctx.rotate(-0.12 + Math.sin(this.time * 25) * 0.06);
+    }
+    ctx.fillStyle = fur.tail;
+    ctx.strokeStyle = fur.outline;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0.22 * scale);
+    ctx.bezierCurveTo(
+      -0.68 * scale,
+      0.16 * scale,
+      -0.78 * scale,
+      -0.74 * scale,
+      -0.22 * scale,
+      -0.84 * scale,
+    );
+    ctx.bezierCurveTo(
+      0.12 * scale,
+      -0.9 * scale,
+      0.16 * scale,
+      -0.36 * scale,
+      0.04 * scale,
+      0.16 * scale,
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Fluffy cloud puffs along tail when combed
+    if (combFluff > 0.25) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.32)";
+      ctx.beginPath();
+      ctx.arc(-0.32 * scale, -0.46 * scale, 0.16 * scale * combFluff, 0, Math.PI * 2);
+      ctx.arc(-0.42 * scale, -0.18 * scale, 0.14 * scale * combFluff, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Inner tail curl line
+    ctx.strokeStyle = "rgba(255, 240, 220, 0.45)";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(-0.34 * scale, -0.34 * scale, 0.17 * scale, 1.8, 4.3);
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Squirrel Torso
+    ctx.fillStyle = fur.body;
+    ctx.strokeStyle = fur.outline;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.ellipse(0.02 * scale, 0.16 * scale, 0.36 * scale, 0.44 * scale, 0.04, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Soft light belly patch
+    ctx.fillStyle = fur.belly;
+    ctx.beginPath();
+    ctx.ellipse(0.12 * scale, 0.2 * scale, 0.21 * scale, 0.31 * scale, 0.06, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Cute ears (flatten back if stressed/nervous!)
+    const earTilt =
+      expression === "stressed" || expression === "spooked"
+        ? -0.58
+        : expression === "nervous"
+          ? -0.3
+          : -0.12;
+    this._drawEar(ctx, -0.08 * scale, -0.76 * scale, earTilt, scale, fur);
+    this._drawEar(ctx, 0.18 * scale, -0.78 * scale, earTilt + 0.25, scale, fur);
+
+    // 4. Head
+    ctx.fillStyle = fur.body;
+    ctx.strokeStyle = fur.outline;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.ellipse(0.1 * scale, -0.48 * scale, 0.32 * scale, 0.29 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Snout & cute cheeks
+    ctx.fillStyle = fur.belly;
+    ctx.beginPath();
+    ctx.ellipse(0.32 * scale, -0.4 * scale, 0.15 * scale, 0.11 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = fur.outline;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Little dark nose
+    ctx.fillStyle = "#322018";
+    ctx.beginPath();
+    ctx.ellipse(0.43 * scale, -0.43 * scale, 0.05 * scale, 0.038 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rosy cheek
+    ctx.fillStyle = "rgba(255, 130, 150, 0.42)";
+    ctx.beginPath();
+    ctx.ellipse(0.2 * scale, -0.35 * scale, 0.08 * scale, 0.05 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. Eyes & Mouth based on expression
+    this._drawFace(ctx, scale, expression);
+
+    // 6. Cute paws resting near tummy
+    ctx.fillStyle = fur.body;
+    ctx.strokeStyle = fur.outline;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(0.28 * scale, 0.08 * scale, 0.1 * scale, 0.07 * scale, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 7. Hair Gel spiky swoosh on head when styled with gel!
+    if (gelAmount > 0.12) {
+      ctx.save();
+      ctx.translate(0.08 * scale, -0.76 * scale);
+      ctx.scale(0.55 + gelAmount * 0.55, 0.45 + gelAmount * 0.65);
+      ctx.fillStyle = fur.body;
+      ctx.strokeStyle = fur.outline;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-26, 6);
+      ctx.lineTo(-16, -26);
+      ctx.lineTo(-2, -10);
+      ctx.lineTo(14, -34);
+      ctx.lineTo(22, -8);
+      ctx.lineTo(36, -22);
+      ctx.lineTo(28, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glossy blue gel sheen on spikes
+      ctx.strokeStyle = "rgba(114, 239, 221, 0.85)";
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-12, -18);
+      ctx.lineTo(12, -26);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 8. Wet glossy sheen overlay when wet
+    if (wetness > 0.05) {
+      ctx.fillStyle = `rgba(78, 168, 222, ${(wetness * 0.22).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(0.02 * scale, 0.16 * scale, 0.35 * scale, 0.43 * scale, 0.04, 0, Math.PI * 2);
+      ctx.ellipse(0.1 * scale, -0.48 * scale, 0.31 * scale, 0.28 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dripping water beads
+      ctx.fillStyle = `rgba(116, 212, 255, ${(wetness * 0.85).toFixed(2)})`;
+      for (let i = 0; i < 6; i++) {
+        const dropY = ((this.time * 42 + i * 31) % 70) - 35;
+        const dx = (-0.28 + i * 0.13) * scale;
+        ctx.beginPath();
+        ctx.arc(dx, dropY, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 9. Dirt patches & stuck leaves (fade away as zones are scrubbed!)
+    if (session) {
+      this._drawDirtAndLeaves(ctx, squirrel, session, scale);
+      this._drawShampooAndBubbles(ctx, session, scale);
+    }
+
+    // 10. Clean sparkles when styled / finished
+    if (styleProg > 0.45 || sparkleClean) {
+      const alpha = sparkleClean ? 1 : (styleProg - 0.45) / 0.55;
+      ctx.fillStyle = `rgba(255, 225, 105, ${alpha.toFixed(2)})`;
+      const stars = [
+        [-0.45, -0.68],
+        [0.42, -0.72],
+        [-0.58, 0.08],
+        [0.48, -0.05],
+      ];
+      stars.forEach(([sx, sy], idx) => {
+        const pulse = 0.7 + Math.sin(this.time * 5 + idx * 1.6) * 0.3;
+        this._drawFourPointStar(ctx, sx * scale, sy * scale, 10 * pulse);
+      });
+    }
+
+    // 11. Sweat drops & shock lines if stressed!
+    if (expression === "stressed" || expression === "nervous") {
+      ctx.fillStyle = "#56cfe1";
+      ctx.strokeStyle = "#1d3557";
+      ctx.lineWidth = 2;
+      const dropBob = Math.sin(this.time * 12) * 4;
+      ctx.beginPath();
+      ctx.ellipse(-0.24 * scale, -0.58 * scale + dropBob, 5, 8, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (expression === "stressed") {
+        ctx.strokeStyle = "#e63946";
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(0.36 * scale, -0.82 * scale);
+        ctx.lineTo(0.46 * scale, -0.94 * scale);
+        ctx.moveTo(0.46 * scale, -0.68 * scale);
+        ctx.lineTo(0.58 * scale, -0.74 * scale);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _drawEar(ctx, x, y, tilt, scale, fur) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.fillStyle = fur.body;
+    ctx.strokeStyle = fur.outline;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 0.1 * scale, 0.14 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = fur.ear;
+    ctx.beginPath();
+    ctx.ellipse(0, 0.01 * scale, 0.05 * scale, 0.08 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawFace(ctx, scale, expression) {
+    const ex = 0.2 * scale;
+    const ey = -0.54 * scale;
+    const blink = Math.sin(this.time * 1.1) > 0.97 && expression === "normal";
+
+    ctx.strokeStyle = "#2b1d17";
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = "round";
+
+    if (expression === "happy" || blink) {
+      // Happy squint arc eye
+      ctx.beginPath();
+      ctx.arc(ex, ey + 2, 0.065 * scale, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+    } else if (expression === "stressed" || expression === "spooked") {
+      // Wide startled cartoon eye
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(ex, ey, 0.085 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#1f1916";
+      ctx.beginPath();
+      ctx.arc(ex + 2, ey, 0.032 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (expression === "nervous") {
+      // Nervous eye + worried brow
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(ex, ey, 0.072 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#1f1916";
+      ctx.beginPath();
+      ctx.arc(ex + 1, ey + 1, 0.036 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(ex - 9, ey - 13);
+      ctx.lineTo(ex + 8, ey - 9);
+      ctx.stroke();
+    } else {
+      // Cute shiny cartoon eye
+      ctx.fillStyle = "#1f1916";
+      ctx.beginPath();
+      ctx.arc(ex, ey, 0.062 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(ex + 2.5, ey - 2.5, 0.022 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Mouth
+    if (expression === "stressed" || expression === "spooked") {
+      ctx.fillStyle = "#e63946";
+      ctx.beginPath();
+      ctx.ellipse(0.32 * scale, -0.32 * scale, 0.055 * scale, 0.065 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (expression === "nervous") {
+      ctx.beginPath();
+      ctx.moveTo(0.25 * scale, -0.33 * scale);
+      ctx.quadraticCurveTo(0.31 * scale, -0.37 * scale, 0.37 * scale, -0.33 * scale);
+      ctx.stroke();
+    } else if (expression === "happy") {
+      ctx.fillStyle = "#ff8fa3";
+      ctx.beginPath();
+      ctx.arc(0.31 * scale, -0.36 * scale, 0.065 * scale, 0.05 * Math.PI, 0.95 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0.31 * scale, -0.36 * scale, 0.055 * scale, 0.1 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    }
+  }
+
+  _drawDirtAndLeaves(ctx, squirrel, session, scale) {
+    // Mud spots fade as their zone is scrubbed
+    for (const spot of squirrel.dirtSpots) {
+      const scrub = session.zones.scrub[spot.zoneIndex] || 0;
+      const remaining = Math.max(0, 1 - scrub);
+      if (remaining <= 0.04) continue;
+
+      ctx.save();
+      ctx.globalAlpha = remaining * 0.88;
+      ctx.fillStyle = spot.hueShift > 0.5 ? "#6b4423" : "#7f5539";
+      ctx.beginPath();
+      ctx.ellipse(
+        spot.x * scale,
+        spot.y * scale,
+        spot.radius * scale * (0.55 + remaining * 0.45),
+        spot.radius * scale * 0.72 * (0.55 + remaining * 0.45),
+        spot.hueShift * 3,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Little stuck leaves vanish as scrubbed
+    for (const leaf of squirrel.leaves) {
+      const scrub = session.zones.scrub[leaf.zoneIndex] || 0;
+      const remaining = Math.max(0, 1 - scrub);
+      if (remaining <= 0.08) continue;
+
+      ctx.save();
+      ctx.translate(leaf.x * scale, leaf.y * scale);
+      ctx.rotate(leaf.angle);
+      ctx.scale(remaining, remaining);
+      ctx.fillStyle = leaf.color;
+      ctx.strokeStyle = "#3b4d23";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 13, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _drawShampooAndBubbles(ctx, session, scale) {
+    for (let i = 0; i < SQUIRREL_ZONES.length; i++) {
+      const z = SQUIRREL_ZONES[i];
+      const shampoo = session.zones.shampoo[i] || 0;
+      const scrub = session.zones.scrub[i] || 0;
+      const rinse = session.zones.rinse[i] || 0;
+
+      const zx = z.x * scale;
+      const zy = z.y * scale;
+
+      // Creamy shampoo blobs (visible after shampooing, replaced by bubbles as scrubbed)
+      const blobVis = shampoo * (1 - scrub * 0.85) * (1 - rinse);
+      if (blobVis > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.95, blobVis);
+        ctx.fillStyle = "#fff9f0";
+        ctx.strokeStyle = "#c8e7f5";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(zx, zy, 17 * blobVis, 12 * blobVis, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Rich foamy scrub bubbles (grow during scrub, wash away during rinse!)
+      const bubbleVis = scrub * (1 - rinse);
+      if (bubbleVis > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.95, bubbleVis);
+        const offsets = [
+          [-14, -8, 12],
+          [11, -10, 10],
+          [0, 5, 14],
+          [-10, 12, 9],
+          [14, 9, 11],
+        ];
+        for (const [ox, oy, r] of offsets) {
+          const br = r * (0.45 + bubbleVis * 0.65);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+          ctx.strokeStyle = "rgba(130, 204, 245, 0.9)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(zx + ox, zy + oy, br, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Shine dot
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(zx + ox - br * 0.3, zy + oy - br * 0.3, br * 0.25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  _drawHintRing(ctx, session) {
+    const step = getCurrentStep(session);
+    if (!step) return;
+    const arr = session.zones[step.id];
+    if (!arr) return;
+
+    // Highlight the least-completed zone gently so kids see where to brush next
+    let lowestIdx = -1;
+    let lowestVal = 0.95;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] < lowestVal) {
+        lowestVal = arr[i];
+        lowestIdx = i;
+      }
+    }
+    if (lowestIdx < 0) return;
+
+    const z = SQUIRREL_ZONES[lowestIdx];
+    const hx = this.squirrelCenter.x + z.x * this.squirrelScale;
+    const hy = this.squirrelCenter.y + z.y * this.squirrelScale;
+    const pulse = 1 + Math.sin(this.time * 5) * 0.14;
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 183, 3, 0.9)";
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.arc(hx, hy, 28 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawToolAtPointer(ctx, stepId, dryMode, styleMode) {
+    const x = this.pointer.x;
+    const y = this.pointer.y;
+    const active = this.pointer.down;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (stepId === "wet" || stepId === "rinse") {
+      // Leaky worn watering can
+      ctx.rotate(active ? -0.45 : -0.15);
+      ctx.fillStyle = "#77a878";
+      ctx.strokeStyle = "#3a4552";
+      ctx.lineWidth = 3;
+      this._roundRect(ctx, -18, -16, 36, 32, 6);
+      ctx.fill();
+      ctx.stroke();
+      // Spout
+      ctx.beginPath();
+      ctx.moveTo(-18, 4);
+      ctx.lineTo(-38, -10);
+      ctx.lineTo(-34, -17);
+      ctx.lineTo(-18, -5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Handle
+      ctx.beginPath();
+      ctx.arc(20, 0, 12, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+    } else if (stepId === "shampoo") {
+      // Beat-up pet shampoo bottle
+      ctx.rotate(active ? -2.35 : -0.35);
+      ctx.fillStyle = "#90e0ef";
+      ctx.strokeStyle = "#3a4552";
+      ctx.lineWidth = 3;
+      this._roundRect(ctx, -14, -22, 28, 42, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(-10, -6, 20, 14);
+      ctx.fillStyle = "#ff8fab";
+      this._roundRect(ctx, -6, -30, 12, 9, 3);
+      ctx.fill();
+      ctx.stroke();
+    } else if (stepId === "scrub") {
+      // Ragged sponge
+      ctx.rotate(active ? Math.sin(this.time * 24) * 0.22 : 0.1);
+      ctx.fillStyle = "#ffe169";
+      ctx.strokeStyle = "#5c3d22";
+      ctx.lineWidth = 3;
+      this._roundRect(ctx, -24, -16, 48, 32, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#70b77e";
+      this._roundRect(ctx, -24, -16, 48, 9, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#e9b44c";
+      ctx.beginPath();
+      ctx.arc(-10, 4, 3.5, 0, Math.PI * 2);
+      ctx.arc(8, 2, 4, 0, Math.PI * 2);
+      ctx.arc(14, 9, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (stepId === "dry") {
+      if (dryMode === "towel") {
+        // Tattered cozy towel
+        ctx.rotate(active ? Math.sin(this.time * 18) * 0.18 : 0);
+        ctx.fillStyle = "#72d6c9";
+        ctx.strokeStyle = "#3a4552";
+        ctx.lineWidth = 3;
+        this._roundRect(ctx, -26, -18, 52, 36, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-24, 5, 48, 6);
+      } else {
+        // Hand-me-down hair dryer
+        const rattle = active && dryMode === "dryer_high" ? Math.sin(this.time * 55) * 3 : 0;
+        ctx.translate(rattle, 0);
+        ctx.fillStyle = "#ff8fab";
+        ctx.strokeStyle = "#3a4552";
+        ctx.lineWidth = 3;
+        this._roundRect(ctx, -14, 6, 13, 24, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = dryMode === "dryer_high" ? "#ff4d6d" : "#ff7597";
+        ctx.beginPath();
+        ctx.moveTo(-22, -12);
+        ctx.lineTo(20, -9);
+        ctx.lineTo(20, 10);
+        ctx.lineTo(-22, 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffd166";
+        this._roundRect(ctx, 18, -10, 10, 20, 3);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (stepId === "style") {
+      if (styleMode === "comb") {
+        // Old comb (with one cute missing tooth!)
+        ctx.rotate(active ? -0.35 + Math.sin(this.time * 16) * 0.15 : -0.2);
+        ctx.fillStyle = "#a29bfe";
+        ctx.strokeStyle = "#3a4552";
+        ctx.lineWidth = 2.8;
+        this._roundRect(ctx, -26, -12, 52, 11, 5);
+        ctx.fill();
+        ctx.stroke();
+        for (let tx = -20; tx <= 20; tx += 7) {
+          if (tx === 1) continue; // Missing tooth charm!
+          ctx.beginPath();
+          ctx.moveTo(tx, -1);
+          ctx.lineTo(tx, 14);
+          ctx.stroke();
+        }
+      } else {
+        // Hair gel tube
+        ctx.rotate(active ? -2.2 : -0.4);
+        ctx.fillStyle = "#48cae4";
+        ctx.strokeStyle = "#3a4552";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-14, -22);
+        ctx.lineTo(14, -22);
+        ctx.lineTo(8, 18);
+        ctx.lineTo(-8, 18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(-7, 18, 14, 7);
+        ctx.strokeRect(-7, 18, 14, 7);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _drawParticles(ctx) {
+    for (const p of this.particles) {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (p.kind === "bubble") {
+        ctx.fillStyle = "rgba(255,255,255,0.65)";
+        ctx.strokeStyle = "#74c3f0";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (p.kind === "star") {
+        ctx.fillStyle = p.color;
+        this._drawFourPointStar(ctx, p.x, p.y, p.r);
+      } else if (p.kind === "wind") {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + p.r, p.y);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawFloatingTexts(ctx) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = '900 24px "Comic Sans MS", "Chalkboard SE", "Arial Rounded MT Bold", system-ui, sans-serif';
+    for (const f of this.floatingTexts) {
+      const alpha = Math.min(1, (f.life / f.maxLife) * 1.4);
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 6;
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.restore();
+  }
+
+  _drawFourPointStar(ctx, x, y, r) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.quadraticCurveTo(x, y, x - r, y);
+    ctx.quadraticCurveTo(x, y, x, y - r);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  _roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+}

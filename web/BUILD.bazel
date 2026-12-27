@@ -1,9 +1,28 @@
-load("//tools:web.bzl", "web_bundle")
+load("//tools:web.bzl", "node_test", "web_bundle")
+
+WEB_SRCS = [
+    "src/audio.js",
+    "src/constants.js",
+    "src/main.js",
+    "src/state.js",
+    "src/storage.js",
+    "src/titleScene.js",
+    "src/washScene.js",
+]
 
 web_bundle(
     name = "web",
     srcs = [
         "index.html",
-    ],
+        "styles.css",
+    ] + WEB_SRCS,
     visibility = ["//visibility:public"],
+)
+
+node_test(
+    name = "state_test",
+    entry = "test/state.test.mjs",
+    data = [
+        "package.json",
+    ] + WEB_SRCS,
 )

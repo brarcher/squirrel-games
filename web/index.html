@@ -3,12 +3,181 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';"
+  >
   <title>Squirrel Wash Simulator</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main>
-    <h1>Hello, World!</h1>
-    <p>Squirrel Wash Simulator workspace is up and running locally.</p>
-  </main>
+  <div id="app" class="app">
+    <!-- FRONT / TITLE SCREEN -->
+    <section id="title-screen" class="screen screen--active" aria-label="Title Screen">
+      <div class="title-card">
+        <canvas
+          id="title-canvas"
+          class="title-canvas"
+          width="900"
+          height="580"
+          aria-label="Squirrel Wash Simulator illustration showing a happy squirrel in a clawfoot bathtub"
+        ></canvas>
+
+        <div class="title-actions">
+          <button id="btn-continue" class="cartoon-btn cartoon-btn--primary" type="button">
+            Continue Game
+          </button>
+          <button id="btn-new-game" class="cartoon-btn cartoon-btn--secondary" type="button">
+            New Game
+          </button>
+        </div>
+
+        <p id="save-summary" class="save-summary" aria-live="polite"></p>
+      </div>
+
+      <!-- Cozy New Game Confirmation Modal -->
+      <div id="confirm-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="modal-card">
+          <h2 id="confirm-title">Start a Brand New Wash?</h2>
+          <p>Starting a new game will replace your saved squirrel wash progress.</p>
+          <div class="modal-actions">
+            <button id="btn-confirm-reset" class="cartoon-btn cartoon-btn--warn" type="button">
+              Yes, Start Fresh
+            </button>
+            <button id="btn-cancel-reset" class="cartoon-btn cartoon-btn--neutral" type="button">
+              Keep Playing
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN GAMEPLAY SCREEN -->
+    <section id="game-screen" class="screen" aria-label="Squirrel Wash Gameplay">
+      <!-- Top Wealth & Supplies HUD -->
+      <header class="hud">
+        <div class="hud-brand">
+          <span class="hud-title">Squirrel Wash Simulator</span>
+          <span class="hud-badge">Backyard Tub · Worn Gear</span>
+        </div>
+
+        <div class="hud-stats">
+          <button id="hud-nuts-btn" class="hud-pill hud-pill--nuts" type="button" title="View your nut stash">
+            <span class="pill-icon">🌰</span>
+            <span class="pill-body">
+              <strong id="hud-nut-value">0 Nuts</strong>
+              <small id="hud-nut-breakdown">0 collected</small>
+            </span>
+          </button>
+
+          <button id="hud-cash-btn" class="hud-pill hud-pill--cash" type="button" title="View cash and found knick-knacks">
+            <span class="pill-icon">🪙</span>
+            <span class="pill-body">
+              <strong id="hud-cash">$0.00</strong>
+              <small id="hud-knick-knacks">0 finds</small>
+            </span>
+          </button>
+
+          <div class="hud-pill hud-pill--supplies">
+            <span class="pill-icon">🧴</span>
+            <span class="pill-body">
+              <strong id="hud-shampoo">Shampoo 12/12</strong>
+              <small id="hud-washed">0 washed</small>
+            </span>
+            <button id="btn-refill-shampoo" class="mini-btn hidden" type="button">
+              Free Refill
+            </button>
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle sound">
+            🔊
+          </button>
+          <button id="btn-home" class="icon-btn icon-btn--text" type="button">
+            Title
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Interactive Stage -->
+      <main class="stage-wrap">
+        <canvas
+          id="wash-canvas"
+          class="wash-canvas"
+          width="900"
+          height="500"
+          aria-label="Interactive squirrel washing area"
+        ></canvas>
+
+        <!-- Squirrel Customer Info Card -->
+        <aside id="squirrel-card" class="overlay-card squirrel-card hidden">
+          <div class="squirrel-card__header">
+            <strong id="sq-name">Sir Nuttington</strong>
+            <span id="sq-personality" class="tag">Chill</span>
+            <span id="sq-dirt" class="tag tag--dirt">Muddy</span>
+          </div>
+          <p id="sq-speech" class="squirrel-card__speech">
+            "Hey pal! Give me a nice wash!"
+          </p>
+          <p id="sq-style-wish" class="squirrel-card__wish"></p>
+        </aside>
+
+        <!-- Active Step Progress Pill -->
+        <div id="step-banner" class="overlay-card step-banner">
+          <div class="step-banner__top">
+            <span id="step-label">Step 1: Wet</span>
+            <span id="step-percent">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="step-progress-fill" class="progress-fill"></div>
+          </div>
+          <p id="step-hint" class="step-banner__hint">
+            Drag over the squirrel to soak their dry fur!
+          </p>
+        </div>
+
+        <!-- On-Screen Squirrel Stress Meter -->
+        <aside id="stress-card" class="overlay-card stress-card" aria-live="polite">
+          <div class="stress-card__header">
+            <span id="stress-face" class="stress-face">😊</span>
+            <strong>Squirrel Calmness</strong>
+          </div>
+          <div class="stress-track">
+            <div id="stress-fill" class="stress-fill"></div>
+          </div>
+          <span id="stress-text" class="stress-text">Happy &amp; Calm</span>
+        </aside>
+
+        <!-- High-Stress Warning Banner (kid-friendly soft edge!) -->
+        <div id="stress-warning" class="stress-warning hidden" role="alert">
+          ⚠️ Whoa, too loud! Pause the dryer or switch to <strong>Low</strong> or <strong>Old Towel</strong> so they calm down!
+        </div>
+
+        <!-- Reward / Feedback Toast -->
+        <div id="toast" class="toast hidden" aria-live="polite"></div>
+
+        <!-- Quick Inventory Popover (Nuts & Found Knick-Knacks) -->
+        <div id="stash-popover" class="stash-popover hidden" role="dialog" aria-label="Stash Details">
+          <div class="stash-popover__head">
+            <strong id="stash-title">Your Nut &amp; Treasure Stash</strong>
+            <button id="btn-close-stash" class="mini-btn" type="button">Close</button>
+          </div>
+          <div id="stash-content" class="stash-popover__body"></div>
+        </div>
+      </main>
+
+      <!-- Bottom Interactive Wash Controls -->
+      <footer class="controls-dock">
+        <!-- Context sub-options for Dry (Towel / Dryer Low / Dryer High) & Style (Comb / Hair Gel) -->
+        <div id="subtool-bar" class="subtool-bar hidden" aria-label="Tool Options"></div>
+
+        <!-- 6 Wash Steps -->
+        <nav id="step-buttons" class="step-buttons" aria-label="Washing Steps"></nav>
+      </footer>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>

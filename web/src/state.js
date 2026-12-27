@@ -1,0 +1,421 @@
+import {
+  DIRT_LEVELS,
+  DRY_MODES,
+  FUR_PALETTES,
+  KNICK_KNACKS,
+  NUT_TYPES,
+  PERSONALITIES,
+  SAVE_VERSION,
+  SQUIRREL_NAMES,
+  SQUIRREL_ZONES,
+  STRESS_THRESHOLDS,
+  WASH_STEPS,
+} from "./constants.js";
+
+let nextSquirrelId = 1;
+
+function pick(list, rng = Math.random) {
+  return list[Math.floor(rng() * list.length)];
+}
+
+export function createInitialGameState() {
+  return {
+    version: SAVE_VERSION,
+    stats: {
+      squirrelsWashed: 0,
+      squirrelsSpooked: 0,
+    },
+    wealth: {
+      cashCents: 0,
+      nuts: {
+        acorn: 0,
+        hazelnut: 0,
+        walnut: 0,
+        pecan: 0,
+      },
+      knickKnacks: [],
+    },
+    supplies: {
+      shampooUses: 12,
+      maxShampooUses: 12,
+    },
+    // Future progression hooks (Slice 2+ upgrades, storefront, staff, machines)
+    equipment: {
+      location: "backyard_tub",
+      hose: "leaky_watering_can",
+      shampoo: "worn_pet_shampoo",
+      sponge: "ragged_sponge",
+      towel: "tattered_towel",
+      dryer: "hand_me_down_dryer",
+      styler: "old_comb_and_gel",
+    },
+    settings: {
+      soundEnabled: true,
+    },
+    lastSavedAt: null,
+  };
+}
+
+export function getTotalNutValue(nuts) {
+  if (!nuts) return 0;
+  return (
+    (nuts.acorn || 0) * NUT_TYPES.acorn.nutValue +
+    (nuts.hazelnut || 0) * NUT_TYPES.hazelnut.nutValue +
+    (nuts.walnut || 0) * NUT_TYPES.walnut.nutValue +
+    (nuts.pecan || 0) * NUT_TYPES.pecan.nutValue
+  );
+}
+
+export function getTotalNutCount(nuts) {
+  if (!nuts) return 0;
+  return (
+    (nuts.acorn || 0) +
+    (nuts.hazelnut || 0) +
+    (nuts.walnut || 0) +
+    (nuts.pecan || 0)
+  );
+}
+
+export function getKnickKnackTotalCents(knickKnacks) {
+  if (!Array.isArray(knickKnacks)) return 0;
+  return knickKnacks.reduce((sum, item) => sum + (item.cents || 0), 0);
+}
+
+export function formatCents(cents) {
+  const safe = Math.max(0, Math.round(cents || 0));
+  return `$${(safe / 100).toFixed(2)}`;
+}
+
+export function generateSquirrel(rng = Math.random, usedNames = new Set()) {
+  const availableNames = SQUIRREL_NAMES.filter((n) => !usedNames.has(n));
+  const name = pick(availableNames.length > 0 ? availableNames : SQUIRREL_NAMES, rng);
+  const fur = pick(FUR_PALETTES, rng);
+  const personality = pick(PERSONALITIES, rng);
+  const dirtLevel = pick(DIRT_LEVELS, rng);
+  const preferredStyle = rng() < 0.5 ? "comb" : "gel";
+
+  const dirtSpots = [];
+  for (let i = 0; i < dirtLevel.spotCount; i++) {
+    const zone = SQUIRREL_ZONES[i % SQUIRREL_ZONES.length];
+    const angle = rng() * Math.PI * 2;
+    const dist = rng() * 0.14;
+    dirtSpots.push({
+      zoneIndex: i % SQUIRREL_ZONES.length,
+      x: zone.x + Math.cos(angle) * dist,
+      y: zone.y + Math.sin(angle) * dist,
+      radius: 0.08 + rng() * 0.07,
+      hueShift: rng(),
+    });
+  }
+
+  const leaves = [];
+  for (let i = 0; i < dirtLevel.leafCount; i++) {
+    const zoneIdx = Math.floor(rng() * SQUIRREL_ZONES.length);
+    const zone = SQUIRREL_ZONES[zoneIdx];
+    leaves.push({
+      zoneIndex: zoneIdx,
+      x: zone.x + (rng() - 0.5) * 0.12,
+      y: zone.y + (rng() - 0.5) * 0.12,
+      angle: rng() * Math.PI * 2,
+      color: rng() < 0.5 ? "#5a8f3d" : "#c77d2b",
+    });
+  }
+
+  return {
+    id: nextSquirrelId++,
+    name,
+    fur,
+    personality,
+    dirtLevel,
+    preferredStyle,
+    dirtSpots,
+    leaves,
+  };
+}
+
+export function createWashSession(squirrel) {
+  const zoneCount = SQUIRREL_ZONES.length;
+  return {
+    squirrel,
+    stepIndex: 0,
+    dryMode: "towel",
+    styleMode: "comb",
+    zones: {
+      wet: new Array(zoneCount).fill(0),
+      shampoo: new Array(zoneCount).fill(0),
+      scrub: new Array(zoneCount).fill(0),
+      rinse: new Array(zoneCount).fill(0),
+      dry: new Array(zoneCount).fill(0),
+      style: new Array(zoneCount).fill(0),
+    },
+    shampooCharged: false,
+    stress: 0,
+    maxStressTimer: 0,
+    spooked: false,
+    completed: false,
+    chosenStyle: null,
+    styleCounts: { comb: 0, gel: 0 },
+  };
+}
+
+export function getCurrentStep(session) {
+  if (!session) return null;
+  return WASH_STEPS[session.stepIndex] || null;
+}
+
+export function getStepProgress(session, stepId) {
+  const arr = session?.zones?.[stepId];
+  if (!arr || arr.length === 0) return 0;
+  const sum = arr.reduce((acc, v) => acc + v, 0);
+  return Math.min(1, sum / arr.length);
+}
+
+/**
+ * Applies interactive tool brushing at normalized squirrel-local coordinates (nx, ny).
+ * Returns { worked, stepCompleted, completedStepId, shampooUsed, finished }.
+ */
+export function applyToolAt(session, gameState, nx, ny, dtSeconds) {
+  const result = {
+    worked: false,
+    stepCompleted: false,
+    completedStepId: null,
+    shampooUsed: false,
+    needsShampooRefill: false,
+    finished: false,
+  };
+
+  if (!session || session.completed || session.spooked) return result;
+  const step = getCurrentStep(session);
+  if (!step) return result;
+
+  // For shampoo step, require at least 1 shampoo use for this squirrel (soft-edge: refillable free in Slice 1)
+  if (step.id === "shampoo" && !session.shampooCharged) {
+    if (gameState.supplies.shampooUses <= 0) {
+      result.needsShampooRefill = true;
+      return result;
+    }
+    gameState.supplies.shampooUses = Math.max(0, gameState.supplies.shampooUses - 1);
+    session.shampooCharged = true;
+    result.shampooUsed = true;
+  }
+
+  let speedMultiplier = 1.0;
+  if (step.id === "dry") {
+    const mode = DRY_MODES[session.dryMode] || DRY_MODES.towel;
+    speedMultiplier = mode.speed;
+  }
+
+  const baseRates = {
+    wet: 1.55,
+    shampoo: 1.65,
+    scrub: 1.4,
+    rinse: 1.65,
+    dry: 1.15,
+    style: 1.75,
+  };
+  const rate = (baseRates[step.id] || 1.5) * speedMultiplier;
+  const zoneArr = session.zones[step.id];
+
+  let touchedAny = false;
+  for (let i = 0; i < SQUIRREL_ZONES.length; i++) {
+    const z = SQUIRREL_ZONES[i];
+    const dx = nx - z.x;
+    const dy = ny - z.y;
+    const dist = Math.hypot(dx, dy);
+    // Generous brush overlap so kids never fight tiny hitboxes
+    const reach = z.r + 0.16;
+    if (dist <= reach) {
+      const falloff = 1 - (dist / reach) * 0.45;
+      const before = zoneArr[i];
+      if (before < 1) {
+        zoneArr[i] = Math.min(1, before + rate * falloff * dtSeconds);
+        if (zoneArr[i] > before) {
+          touchedAny = true;
+        }
+      }
+    }
+  }
+
+  if (touchedAny) {
+    result.worked = true;
+    if (step.id === "style") {
+      session.styleCounts[session.styleMode] =
+        (session.styleCounts[session.styleMode] || 0) + dtSeconds;
+    }
+  }
+
+  const progress = getStepProgress(session, step.id);
+  // Snap cleanly to 100% once >= 91% covered so no tiny frustrating specks remain
+  if (progress >= 0.91) {
+    for (let i = 0; i < zoneArr.length; i++) {
+      zoneArr[i] = 1;
+    }
+    result.stepCompleted = true;
+    result.completedStepId = step.id;
+
+    if (step.id === "style") {
+      session.chosenStyle =
+        session.styleCounts.gel > session.styleCounts.comb ? "gel" : "comb";
+      session.completed = true;
+      result.finished = true;
+    } else {
+      session.stepIndex += 1;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Advances real-time squirrel stress dynamics.
+ * High dryer increases stress while actively blowing on the squirrel;
+ * stopping the dryer or switching to Low / Towel calms the squirrel smoothly.
+ */
+export function updateSessionStress(session, isActivelyApplying, dtSeconds) {
+  if (!session || session.completed || session.spooked) {
+    return { status: "calm", spookedNow: false };
+  }
+
+  const step = getCurrentStep(session);
+  const dryMode = DRY_MODES[session.dryMode] || DRY_MODES.towel;
+  const personality = session.squirrel.personality;
+
+  const isLoudDryerActive =
+    step && step.id === "dry" && isActivelyApplying && dryMode.stressPerSec > 0;
+
+  if (isLoudDryerActive) {
+    const delta = dryMode.stressPerSec * personality.stressFactor * dtSeconds;
+    session.stress = Math.min(STRESS_THRESHOLDS.max, session.stress + delta);
+    if (session.stress >= STRESS_THRESHOLDS.max) {
+      session.maxStressTimer += dtSeconds;
+      if (session.maxStressTimer >= STRESS_THRESHOLDS.fleeGraceSeconds) {
+        session.spooked = true;
+        return { status: "spooked", spookedNow: true };
+      }
+    }
+  } else {
+    // Stopping the dryer, switching to Low, or using Towel calms the squirrel right down
+    const extraCalm = step && step.id === "dry" && isActivelyApplying ? dryMode.calmBonus : 0;
+    const calmRate =
+      (STRESS_THRESHOLDS.baseCalmPerSec + extraCalm) * personality.calmFactor;
+    session.stress = Math.max(0, session.stress - calmRate * dtSeconds);
+    session.maxStressTimer = Math.max(0, session.maxStressTimer - dtSeconds * 2);
+  }
+
+  let status = "calm";
+  if (session.stress >= STRESS_THRESHOLDS.warning) {
+    status = "warning";
+  } else if (session.stress >= STRESS_THRESHOLDS.nervous) {
+    status = "nervous";
+  }
+  return { status, spookedNow: false };
+}
+
+/**
+ * Computes and grants nut & occasional knick-knack rewards when a squirrel wash completes.
+ */
+export function awardWashCompletion(gameState, session, rng = Math.random) {
+  const { squirrel, chosenStyle } = session;
+  const matchedStyle = chosenStyle === squirrel.preferredStyle;
+  const totalNutTarget = squirrel.dirtLevel.baseNuts + (matchedStyle ? 1 : 0);
+
+  // Convert target nut value into fun assortment of nut types
+  const nutsEarned = { acorn: 0, hazelnut: 0, walnut: 0, pecan: 0 };
+  let remaining = totalNutTarget;
+
+  if (remaining >= 5 && rng() < 0.3) {
+    nutsEarned.pecan += 1;
+    remaining -= 5;
+  }
+  while (remaining >= 3 && rng() < 0.45) {
+    nutsEarned.walnut += 1;
+    remaining -= 3;
+  }
+  while (remaining >= 2 && rng() < 0.55) {
+    nutsEarned.hazelnut += 1;
+    remaining -= 2;
+  }
+  if (remaining > 0) {
+    nutsEarned.acorn += remaining;
+  }
+
+  for (const key of Object.keys(nutsEarned)) {
+    gameState.wealth.nuts[key] = (gameState.wealth.nuts[key] || 0) + nutsEarned[key];
+  }
+
+  // ~38% chance the squirrel also brings a found human knick-knack with dollar value
+  let foundKnickKnack = null;
+  if (rng() < 0.38) {
+    foundKnickKnack = { ...pick(KNICK_KNACKS, rng) };
+    if (foundKnickKnack.directCash) {
+      gameState.wealth.cashCents += foundKnickKnack.cents;
+    } else {
+      gameState.wealth.knickKnacks.push(foundKnickKnack);
+    }
+  }
+
+  gameState.stats.squirrelsWashed += 1;
+
+  return {
+    matchedStyle,
+    nutsEarned,
+    nutValueEarned: getTotalNutValue(nutsEarned),
+    foundKnickKnack,
+  };
+}
+
+export function refillShampooFree(gameState) {
+  gameState.supplies.shampooUses = gameState.supplies.maxShampooUses;
+}
+
+export function sanitizeLoadedState(raw) {
+  const base = createInitialGameState();
+  if (!raw || typeof raw !== "object") return base;
+
+  if (raw.stats && typeof raw.stats === "object") {
+    base.stats.squirrelsWashed = Math.max(0, Number(raw.stats.squirrelsWashed) || 0);
+    base.stats.squirrelsSpooked = Math.max(0, Number(raw.stats.squirrelsSpooked) || 0);
+  }
+
+  if (raw.wealth && typeof raw.wealth === "object") {
+    base.wealth.cashCents = Math.max(0, Number(raw.wealth.cashCents) || 0);
+    if (raw.wealth.nuts && typeof raw.wealth.nuts === "object") {
+      for (const k of Object.keys(base.wealth.nuts)) {
+        base.wealth.nuts[k] = Math.max(0, Number(raw.wealth.nuts[k]) || 0);
+      }
+    }
+    if (Array.isArray(raw.wealth.knickKnacks)) {
+      base.wealth.knickKnacks = raw.wealth.knickKnacks
+        .filter((item) => item && typeof item.name === "string")
+        .slice(0, 200)
+        .map((item) => ({
+          id: String(item.id || "item"),
+          name: String(item.name),
+          cents: Math.max(0, Number(item.cents) || 0),
+          icon: String(item.icon || "✨"),
+          directCash: Boolean(item.directCash),
+        }));
+    }
+  }
+
+  if (raw.supplies && typeof raw.supplies === "object") {
+    base.supplies.maxShampooUses = Math.max(
+      1,
+      Number(raw.supplies.maxShampooUses) || base.supplies.maxShampooUses,
+    );
+    base.supplies.shampooUses = Math.min(
+      base.supplies.maxShampooUses,
+      Math.max(0, Number(raw.supplies.shampooUses ?? base.supplies.shampooUses)),
+    );
+  }
+
+  if (raw.settings && typeof raw.settings === "object") {
+    base.settings.soundEnabled = raw.settings.soundEnabled !== false;
+  }
+
+  if (raw.lastSavedAt) {
+    base.lastSavedAt = raw.lastSavedAt;
+  }
+
+  return base;
+}

@@ -103,3 +103,48 @@ web_server = rule(
     },
     doc = "Runs a simple local HTTP server for a web_bundle target.",
 )
+
+def _node_test_impl(ctx):
+    entry = ctx.file.entry
+    launcher = ctx.actions.declare_file(ctx.label.name + "_test.sh")
+    ws = ctx.workspace_name
+
+    launcher_content = """#!/usr/bin/env bash
+set -euo pipefail
+RUNFILES_ROOT="${{RUNFILES_DIR:-$0.runfiles}}"
+exec node --test "$RUNFILES_ROOT/{ws}/{entry}"
+""".format(
+        ws = ws,
+        entry = entry.short_path,
+    )
+
+    ctx.actions.write(
+        output = launcher,
+        content = launcher_content,
+        is_executable = True,
+    )
+
+    runfiles = ctx.runfiles(files = [entry] + ctx.files.data)
+    return [
+        DefaultInfo(
+            executable = launcher,
+            runfiles = runfiles,
+        ),
+    ]
+
+node_test = rule(
+    implementation = _node_test_impl,
+    test = True,
+    attrs = {
+        "entry": attr.label(
+            allow_single_file = True,
+            mandatory = True,
+            doc = "Node test file to execute with `node --test`.",
+        ),
+        "data": attr.label_list(
+            allow_files = True,
+            doc = "Source and config files required by the test at runtime.",
+        ),
+    },
+    doc = "Runs a Node.js ES module unit test without external Bazel dependencies.",
+)
