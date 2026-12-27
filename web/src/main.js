@@ -8,14 +8,26 @@ import {
   createWashSession,
   formatCents,
   generateSquirrel,
+  getAllTreasuresSalePreviewCents,
+  getCurrentNutTier,
   getCurrentStep,
-  getKnickKnackTotalCents,
+  getCurrentTreasureTier,
+  getNextNutTier,
   getNextStep,
+  getNextTreasureTier,
+  getNutSalePreviewCents,
   getStepProgress,
   getTotalNutCount,
   getTotalNutValue,
+  getTreasureSellCents,
   refillShampooFree,
+  sellAllNuts,
+  sellAllTreasures,
+  sellTreasureAt,
+  toggleAutoSellNuts,
   updateSessionStress,
+  upgradeNutPipeline,
+  upgradeTreasureOutlet,
 } from "./state.js";
 import { clearSavedGame, hasSavedGame, loadSavedGame, saveGame } from "./storage.js";
 import { TitleScene } from "./titleScene.js";
@@ -31,6 +43,7 @@ class SquirrelWashApp {
     this.arrivalTimer = 0;
     this.toastTimer = 0;
     this.paymentTimer = 0;
+    this.convertTab = "nuts";
     this.lastWarningSoundAt = 0;
     this.lastFrameTime = performance.now();
 
@@ -68,6 +81,8 @@ class SquirrelWashApp {
       hudShampoo: document.getElementById("hud-shampoo"),
       hudWashed: document.getElementById("hud-washed"),
       btnRefillShampoo: document.getElementById("btn-refill-shampoo"),
+      btnConvert: document.getElementById("btn-convert"),
+      convertBadge: document.getElementById("convert-badge"),
       btnSound: document.getElementById("btn-sound"),
       btnHome: document.getElementById("btn-home"),
       hudNutsBtn: document.getElementById("hud-nuts-btn"),
@@ -99,10 +114,15 @@ class SquirrelWashApp {
       paymentItems: document.getElementById("payment-items"),
 
       toast: document.getElementById("toast"),
-      stashPopover: document.getElementById("stash-popover"),
-      stashTitle: document.getElementById("stash-title"),
-      stashContent: document.getElementById("stash-content"),
-      btnCloseStash: document.getElementById("btn-close-stash"),
+      convertModal: document.getElementById("convert-modal"),
+      convertCashPill: document.getElementById("convert-cash-pill"),
+      btnCloseConvert: document.getElementById("btn-close-convert"),
+      tabNuts: document.getElementById("tab-nuts"),
+      tabTreasures: document.getElementById("tab-treasures"),
+      tabNutsBadge: document.getElementById("tab-nuts-badge"),
+      tabTreasuresBadge: document.getElementById("tab-treasures-badge"),
+      convertFeedback: document.getElementById("convert-feedback"),
+      convertBody: document.getElementById("convert-body"),
 
       subtoolBar: document.getElementById("subtool-bar"),
       stepButtons: document.getElementById("step-buttons"),
@@ -183,19 +203,53 @@ class SquirrelWashApp {
       this._showToast("Refilled the worn pet shampoo bottle! Ready to lather up!", 2.4);
     });
 
+    this.dom.btnConvert.addEventListener("click", () => {
+      this.sound.playClick();
+      const defaultTab =
+        getTotalNutValue(this.gameState.wealth.nuts) === 0 &&
+        this.gameState.wealth.knickKnacks.length > 0
+          ? "treasures"
+          : "nuts";
+      this._openConvertModal(defaultTab);
+    });
+
     this.dom.hudNutsBtn.addEventListener("click", () => {
       this.sound.playClick();
-      this._openStashPopover("nuts");
+      this._openConvertModal("nuts");
     });
 
     this.dom.hudCashBtn.addEventListener("click", () => {
       this.sound.playClick();
-      this._openStashPopover("cash");
+      this._openConvertModal("treasures");
     });
 
-    this.dom.btnCloseStash.addEventListener("click", () => {
+    this.dom.btnCloseConvert.addEventListener("click", () => {
       this.sound.playClick();
-      this.dom.stashPopover.classList.add("hidden");
+      this._closeConvertModal();
+    });
+
+    this.dom.convertModal.addEventListener("click", (e) => {
+      if (e.target === this.dom.convertModal) {
+        this._closeConvertModal();
+      }
+    });
+
+    this.dom.tabNuts.addEventListener("click", () => {
+      this.sound.playClick();
+      this.convertTab = "nuts";
+      this._renderConvertModal();
+    });
+
+    this.dom.tabTreasures.addEventListener("click", () => {
+      this.sound.playClick();
+      this.convertTab = "treasures";
+      this._renderConvertModal();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !this.dom.convertModal.classList.contains("hidden")) {
+        this._closeConvertModal();
+      }
     });
   }
 
@@ -215,7 +269,7 @@ class SquirrelWashApp {
 
   _showTitleScreen() {
     this.mode = "title";
-    this.dom.stashPopover.classList.add("hidden");
+    this._closeConvertModal();
     this.dom.paymentCard.classList.add("hidden");
     this.dom.gameScreen.classList.remove("screen--active");
     this.dom.titleScreen.classList.add("screen--active");
@@ -236,7 +290,7 @@ class SquirrelWashApp {
     this.mode = "playing";
     this.dom.titleScreen.classList.remove("screen--active");
     this.dom.gameScreen.classList.add("screen--active");
-    this.dom.stashPopover.classList.add("hidden");
+    this._closeConvertModal();
     this.dom.paymentCard.classList.add("hidden");
 
     // Seed initial waiting line and let the first squirrel walk right into the tub!
@@ -377,59 +431,342 @@ class SquirrelWashApp {
       }
     }
 
+    if (reward.autoSoldCents > 0) {
+      chips.push(
+        `<span class="payment-chip payment-chip--bonus">🤖 Auto-Sold Nuts → +${formatCents(reward.autoSoldCents)} Cash!</span>`,
+      );
+    }
+
     this.dom.paymentItems.innerHTML = chips.join("");
     this.dom.paymentCard.classList.remove("hidden");
     this.paymentTimer = isDiamond ? 7.5 : 5.5;
   }
 
-  _openStashPopover(tab) {
-    const nuts = this.gameState.wealth.nuts;
-    const finds = this.gameState.wealth.knickKnacks;
+  _openConvertModal(tab = "nuts") {
+    this.convertTab = tab;
+    this.washScene.pointer.down = false;
+    this.dom.convertFeedback.classList.add("hidden");
+    this.dom.convertModal.classList.remove("hidden");
+    this._renderConvertModal();
+  }
 
-    if (tab === "nuts") {
-      this.dom.stashTitle.textContent = "🌰 Your Squirrel Nut Stash";
-      const items = Object.values(NUT_TYPES)
-        .map(
-          (nt) => `
-          <div class="stash-item">
-            <span>${nt.plural} (${nt.nutValue} val)</span>
-            <span>${nuts[nt.id] || 0}</span>
-          </div>`,
-        )
-        .join("");
-      this.dom.stashContent.innerHTML = `
-        <div class="stash-grid">${items}</div>
-        <p class="stash-note">
-          Total Nut Value: <strong>${getTotalNutValue(nuts)}</strong>.
-          Coming soon: convert nuts into dollars to upgrade your wash!
-        </p>
+  _closeConvertModal() {
+    this.dom.convertModal.classList.add("hidden");
+  }
+
+  _showConvertFeedback(message) {
+    this.dom.convertFeedback.textContent = message;
+    this.dom.convertFeedback.classList.remove("hidden");
+  }
+
+  _renderConvertModal() {
+    const nuts = this.gameState.wealth.nuts;
+    const nutVal = getTotalNutValue(nuts);
+    const treasures = this.gameState.wealth.knickKnacks;
+
+    this.dom.convertCashPill.textContent = `Cash: ${formatCents(this.gameState.wealth.cashCents)}`;
+
+    const isNutsTab = this.convertTab === "nuts";
+    this.dom.tabNuts.classList.toggle("convert-tab--active", isNutsTab);
+    this.dom.tabNuts.setAttribute("aria-selected", String(isNutsTab));
+    this.dom.tabTreasures.classList.toggle("convert-tab--active", !isNutsTab);
+    this.dom.tabTreasures.setAttribute("aria-selected", String(!isNutsTab));
+
+    if (nutVal > 0) {
+      this.dom.tabNutsBadge.textContent = `${nutVal} val`;
+      this.dom.tabNutsBadge.classList.remove("hidden");
+    } else {
+      this.dom.tabNutsBadge.classList.add("hidden");
+    }
+
+    if (treasures.length > 0) {
+      this.dom.tabTreasuresBadge.textContent = String(treasures.length);
+      this.dom.tabTreasuresBadge.classList.remove("hidden");
+    } else {
+      this.dom.tabTreasuresBadge.classList.add("hidden");
+    }
+
+    if (isNutsTab) {
+      this._renderNutsConvertTab();
+    } else {
+      this._renderTreasuresConvertTab();
+    }
+  }
+
+  _renderNutsConvertTab() {
+    const nuts = this.gameState.wealth.nuts;
+    const nutVal = getTotalNutValue(nuts);
+    const currentTier = getCurrentNutTier(this.gameState);
+    const nextTier = getNextNutTier(this.gameState);
+    const payoutCents = getNutSalePreviewCents(this.gameState);
+
+    const stashRows = Object.values(NUT_TYPES)
+      .map(
+        (nt) => `
+        <div class="stash-item">
+          <span>${nt.plural} (${nt.nutValue} val)</span>
+          <span>${nuts[nt.id] || 0}</span>
+        </div>`,
+      )
+      .join("");
+
+    const autoSellHtml = currentTier.unlocksAutoSell
+      ? `<div class="convert-action-row">
+          <span class="outlet-desc">Automatically convert nuts to cash after every wash:</span>
+          <button
+            id="btn-toggle-autosell"
+            type="button"
+            class="convert-action-btn convert-action-btn--toggle ${this.gameState.business.autoSellNuts ? "convert-action-btn--toggle-on" : ""}"
+          >
+            🤖 Auto-Sell: ${this.gameState.business.autoSellNuts ? "ON" : "OFF"}
+          </button>
+        </div>`
+      : "";
+
+    let upgradeHtml = "";
+    if (nextTier) {
+      const canAfford = this.gameState.wealth.cashCents >= nextTier.upgradeCostCents;
+      const shortfall = nextTier.upgradeCostCents - this.gameState.wealth.cashCents;
+      upgradeHtml = `
+        <div class="outlet-box outlet-box--upgrade">
+          <div class="outlet-header">
+            <span class="outlet-title">Next Upgrade: ${nextTier.icon} ${nextTier.name}</span>
+            <span class="outlet-rate">${formatCents(nextTier.centsPerNutValue)} / nut val</span>
+          </div>
+          <p class="outlet-desc">${nextTier.description}</p>
+          <div class="convert-action-row">
+            <span class="stash-note">
+              ${canAfford ? "You have enough cash!" : `Need ${formatCents(shortfall)} more cash`}
+            </span>
+            <button
+              id="btn-upgrade-nuts"
+              type="button"
+              class="convert-action-btn convert-action-btn--upgrade"
+              ${canAfford ? "" : "disabled"}
+            >
+              ⬆️ Upgrade (${formatCents(nextTier.upgradeCostCents)})
+            </button>
+          </div>
+        </div>
       `;
     } else {
-      this.dom.stashTitle.textContent = "🪙 Cash & Found Knick-Knacks";
-      const knickHtml =
-        finds.length === 0
-          ? `<p class="stash-note">No trinkets yet! Squirrels sometimes tip shiny human stuff they find.</p>`
-          : `<div class="stash-grid">${finds
-              .slice(-8)
-              .reverse()
-              .map(
-                (f) => `
-                <div class="stash-item">
-                  <span>${f.icon} ${f.name}</span>
-                  <span>${formatCents(f.cents)}</span>
-                </div>`,
-              )
-              .join("")}</div>`;
-      this.dom.stashContent.innerHTML = `
-        <p class="stash-summary">
-          Pocket Cash: <strong>${formatCents(this.gameState.wealth.cashCents)}</strong> ·
-          Knick-Knacks Value: <strong>${formatCents(getKnickKnackTotalCents(finds))}</strong> (${finds.length} items)
-        </p>
-        ${knickHtml}
+      upgradeHtml = `
+        <div class="outlet-box outlet-box--max">
+          <div class="outlet-header">
+            <span class="outlet-title">🏆 Max Nut Pipeline Reached!</span>
+            <span class="outlet-rate">${formatCents(currentTier.centsPerNutValue)} / nut val</span>
+          </div>
+          <p class="outlet-desc">Your squirrel nuts are earning top dollar at the town bakery!</p>
+        </div>
       `;
     }
 
-    this.dom.stashPopover.classList.remove("hidden");
+    this.dom.convertBody.innerHTML = `
+      <div class="outlet-box">
+        <div class="outlet-header">
+          <span class="outlet-title">${currentTier.icon} ${currentTier.name}</span>
+          <span class="outlet-rate">${formatCents(currentTier.centsPerNutValue)} / nut val</span>
+        </div>
+        <p class="outlet-desc">${currentTier.description}</p>
+        <div class="stash-grid">${stashRows}</div>
+        <button
+          id="btn-sell-all-nuts"
+          type="button"
+          class="convert-action-btn convert-action-btn--sell"
+          ${nutVal > 0 ? "" : "disabled"}
+        >
+          ${nutVal > 0 ? `💰 Sell All Nuts (${nutVal} val) for ${formatCents(payoutCents)}` : "Wash squirrels to collect nuts!"}
+        </button>
+        ${autoSellHtml}
+      </div>
+      ${upgradeHtml}
+    `;
+
+    const sellBtn = document.getElementById("btn-sell-all-nuts");
+    if (sellBtn) {
+      sellBtn.addEventListener("click", () => {
+        const res = sellAllNuts(this.gameState);
+        if (res.centsEarned > 0) {
+          this.sound.playCashRegister();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showConvertFeedback(
+            `Ka-ching! Converted ${res.soldNutValue} nut value via ${res.tier.name} for +${formatCents(res.centsEarned)}!`,
+          );
+          this._renderConvertModal();
+        }
+      });
+    }
+
+    const upgradeBtn = document.getElementById("btn-upgrade-nuts");
+    if (upgradeBtn) {
+      upgradeBtn.addEventListener("click", () => {
+        const res = upgradeNutPipeline(this.gameState);
+        if (res.ok) {
+          this.sound.playUpgradeFanfare();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showConvertFeedback(
+            `Upgraded to ${res.tier.icon} ${res.tier.name}! Nuts now pay ${formatCents(res.tier.centsPerNutValue)} per nut value!`,
+          );
+          this._renderConvertModal();
+        }
+      });
+    }
+
+    const autoBtn = document.getElementById("btn-toggle-autosell");
+    if (autoBtn) {
+      autoBtn.addEventListener("click", () => {
+        this.sound.playClick();
+        const enabled = toggleAutoSellNuts(this.gameState);
+        saveGame(this.gameState);
+        this._showConvertFeedback(
+          enabled
+            ? "🤖 Auto-Sell ON! Nuts will automatically turn into cash after each wash!"
+            : "Auto-Sell turned OFF. You can sell nuts manually anytime.",
+        );
+        this._renderConvertModal();
+      });
+    }
+  }
+
+  _renderTreasuresConvertTab() {
+    const treasures = this.gameState.wealth.knickKnacks;
+    const currentTier = getCurrentTreasureTier(this.gameState);
+    const nextTier = getNextTreasureTier(this.gameState);
+    const totalPreviewCents = getAllTreasuresSalePreviewCents(this.gameState);
+
+    const listHtml =
+      treasures.length === 0
+        ? `<p class="stash-note">No trinkets or jewelry right now. Squirrels sometimes tip shiny human treasures they find!</p>`
+        : `<div class="treasure-list">${treasures
+            .map((item, idx) => {
+              const sellCents = getTreasureSellCents(item, this.gameState);
+              const bonusNote =
+                currentTier.multiplier > 1
+                  ? `Base ${formatCents(item.cents)} × ${currentTier.multiplier}×`
+                  : item.isRareJewelry
+                    ? "Rare VIP Diamond Jewelry!"
+                    : "Found human trinket";
+              return `
+                <div class="treasure-row ${item.isRareJewelry ? "treasure-row--diamond" : ""}">
+                  <div class="treasure-row__info">
+                    <span class="treasure-row__name">${item.icon} ${item.name}</span>
+                    <span class="treasure-row__sub">${bonusNote}</span>
+                  </div>
+                  <button class="treasure-sell-btn" type="button" data-treasure-index="${idx}">
+                    Sell ${formatCents(sellCents)}
+                  </button>
+                </div>
+              `;
+            })
+            .join("")}</div>`;
+
+    let upgradeHtml = "";
+    if (nextTier) {
+      const canAfford = this.gameState.wealth.cashCents >= nextTier.upgradeCostCents;
+      const shortfall = nextTier.upgradeCostCents - this.gameState.wealth.cashCents;
+      upgradeHtml = `
+        <div class="outlet-box outlet-box--upgrade">
+          <div class="outlet-header">
+            <span class="outlet-title">Next Upgrade: ${nextTier.icon} ${nextTier.name}</span>
+            <span class="outlet-rate">${nextTier.multiplier}× value</span>
+          </div>
+          <p class="outlet-desc">${nextTier.description}</p>
+          <div class="convert-action-row">
+            <span class="stash-note">
+              ${canAfford ? "You have enough cash!" : `Need ${formatCents(shortfall)} more cash`}
+            </span>
+            <button
+              id="btn-upgrade-treasures"
+              type="button"
+              class="convert-action-btn convert-action-btn--upgrade"
+              ${canAfford ? "" : "disabled"}
+            >
+              ⬆️ Upgrade (${formatCents(nextTier.upgradeCostCents)})
+            </button>
+          </div>
+        </div>
+      `;
+    } else {
+      upgradeHtml = `
+        <div class="outlet-box outlet-box--max">
+          <div class="outlet-header">
+            <span class="outlet-title">🏆 Max Treasure Outlet Reached!</span>
+            <span class="outlet-rate">${currentTier.multiplier}× value</span>
+          </div>
+          <p class="outlet-desc">The neighborhood jeweler pays top dollar for every shiny find!</p>
+        </div>
+      `;
+    }
+
+    this.dom.convertBody.innerHTML = `
+      <div class="outlet-box">
+        <div class="outlet-header">
+          <span class="outlet-title">${currentTier.icon} ${currentTier.name}</span>
+          <span class="outlet-rate">${currentTier.multiplier}× value</span>
+        </div>
+        <p class="outlet-desc">${currentTier.description}</p>
+        <button
+          id="btn-sell-all-treasures"
+          type="button"
+          class="convert-action-btn convert-action-btn--sell"
+          ${treasures.length > 0 ? "" : "disabled"}
+        >
+          ${treasures.length > 0 ? `💰 Sell All Treasures (${treasures.length}) for ${formatCents(totalPreviewCents)}` : "No treasures to sell yet!"}
+        </button>
+        ${listHtml}
+      </div>
+      ${upgradeHtml}
+    `;
+
+    const sellAllBtn = document.getElementById("btn-sell-all-treasures");
+    if (sellAllBtn) {
+      sellAllBtn.addEventListener("click", () => {
+        const res = sellAllTreasures(this.gameState);
+        if (res.count > 0) {
+          this.sound.playCashRegister();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showConvertFeedback(
+            `Ka-ching! Sold ${res.count} treasure${res.count === 1 ? "" : "s"} for +${formatCents(res.centsEarned)}!`,
+          );
+          this._renderConvertModal();
+        }
+      });
+    }
+
+    for (const btn of this.dom.convertBody.querySelectorAll(".treasure-sell-btn")) {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.treasureIndex);
+        const res = sellTreasureAt(this.gameState, idx);
+        if (res.ok) {
+          this.sound.playCashRegister();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showConvertFeedback(
+            `Ka-ching! Sold ${res.item.icon} ${res.item.name} for +${formatCents(res.centsEarned)}!`,
+          );
+          this._renderConvertModal();
+        }
+      });
+    }
+
+    const upgradeBtn = document.getElementById("btn-upgrade-treasures");
+    if (upgradeBtn) {
+      upgradeBtn.addEventListener("click", () => {
+        const res = upgradeTreasureOutlet(this.gameState);
+        if (res.ok) {
+          this.sound.playUpgradeFanfare();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showConvertFeedback(
+            `Upgraded to ${res.tier.icon} ${res.tier.name}! Treasures now pay ${res.tier.multiplier}× value!`,
+          );
+          this._renderConvertModal();
+        }
+      });
+    }
   }
 
   _updateHud() {
@@ -441,8 +778,18 @@ class SquirrelWashApp {
 
     this.dom.hudCash.textContent = formatCents(this.gameState.wealth.cashCents);
     const finds = this.gameState.wealth.knickKnacks;
-    const findsVal = formatCents(getKnickKnackTotalCents(finds));
-    this.dom.hudKnickKnacks.textContent = `${finds.length} trinket${finds.length === 1 ? "" : "s"} (${findsVal})`;
+    const findsVal = formatCents(getAllTreasuresSalePreviewCents(this.gameState));
+    this.dom.hudKnickKnacks.textContent = `${finds.length} treasure${finds.length === 1 ? "" : "s"} (${findsVal})`;
+
+    const totalSellableCents =
+      getNutSalePreviewCents(this.gameState) +
+      getAllTreasuresSalePreviewCents(this.gameState);
+    if (totalSellableCents > 0) {
+      this.dom.convertBadge.textContent = formatCents(totalSellableCents);
+      this.dom.convertBadge.classList.remove("hidden");
+    } else {
+      this.dom.convertBadge.classList.add("hidden");
+    }
 
     const { shampooUses, maxShampooUses } = this.gameState.supplies;
     this.dom.hudShampoo.textContent = `Shampoo ${shampooUses}/${maxShampooUses}`;

@@ -5,12 +5,14 @@ import {
   DRY_MODES,
   FUR_PALETTES,
   KNICK_KNACKS,
+  NUT_PIPELINE_TIERS,
   NUT_TYPES,
   PERSONALITIES,
   SAVE_VERSION,
   SQUIRREL_NAMES,
   SQUIRREL_ZONES,
   STRESS_THRESHOLDS,
+  TREASURE_OUTLET_TIERS,
   WASH_STEPS,
   WISH_CATALOG,
 } from "./constants.js";
@@ -28,6 +30,7 @@ export function createInitialGameState() {
       squirrelsWashed: 0,
       squirrelsSpooked: 0,
       totalSquirrelsSpawned: 0,
+      totalCashEarnedCents: 0,
     },
     wealth: {
       cashCents: 0,
@@ -38,6 +41,11 @@ export function createInitialGameState() {
         pecan: 0,
       },
       knickKnacks: [],
+    },
+    business: {
+      nutTierIndex: 0,
+      treasureTierIndex: 0,
+      autoSellNuts: false,
     },
     supplies: {
       shampooUses: 12,
@@ -88,6 +96,136 @@ export function getKnickKnackTotalCents(knickKnacks) {
 export function formatCents(cents) {
   const safe = Math.max(0, Math.round(cents || 0));
   return `$${(safe / 100).toFixed(2)}`;
+}
+
+export function getCurrentNutTier(gameState) {
+  const idx = Math.max(
+    0,
+    Math.min(
+      NUT_PIPELINE_TIERS.length - 1,
+      gameState?.business?.nutTierIndex || 0,
+    ),
+  );
+  return NUT_PIPELINE_TIERS[idx];
+}
+
+export function getNextNutTier(gameState) {
+  const idx = (gameState?.business?.nutTierIndex || 0) + 1;
+  return NUT_PIPELINE_TIERS[idx] || null;
+}
+
+export function getCurrentTreasureTier(gameState) {
+  const idx = Math.max(
+    0,
+    Math.min(
+      TREASURE_OUTLET_TIERS.length - 1,
+      gameState?.business?.treasureTierIndex || 0,
+    ),
+  );
+  return TREASURE_OUTLET_TIERS[idx];
+}
+
+export function getNextTreasureTier(gameState) {
+  const idx = (gameState?.business?.treasureTierIndex || 0) + 1;
+  return TREASURE_OUTLET_TIERS[idx] || null;
+}
+
+export function getNutSalePreviewCents(gameState) {
+  const nutValue = getTotalNutValue(gameState?.wealth?.nuts);
+  const tier = getCurrentNutTier(gameState);
+  return nutValue * tier.centsPerNutValue;
+}
+
+export function sellAllNuts(gameState) {
+  const nutValue = getTotalNutValue(gameState.wealth.nuts);
+  const tier = getCurrentNutTier(gameState);
+  if (nutValue <= 0) {
+    return { soldNutValue: 0, centsEarned: 0, tier };
+  }
+
+  const centsEarned = nutValue * tier.centsPerNutValue;
+  for (const key of Object.keys(gameState.wealth.nuts)) {
+    gameState.wealth.nuts[key] = 0;
+  }
+  gameState.wealth.cashCents += centsEarned;
+  gameState.stats.totalCashEarnedCents =
+    (gameState.stats.totalCashEarnedCents || 0) + centsEarned;
+
+  return { soldNutValue: nutValue, centsEarned, tier };
+}
+
+export function upgradeNutPipeline(gameState) {
+  const next = getNextNutTier(gameState);
+  if (!next) {
+    return { ok: false, reason: "max_tier", tier: getCurrentNutTier(gameState) };
+  }
+  if (gameState.wealth.cashCents < next.upgradeCostCents) {
+    return { ok: false, reason: "insufficient_cash", tier: next };
+  }
+  gameState.wealth.cashCents -= next.upgradeCostCents;
+  gameState.business.nutTierIndex += 1;
+  return { ok: true, tier: next };
+}
+
+export function toggleAutoSellNuts(gameState) {
+  const tier = getCurrentNutTier(gameState);
+  if (!tier.unlocksAutoSell) {
+    gameState.business.autoSellNuts = false;
+    return false;
+  }
+  gameState.business.autoSellNuts = !gameState.business.autoSellNuts;
+  return gameState.business.autoSellNuts;
+}
+
+export function getTreasureSellCents(item, gameState) {
+  if (!item) return 0;
+  const tier = getCurrentTreasureTier(gameState);
+  return Math.round((item.cents || 0) * tier.multiplier);
+}
+
+export function getAllTreasuresSalePreviewCents(gameState) {
+  const items = gameState?.wealth?.knickKnacks || [];
+  return items.reduce((sum, item) => sum + getTreasureSellCents(item, gameState), 0);
+}
+
+export function sellTreasureAt(gameState, index) {
+  const items = gameState.wealth.knickKnacks;
+  if (!Array.isArray(items) || index < 0 || index >= items.length) {
+    return { ok: false, item: null, centsEarned: 0 };
+  }
+  const [item] = items.splice(index, 1);
+  const centsEarned = getTreasureSellCents(item, gameState);
+  gameState.wealth.cashCents += centsEarned;
+  gameState.stats.totalCashEarnedCents =
+    (gameState.stats.totalCashEarnedCents || 0) + centsEarned;
+  return { ok: true, item, centsEarned };
+}
+
+export function sellAllTreasures(gameState) {
+  const items = gameState.wealth.knickKnacks;
+  if (!Array.isArray(items) || items.length === 0) {
+    return { count: 0, centsEarned: 0 };
+  }
+  const count = items.length;
+  const centsEarned = getAllTreasuresSalePreviewCents(gameState);
+  gameState.wealth.knickKnacks = [];
+  gameState.wealth.cashCents += centsEarned;
+  gameState.stats.totalCashEarnedCents =
+    (gameState.stats.totalCashEarnedCents || 0) + centsEarned;
+  return { count, centsEarned };
+}
+
+export function upgradeTreasureOutlet(gameState) {
+  const next = getNextTreasureTier(gameState);
+  if (!next) {
+    return { ok: false, reason: "max_tier", tier: getCurrentTreasureTier(gameState) };
+  }
+  if (gameState.wealth.cashCents < next.upgradeCostCents) {
+    return { ok: false, reason: "insufficient_cash", tier: next };
+  }
+  gameState.wealth.cashCents -= next.upgradeCostCents;
+  gameState.business.treasureTierIndex += 1;
+  return { ok: true, tier: next };
 }
 
 function buildDirtSpotsAndLeaves(dirtLevel, rng, isCheetoDust = false) {
@@ -496,7 +634,20 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
     }
   }
 
+  if (foundKnickKnack && foundKnickKnack.directCash) {
+    gameState.stats.totalCashEarnedCents =
+      (gameState.stats.totalCashEarnedCents || 0) + foundKnickKnack.cents;
+  }
+
   gameState.stats.squirrelsWashed += 1;
+
+  // If the player unlocked & enabled Auto-Sell Nuts (Bakery Wholesale tier), convert nuts automatically!
+  let autoSoldCents = 0;
+  const currentNutTier = getCurrentNutTier(gameState);
+  if (currentNutTier.unlocksAutoSell && gameState.business.autoSellNuts) {
+    const sold = sellAllNuts(gameState);
+    autoSoldCents = sold.centsEarned;
+  }
 
   return {
     matchedDry,
@@ -506,6 +657,7 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
     nutsEarned,
     nutValueEarned: getTotalNutValue(nutsEarned),
     foundKnickKnack,
+    autoSoldCents,
   };
 }
 
@@ -524,6 +676,29 @@ export function sanitizeLoadedState(raw) {
       base.stats.squirrelsWashed + base.stats.squirrelsSpooked,
       Number(raw.stats.totalSquirrelsSpawned) || 0,
     );
+    base.stats.totalCashEarnedCents = Math.max(
+      0,
+      Number(raw.stats.totalCashEarnedCents) || 0,
+    );
+  }
+
+  if (raw.business && typeof raw.business === "object") {
+    base.business.nutTierIndex = Math.max(
+      0,
+      Math.min(
+        NUT_PIPELINE_TIERS.length - 1,
+        Math.floor(Number(raw.business.nutTierIndex) || 0),
+      ),
+    );
+    base.business.treasureTierIndex = Math.max(
+      0,
+      Math.min(
+        TREASURE_OUTLET_TIERS.length - 1,
+        Math.floor(Number(raw.business.treasureTierIndex) || 0),
+      ),
+    );
+    const tier = NUT_PIPELINE_TIERS[base.business.nutTierIndex];
+    base.business.autoSellNuts = Boolean(tier.unlocksAutoSell && raw.business.autoSellNuts);
   }
 
   if (raw.wealth && typeof raw.wealth === "object") {

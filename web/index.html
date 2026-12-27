@@ -91,6 +91,10 @@
         </div>
 
         <div class="hud-controls">
+          <button id="btn-convert" class="convert-btn" type="button">
+            <span>💵 Sell &amp; Convert</span>
+            <span id="convert-badge" class="convert-badge hidden">$0.00</span>
+          </button>
           <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle sound">
             🔊
           </button>
@@ -166,16 +170,34 @@
 
         <!-- General Feedback Toast -->
         <div id="toast" class="toast hidden" aria-live="polite"></div>
-
-        <!-- Quick Inventory Popover (Nuts & Found Knick-Knacks) -->
-        <div id="stash-popover" class="stash-popover hidden" role="dialog" aria-label="Stash Details">
-          <div class="stash-popover__head">
-            <strong id="stash-title">Your Nut &amp; Treasure Stash</strong>
-            <button id="btn-close-stash" class="mini-btn" type="button">Close</button>
-          </div>
-          <div id="stash-content" class="stash-popover__body"></div>
-        </div>
       </main>
+
+      <!-- Sell & Convert Modal (Nut Pipeline + Treasures) -->
+      <div id="convert-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="convert-modal-title">
+        <div class="convert-card">
+          <div class="convert-card__head">
+            <h2 id="convert-modal-title">💵 Sell &amp; Convert</h2>
+            <div class="convert-card__head-right">
+              <span id="convert-cash-pill" class="convert-cash-pill">Cash: $0.00</span>
+              <button id="btn-close-convert" class="icon-btn icon-btn--text" type="button">
+                Close
+              </button>
+            </div>
+          </div>
+
+          <div class="convert-tabs" role="tablist">
+            <button id="tab-nuts" class="convert-tab convert-tab--active" type="button" role="tab" aria-selected="true">
+              🌰 Nut Stand <span id="tab-nuts-badge" class="tab-badge hidden">0</span>
+            </button>
+            <button id="tab-treasures" class="convert-tab" type="button" role="tab" aria-selected="false">
+              💎 Treasures <span id="tab-treasures-badge" class="tab-badge hidden">0</span>
+            </button>
+          </div>
+
+          <div id="convert-feedback" class="convert-feedback hidden" aria-live="polite"></div>
+          <div id="convert-body" class="convert-body"></div>
+        </div>
+      </div>
 
       <!-- Bottom Interactive Wash Controls -->
       <footer class="controls-dock">

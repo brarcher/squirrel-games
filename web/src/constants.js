@@ -118,6 +118,72 @@ export const NUT_TYPES = {
   pecan: { id: "pecan", name: "Golden Pecan", plural: "Golden Pecans", nutValue: 5, color: "#d4a373" },
 };
 
+export const NUT_PIPELINE_TIERS = [
+  {
+    id: "acorn_flour",
+    name: "Sidewalk Acorn Flour",
+    icon: "🌾",
+    centsPerNutValue: 15,
+    upgradeCostCents: 0,
+    unlocksAutoSell: false,
+    description: "Grind squirrel nuts into rustic flour bags to sell to neighbors.",
+  },
+  {
+    id: "roasted_cart",
+    name: "Backyard Roasted Nut Cart",
+    icon: "🔥",
+    centsPerNutValue: 35,
+    upgradeCostCents: 400,
+    unlocksAutoSell: false,
+    description: "Sweet cinnamon-roasted nuts that smell amazing from down the block!",
+  },
+  {
+    id: "nut_butter",
+    name: "Artisanal Nut Butter Jars",
+    icon: "🫙",
+    centsPerNutValue: 75,
+    upgradeCostCents: 1500,
+    unlocksAutoSell: false,
+    description: "Creamy small-batch nut butter jars with cute hand-drawn labels.",
+  },
+  {
+    id: "bakery_wholesale",
+    name: "Local Bakery Wholesale",
+    icon: "🥐",
+    centsPerNutValue: 150,
+    upgradeCostCents: 5000,
+    unlocksAutoSell: true,
+    description: "Top-dollar gourmet nut supply + unlocks optional Auto-Sell!",
+  },
+];
+
+export const TREASURE_OUTLET_TIERS = [
+  {
+    id: "yard_sale_box",
+    name: "Cardboard Yard Sale Box",
+    icon: "📦",
+    multiplier: 1.0,
+    upgradeCostCents: 0,
+    description: "Sell found buttons, keys, toy rings & jewelry straight for cash.",
+  },
+  {
+    id: "flea_market",
+    name: "Friendly Flea Market Booth",
+    icon: "🏪",
+    multiplier: 1.25,
+    upgradeCostCents: 1000,
+    description: "Collectors pay +25% extra for shiny human finds!",
+  },
+  {
+    id: "jeweler_partner",
+    name: "Neighborhood Jeweler Partner",
+    icon: "💎",
+    multiplier: 1.5,
+    upgradeCostCents: 3500,
+    description: "Expert appraisals pay +50% extra on trinkets and diamond jewelry!",
+  },
+];
+
 export const KNICK_KNACKS = [
   { id: "penny", name: "Lucky Penny", cents: 5, icon: "🪙", directCash: true },
   { id: "button", name: "Shiny Coat Button", cents: 10, icon: "🔘", directCash: false },

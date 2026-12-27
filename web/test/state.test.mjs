@@ -9,12 +9,22 @@ import {
   createInitialGameState,
   createWashSession,
   generateSquirrel,
+  getAllTreasuresSalePreviewCents,
+  getCurrentNutTier,
   getCurrentStep,
+  getCurrentTreasureTier,
+  getNutSalePreviewCents,
   getStepProgress,
   getTotalNutValue,
   refillShampooFree,
   sanitizeLoadedState,
+  sellAllNuts,
+  sellAllTreasures,
+  sellTreasureAt,
+  toggleAutoSellNuts,
   updateSessionStress,
+  upgradeNutPipeline,
+  upgradeTreasureOutlet,
 } from "../src/state.js";
 import { clearSavedGame, hasSavedGame, loadSavedGame, saveGame } from "../src/storage.js";
 
@@ -237,4 +247,83 @@ test("single-slot local storage save/load round-trips safely", () => {
 
   clearSavedGame(mem);
   assert.equal(hasSavedGame(mem), false);
+});
+
+test("nut pipeline converts nuts to cash, upgrades tiers, and supports auto-sell at max tier", () => {
+  const state = createInitialGameState();
+  state.wealth.nuts.acorn = 4; // 4 val
+  state.wealth.nuts.walnut = 2; // 6 val -> 10 total nut value
+
+  assert.equal(getCurrentNutTier(state).id, "acorn_flour");
+  assert.equal(getNutSalePreviewCents(state), 150); // 10 * $0.15 = $1.50
+  assert.equal(toggleAutoSellNuts(state), false); // locked until Bakery Wholesale
+
+  const sale = sellAllNuts(state);
+  assert.equal(sale.soldNutValue, 10);
+  assert.equal(sale.centsEarned, 150);
+  assert.equal(state.wealth.cashCents, 150);
+  assert.equal(getTotalNutValue(state.wealth.nuts), 0);
+
+  // Can't upgrade to Roasted Cart ($4.00) yet
+  const tooPoor = upgradeNutPipeline(state);
+  assert.equal(tooPoor.ok, false);
+  assert.equal(tooPoor.reason, "insufficient_cash");
+
+  // Earn cash and upgrade through all tiers
+  state.wealth.cashCents = 10000;
+  assert.equal(upgradeNutPipeline(state).ok, true);
+  assert.equal(getCurrentNutTier(state).id, "roasted_cart");
+  assert.equal(upgradeNutPipeline(state).ok, true);
+  assert.equal(getCurrentNutTier(state).id, "nut_butter");
+  assert.equal(upgradeNutPipeline(state).ok, true);
+  assert.equal(getCurrentNutTier(state).id, "bakery_wholesale");
+  assert.equal(upgradeNutPipeline(state).ok, false);
+
+  // Unlock & enable Auto-Sell at Bakery Wholesale ($1.50 / nut val)
+  assert.equal(toggleAutoSellNuts(state), true);
+  const sq = generateSquirrel(makeDeterministicRng(3), new Set(), 0);
+  const session = createWashSession(sq);
+  session.chosenDry = sq.preferredDry;
+  session.chosenStyle = sq.preferredStyle;
+  session.completed = true;
+
+  const cashBefore = state.wealth.cashCents;
+  const reward = awardWashCompletion(state, session, makeDeterministicRng(3));
+  assert.equal(reward.autoSoldCents, reward.nutValueEarned * 150);
+  assert.equal(getTotalNutValue(state.wealth.nuts), 0);
+  assert.ok(state.wealth.cashCents >= cashBefore + reward.autoSoldCents);
+});
+
+test("treasure outlet sells knick-knacks & diamond jewelry individually or all at once with multiplier upgrades", () => {
+  const state = createInitialGameState();
+  state.wealth.knickKnacks.push(
+    { id: "toy_ring", name: "Sparkly Toy Ring", cents: 50, icon: "💍", directCash: false },
+    { id: "diamond_ring", name: "Sparkling Diamond Ring", cents: 5000, icon: "💎", directCash: false, isRareJewelry: true },
+  );
+
+  assert.equal(getCurrentTreasureTier(state).id, "yard_sale_box");
+  assert.equal(getAllTreasuresSalePreviewCents(state), 5050);
+
+  // Sell diamond ring individually -> immediate $50.00!
+  const soldDiamond = sellTreasureAt(state, 1);
+  assert.equal(soldDiamond.ok, true);
+  assert.equal(soldDiamond.centsEarned, 5000);
+  assert.equal(state.wealth.cashCents, 5000);
+  assert.equal(state.wealth.knickKnacks.length, 1);
+
+  // Upgrade to Flea Market Booth ($10.00 -> 1.25x) and Neighborhood Jeweler ($35.00 -> 1.5x)
+  assert.equal(upgradeTreasureOutlet(state).ok, true);
+  assert.equal(getCurrentTreasureTier(state).id, "flea_market");
+  assert.equal(upgradeTreasureOutlet(state).ok, true);
+  assert.equal(getCurrentTreasureTier(state).id, "jeweler_partner");
+
+  // Remaining $0.50 toy ring now sells for 1.5x = $0.75!
+  const soldAll = sellAllTreasures(state);
+  assert.equal(soldAll.count, 1);
+  assert.equal(soldAll.centsEarned, 75);
+  assert.equal(state.wealth.knickKnacks.length, 0);
+
+  // Persistence round-trip preserves business tiers
+  const sanitized = sanitizeLoadedState(state);
+  assert.equal(sanitized.business.treasureTierIndex, 2);
 });

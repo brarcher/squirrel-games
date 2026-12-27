@@ -97,4 +97,16 @@ export class SoundEffects {
   playClick() {
     this.playTone(480, 0.05, "sine", 0.05, 560);
   }
+
+  playCashRegister() {
+    this.playTone(987.77, 0.09, "triangle", 0.08, 1318.5);
+    setTimeout(() => this.playTone(1567.98, 0.22, "sine", 0.085), 75);
+  }
+
+  playUpgradeFanfare() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((n, idx) => {
+      setTimeout(() => this.playTone(n, 0.16, "triangle", 0.08), idx * 65);
+    });
+  }
 }
