@@ -1,6 +1,7 @@
 import { DRY_MODES, NUT_TYPES, STYLE_MODES, WASH_STEPS } from "./constants.js";
 import { SoundEffects } from "./audio.js";
 import {
+  advancePendingStep,
   applyToolAt,
   awardWashCompletion,
   createInitialGameState,
@@ -9,6 +10,7 @@ import {
   generateSquirrel,
   getCurrentStep,
   getKnickKnackTotalCents,
+  getNextStep,
   getStepProgress,
   getTotalNutCount,
   getTotalNutValue,
@@ -25,16 +27,19 @@ class SquirrelWashApp {
     this.gameState = createInitialGameState();
     this.queue = [];
     this.session = null;
+    this.enteringSquirrel = null;
     this.arrivalTimer = 0;
-    this.nextSquirrelDelay = 0;
     this.toastTimer = 0;
+    this.paymentTimer = 0;
     this.lastWarningSoundAt = 0;
     this.lastFrameTime = performance.now();
 
     this.sound = new SoundEffects();
     this._cacheDom();
     this.titleScene = new TitleScene(this.dom.titleCanvas);
-    this.washScene = new WashScene(this.dom.washCanvas);
+    this.washScene = new WashScene(this.dom.washCanvas, {
+      onPointerUp: () => this._handlePointerUp(),
+    });
 
     this._buildStepButtons();
     this._bindEvents();
@@ -86,6 +91,12 @@ class SquirrelWashApp {
       stressFill: document.getElementById("stress-fill"),
       stressText: document.getElementById("stress-text"),
       stressWarning: document.getElementById("stress-warning"),
+
+      paymentCard: document.getElementById("payment-card"),
+      paymentTitle: document.getElementById("payment-title"),
+      paymentTotal: document.getElementById("payment-total"),
+      paymentQuote: document.getElementById("payment-quote"),
+      paymentItems: document.getElementById("payment-items"),
 
       toast: document.getElementById("toast"),
       stashPopover: document.getElementById("stash-popover"),
@@ -205,6 +216,7 @@ class SquirrelWashApp {
   _showTitleScreen() {
     this.mode = "title";
     this.dom.stashPopover.classList.add("hidden");
+    this.dom.paymentCard.classList.add("hidden");
     this.dom.gameScreen.classList.remove("screen--active");
     this.dom.titleScreen.classList.add("screen--active");
     this._refreshTitleScreen();
@@ -225,12 +237,18 @@ class SquirrelWashApp {
     this.dom.titleScreen.classList.remove("screen--active");
     this.dom.gameScreen.classList.add("screen--active");
     this.dom.stashPopover.classList.add("hidden");
+    this.dom.paymentCard.classList.add("hidden");
 
-    // Seed initial queue so a friendly customer is ready right away
+    // Seed initial waiting line and let the first squirrel walk right into the tub!
     this.queue = [];
     this.session = null;
+    this.enteringSquirrel = null;
     this.arrivalTimer = 0;
-    this.nextSquirrelDelay = 0;
+    this.paymentTimer = 0;
+    this.washScene.enterAnim = null;
+    this.washScene.exitAnim = null;
+    this.washScene.spookAnim = null;
+
     this._enqueueNewSquirrel();
     this._enqueueNewSquirrel();
     this._welcomeNextSquirrel();
@@ -242,27 +260,58 @@ class SquirrelWashApp {
     if (this.session?.squirrel) {
       used.add(this.session.squirrel.name);
     }
+    if (this.enteringSquirrel) {
+      used.add(this.enteringSquirrel.name);
+    }
     return used;
   }
 
   _enqueueNewSquirrel() {
     if (this.queue.length >= 4) return;
-    this.queue.push(generateSquirrel(Math.random, this._usedNames()));
+    const spawnedBefore = this.gameState.stats.totalSquirrelsSpawned;
+    const squirrel = generateSquirrel(Math.random, this._usedNames(), spawnedBefore);
+    this.gameState.stats.totalSquirrelsSpawned = spawnedBefore + 1;
+    this.queue.push(squirrel);
   }
 
   _welcomeNextSquirrel() {
+    if (this.enteringSquirrel || this.session) return;
     if (this.queue.length === 0) {
       this._enqueueNewSquirrel();
     }
     const next = this.queue.shift();
-    this.session = createWashSession(next);
-    this._updateSquirrelCard();
+    this.enteringSquirrel = next;
+    this._updateSquirrelCard(next);
     this._updateStepUi();
     this._updateStressUi("calm");
+
+    this.washScene.startSquirrelEnter(next, (arrived) => {
+      if (this.mode !== "playing") return;
+      this.enteringSquirrel = null;
+      this.session = createWashSession(arrived);
+      this._updateSquirrelCard(arrived);
+      this._updateStepUi();
+      this._updateStressUi("calm");
+    });
+  }
+
+  _handlePointerUp() {
+    if (!this.session || !this.session.pendingNextStep) return;
+    if (advancePendingStep(this.session)) {
+      this.sound.playClick();
+      this._updateStepUi();
+    }
   }
 
   _handleStepButtonClick(step) {
     if (!this.session || this.session.completed || this.session.spooked) return;
+    if (this.session.pendingNextStep) {
+      advancePendingStep(this.session);
+      this.sound.playClick();
+      this._updateStepUi();
+      return;
+    }
+
     const current = getCurrentStep(this.session);
     if (!current) return;
 
@@ -278,9 +327,57 @@ class SquirrelWashApp {
   }
 
   _showToast(message, durationSeconds = 2.6) {
+    this.dom.paymentCard.classList.add("hidden");
+    this.paymentTimer = 0;
     this.dom.toast.textContent = message;
     this.dom.toast.classList.remove("hidden");
     this.toastTimer = durationSeconds;
+  }
+
+  _showPaymentCard(squirrel, reward) {
+    this.dom.toast.classList.add("hidden");
+    this.toastTimer = 0;
+
+    const isDiamond = Boolean(reward.foundKnickKnack?.isRareJewelry);
+    this.dom.paymentCard.classList.toggle("payment-card--vip", isDiamond);
+    this.dom.paymentTitle.textContent = isDiamond
+      ? `💎 VIP Payment from ${squirrel.name}!`
+      : `💰 ${squirrel.name} Paid!`;
+    this.dom.paymentTotal.textContent = `+${reward.nutValueEarned} Nut Value`;
+    this.dom.paymentQuote.textContent = `"${squirrel.personality.thanks}"`;
+
+    const chips = [];
+    for (const [id, count] of Object.entries(reward.nutsEarned)) {
+      if (count <= 0) continue;
+      const nt = NUT_TYPES[id];
+      const label = count === 1 ? nt.name : nt.plural;
+      chips.push(`<span class="payment-chip">🌰 ${count} ${label}</span>`);
+    }
+
+    if (reward.matchedStyle) {
+      chips.push(`<span class="payment-chip payment-chip--bonus">✨ +1 Style Bonus!</span>`);
+    }
+
+    if (reward.foundKnickKnack) {
+      const k = reward.foundKnickKnack;
+      if (k.isRareJewelry) {
+        chips.push(
+          `<span class="payment-chip payment-chip--diamond">${k.icon} ${k.name} (${formatCents(k.cents)} Valuable Treasure!)</span>`,
+        );
+      } else if (k.directCash) {
+        chips.push(
+          `<span class="payment-chip payment-chip--treasure">${k.icon} ${k.name} (+${formatCents(k.cents)} Cash!)</span>`,
+        );
+      } else {
+        chips.push(
+          `<span class="payment-chip payment-chip--treasure">${k.icon} ${k.name} (${formatCents(k.cents)} Trinket!)</span>`,
+        );
+      }
+    }
+
+    this.dom.paymentItems.innerHTML = chips.join("");
+    this.dom.paymentCard.classList.remove("hidden");
+    this.paymentTimer = isDiamond ? 7.5 : 5.5;
   }
 
   _openStashPopover(tab) {
@@ -356,15 +453,17 @@ class SquirrelWashApp {
     }
   }
 
-  _updateSquirrelCard() {
-    if (!this.session) {
+  _updateSquirrelCard(squirrelOverride = null) {
+    const sq = squirrelOverride || this.session?.squirrel || this.enteringSquirrel;
+    if (!sq) {
       this.dom.squirrelCard.classList.add("hidden");
       return;
     }
-    const sq = this.session.squirrel;
     this.dom.squirrelCard.classList.remove("hidden");
-    this.dom.sqName.textContent = sq.name;
+    this.dom.squirrelCard.classList.toggle("squirrel-card--vip", Boolean(sq.isRare));
+    this.dom.sqName.textContent = sq.isRare ? `⭐ ${sq.name}` : sq.name;
     this.dom.sqPersonality.textContent = sq.personality.label;
+    this.dom.sqPersonality.className = sq.isRare ? "tag tag--vip" : "tag";
     this.dom.sqDirt.textContent = sq.dirtLevel.label;
     this.dom.sqSpeech.textContent = `"${sq.personality.greet}"`;
     const wishText =
@@ -375,27 +474,57 @@ class SquirrelWashApp {
   }
 
   _updateStepUi() {
+    this.dom.stepBanner.classList.remove("step-banner--ready");
+
+    if (this.enteringSquirrel) {
+      this.dom.stepLabel.textContent = "Customer Arriving!";
+      this.dom.stepPercent.textContent = "";
+      this.dom.stepProgressFill.style.width = "0%";
+      this.dom.stepHint.textContent = `${this.enteringSquirrel.name} is hopping into the tub...`;
+      this.dom.subtoolBar.classList.add("hidden");
+      for (const s of WASH_STEPS) {
+        const btn = this.stepButtonEls.get(s.id);
+        if (btn) {
+          btn.classList.remove("step-btn--active", "step-btn--done");
+        }
+      }
+      return;
+    }
+
     const step = getCurrentStep(this.session);
     if (!this.session || !step) {
       this.dom.stepLabel.textContent = "All Clean!";
       this.dom.stepPercent.textContent = "100%";
       this.dom.stepProgressFill.style.width = "100%";
-      this.dom.stepHint.textContent = "Next squirrel coming right up!";
+      this.dom.stepHint.textContent = "Hopping out clean & happy!";
       this.dom.subtoolBar.classList.add("hidden");
       return;
     }
 
-    const pct = Math.round(getStepProgress(this.session, step.id) * 100);
-    this.dom.stepLabel.textContent = `Step ${step.order + 1}: ${step.label} (${step.toolName})`;
-    this.dom.stepPercent.textContent = `${pct}%`;
-    this.dom.stepProgressFill.style.width = `${pct}%`;
-    this.dom.stepHint.textContent = step.hint;
+    if (this.session.pendingNextStep) {
+      const next = getNextStep(this.session);
+      this.dom.stepBanner.classList.add("step-banner--ready");
+      this.dom.stepLabel.textContent = `${step.label} Done!`;
+      this.dom.stepPercent.textContent = "100%";
+      this.dom.stepProgressFill.style.width = "100%";
+      this.dom.stepHint.textContent = next
+        ? `Let go to switch to Step ${next.order + 1}: ${next.label}!`
+        : "Let go to finish!";
+    } else {
+      const pct = Math.round(getStepProgress(this.session, step.id) * 100);
+      this.dom.stepLabel.textContent = `Step ${step.order + 1}: ${step.label} (${step.toolName})`;
+      this.dom.stepPercent.textContent = `${pct}%`;
+      this.dom.stepProgressFill.style.width = `${pct}%`;
+      this.dom.stepHint.textContent = step.hint;
+    }
 
     for (const s of WASH_STEPS) {
       const btn = this.stepButtonEls.get(s.id);
       if (!btn) continue;
-      btn.classList.toggle("step-btn--active", s.id === step.id);
-      btn.classList.toggle("step-btn--done", s.order < step.order);
+      const isDone =
+        s.order < step.order || (s.id === step.id && this.session.pendingNextStep);
+      btn.classList.toggle("step-btn--active", s.id === step.id && !this.session.pendingNextStep);
+      btn.classList.toggle("step-btn--done", isDone);
     }
 
     this._renderSubtoolBar(step.id);
@@ -519,12 +648,15 @@ class SquirrelWashApp {
       }
     }
 
-    // Wait briefly after celebration/spook animation before welcoming the next squirrel
-    if (!this.session) {
-      this.nextSquirrelDelay -= dt;
-      if (this.nextSquirrelDelay <= 0) {
-        this._welcomeNextSquirrel();
+    // Payment card timer
+    if (this.paymentTimer > 0) {
+      this.paymentTimer -= dt;
+      if (this.paymentTimer <= 0) {
+        this.dom.paymentCard.classList.add("hidden");
       }
+    }
+
+    if (!this.session) {
       return;
     }
 
@@ -549,20 +681,24 @@ class SquirrelWashApp {
       this.gameState.stats.squirrelsSpooked += 1;
       saveGame(this.gameState);
       this.sound.playSpookedBoing();
-      this.washScene.triggerSpookExit(spookedSquirrel);
-      this._showToast(
-        `${spookedSquirrel.name} got spooked by the loud dryer and scurried off! Try Low speed or the Old Towel next time.`,
-        4.2,
-      );
+      this.washScene.pointer.down = false;
       this.session = null;
-      this.nextSquirrelDelay = 1.3;
-      this._updateSquirrelCard();
+      this._showToast(
+        `${spookedSquirrel.name} got spooked by the loud dryer and scurried off without paying! Try Low speed or the Old Towel next time.`,
+        4.4,
+      );
+      this._updateSquirrelCard(null);
       this._updateStepUi();
+      this.washScene.triggerSpookExit(spookedSquirrel, () => {
+        if (this.mode === "playing") {
+          this._welcomeNextSquirrel();
+        }
+      });
       return;
     }
 
-    // Apply tool while holding/dragging over the squirrel
-    if (isApplying && step) {
+    // Apply tool while holding/dragging over the squirrel (pauses if waiting for release!)
+    if (isApplying && step && !this.session.pendingNextStep) {
       const { nx, ny } = this.washScene.getNormalizedPointer();
       const res = applyToolAt(this.session, this.gameState, nx, ny, dt);
 
@@ -594,10 +730,16 @@ class SquirrelWashApp {
           this._finishCurrentWash();
         } else {
           this.sound.playStepDone();
-          const nextStep = getCurrentStep(this.session);
+          const nextStep = getNextStep(this.session);
           this.washScene.triggerStepCelebration(
-            `${step.label} done! Next: ${nextStep.label}!`,
+            nextStep
+              ? `${step.label} done! Let go for ${nextStep.label}!`
+              : `${step.label} done!`,
           );
+          // Only switch phase once mouse/touch tap is released
+          if (!this.washScene.pointer.down) {
+            advancePendingStep(this.session);
+          }
           this._updateStepUi();
         }
       } else if (res.worked) {
@@ -613,37 +755,30 @@ class SquirrelWashApp {
     const completedSession = this.session;
     const sq = completedSession.squirrel;
     sq._lastStyle = completedSession.chosenStyle;
+    this.washScene.pointer.down = false;
 
     const reward = awardWashCompletion(this.gameState, completedSession);
     saveGame(this.gameState);
     this._updateHud();
     this.sound.playWashComplete();
 
-    const nutSummary = Object.entries(reward.nutsEarned)
-      .filter(([, count]) => count > 0)
-      .map(([id, count]) => `${count} ${count === 1 ? NUT_TYPES[id].name : NUT_TYPES[id].plural}`)
-      .join(", ");
-
-    let toastMsg = `${sq.name}: "${sq.personality.thanks}" Earned ${nutSummary}!`;
-    if (reward.matchedStyle) {
-      toastMsg += " (+1 style bonus!)";
-    }
-    if (reward.foundKnickKnack) {
-      const k = reward.foundKnickKnack;
-      toastMsg += ` Bonus find: ${k.icon} ${k.name} (${formatCents(k.cents)})!`;
-    }
-
-    this.washScene.triggerWashComplete(
-      sq,
-      `+${reward.nutValueEarned} Nut Value!`,
-    );
-    this._showToast(toastMsg, 4.4);
-
     this.session = null;
-    this.nextSquirrelDelay = 1.65;
-    this._updateSquirrelCard();
+    this._updateSquirrelCard(null);
     this._updateStepUi();
     this._updateStressUi("calm");
+
+    // Show unmistakable Payment Card detailing all nuts, bonuses, and trinkets/diamond jewelry
+    this._showPaymentCard(sq, reward);
+
+    const floatLabel = reward.foundKnickKnack?.isRareJewelry
+      ? `💎 ${reward.foundKnickKnack.name}!`
+      : `+${reward.nutValueEarned} Nut Value!`;
+
+    this.washScene.triggerWashComplete(sq, floatLabel, () => {
+      if (this.mode === "playing") {
+        this._welcomeNextSquirrel();
+      }
+    });
   }
 }
 

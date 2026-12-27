@@ -116,6 +116,64 @@ export const KNICK_KNACKS = [
   { id: "dollar_bill", name: "Crumpled Dollar", cents: 100, icon: "💵", directCash: true },
 ];
 
+export const DIAMOND_JEWELRY = [
+  {
+    id: "diamond_ring",
+    name: "Sparkling Diamond Ring",
+    cents: 5000,
+    icon: "💎",
+    directCash: false,
+    isRareJewelry: true,
+  },
+  {
+    id: "diamond_bracelet",
+    name: "Diamond Tennis Bracelet",
+    cents: 6500,
+    icon: "💎",
+    directCash: false,
+    isRareJewelry: true,
+  },
+  {
+    id: "diamond_necklace",
+    name: "Fancy Diamond Necklace",
+    cents: 7500,
+    icon: "💎",
+    directCash: false,
+    isRareJewelry: true,
+  },
+];
+
+export const CHEZ_CHEETO_CONFIG = {
+  specialId: "chez_cheeto_fingerz",
+  name: "Chez Cheeto Fingerz",
+  minSquirrelsBeforeEligible: 10,
+  spawnChance: 0.1,
+  fur: {
+    id: "cheeto_orange",
+    name: "Cheeto Orange",
+    body: "#ff7a1a",
+    belly: "#ffe3a3",
+    tail: "#e85d04",
+    ear: "#ffb703",
+    outline: "#5e2600",
+  },
+  personality: {
+    id: "cheesy_vip",
+    label: "Rare VIP",
+    stressFactor: 0.9,
+    calmFactor: 1.15,
+    greet: "Yo! Got cheese dust EVERYWHERE! Scrub me up and I'll tip you something super shiny!",
+    thanks: "Sparkling clean! Keep this shiny rock I found by the park bench!",
+  },
+  dirtLevel: {
+    id: "cheeto_dust",
+    label: "Extra Cheesy Dust!",
+    spotCount: 11,
+    leafCount: 1,
+    baseNuts: 5,
+  },
+};
+
 export const SQUIRREL_NAMES = [
   "Sir Nuttington",
   "Acornelius",

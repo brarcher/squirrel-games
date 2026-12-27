@@ -154,7 +154,17 @@
           ⚠️ Whoa, too loud! Pause the dryer or switch to <strong>Low</strong> or <strong>Old Towel</strong> so they calm down!
         </div>
 
-        <!-- Reward / Feedback Toast -->
+        <!-- Reward / Payment Receipt Card (unmistakable breakdown of what the squirrel paid!) -->
+        <aside id="payment-card" class="payment-card hidden" aria-live="polite">
+          <div class="payment-card__header">
+            <strong id="payment-title">💰 Payment Received!</strong>
+            <span id="payment-total" class="payment-card__total"></span>
+          </div>
+          <p id="payment-quote" class="payment-card__quote"></p>
+          <div id="payment-items" class="payment-card__items"></div>
+        </aside>
+
+        <!-- General Feedback Toast -->
         <div id="toast" class="toast hidden" aria-live="polite"></div>
 
         <!-- Quick Inventory Popover (Nuts & Found Knick-Knacks) -->

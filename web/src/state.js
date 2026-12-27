@@ -1,4 +1,6 @@
 import {
+  CHEZ_CHEETO_CONFIG,
+  DIAMOND_JEWELRY,
   DIRT_LEVELS,
   DRY_MODES,
   FUR_PALETTES,
@@ -24,6 +26,7 @@ export function createInitialGameState() {
     stats: {
       squirrelsWashed: 0,
       squirrelsSpooked: 0,
+      totalSquirrelsSpawned: 0,
     },
     wealth: {
       cashCents: 0,
@@ -86,14 +89,7 @@ export function formatCents(cents) {
   return `$${(safe / 100).toFixed(2)}`;
 }
 
-export function generateSquirrel(rng = Math.random, usedNames = new Set()) {
-  const availableNames = SQUIRREL_NAMES.filter((n) => !usedNames.has(n));
-  const name = pick(availableNames.length > 0 ? availableNames : SQUIRREL_NAMES, rng);
-  const fur = pick(FUR_PALETTES, rng);
-  const personality = pick(PERSONALITIES, rng);
-  const dirtLevel = pick(DIRT_LEVELS, rng);
-  const preferredStyle = rng() < 0.5 ? "comb" : "gel";
-
+function buildDirtSpotsAndLeaves(dirtLevel, rng, isCheetoDust = false) {
   const dirtSpots = [];
   for (let i = 0; i < dirtLevel.spotCount; i++) {
     const zone = SQUIRREL_ZONES[i % SQUIRREL_ZONES.length];
@@ -105,6 +101,7 @@ export function generateSquirrel(rng = Math.random, usedNames = new Set()) {
       y: zone.y + Math.sin(angle) * dist,
       radius: 0.08 + rng() * 0.07,
       hueShift: rng(),
+      isCheetoDust,
     });
   }
 
@@ -117,12 +114,60 @@ export function generateSquirrel(rng = Math.random, usedNames = new Set()) {
       x: zone.x + (rng() - 0.5) * 0.12,
       y: zone.y + (rng() - 0.5) * 0.12,
       angle: rng() * Math.PI * 2,
-      color: rng() < 0.5 ? "#5a8f3d" : "#c77d2b",
+      color: isCheetoDust ? "#ff9f1c" : rng() < 0.5 ? "#5a8f3d" : "#c77d2b",
     });
   }
 
+  return { dirtSpots, leaves };
+}
+
+/**
+ * Generates a customer squirrel.
+ * "Chez Cheeto Fingerz" is a rare VIP squirrel that can never appear among the
+ * first 10 squirrels (totalSpawnedBefore < 10) and tips valuable diamond jewelry.
+ */
+export function generateSquirrel(
+  rng = Math.random,
+  usedNames = new Set(),
+  totalSpawnedBefore = 0,
+) {
+  const eligibleForChez =
+    totalSpawnedBefore >= CHEZ_CHEETO_CONFIG.minSquirrelsBeforeEligible &&
+    !usedNames.has(CHEZ_CHEETO_CONFIG.name);
+
+  if (eligibleForChez && rng() < CHEZ_CHEETO_CONFIG.spawnChance) {
+    const preferredStyle = rng() < 0.5 ? "comb" : "gel";
+    const { dirtSpots, leaves } = buildDirtSpotsAndLeaves(
+      CHEZ_CHEETO_CONFIG.dirtLevel,
+      rng,
+      true,
+    );
+    return {
+      id: nextSquirrelId++,
+      specialId: CHEZ_CHEETO_CONFIG.specialId,
+      isRare: true,
+      name: CHEZ_CHEETO_CONFIG.name,
+      fur: CHEZ_CHEETO_CONFIG.fur,
+      personality: CHEZ_CHEETO_CONFIG.personality,
+      dirtLevel: CHEZ_CHEETO_CONFIG.dirtLevel,
+      preferredStyle,
+      dirtSpots,
+      leaves,
+    };
+  }
+
+  const availableNames = SQUIRREL_NAMES.filter((n) => !usedNames.has(n));
+  const name = pick(availableNames.length > 0 ? availableNames : SQUIRREL_NAMES, rng);
+  const fur = pick(FUR_PALETTES, rng);
+  const personality = pick(PERSONALITIES, rng);
+  const dirtLevel = pick(DIRT_LEVELS, rng);
+  const preferredStyle = rng() < 0.5 ? "comb" : "gel";
+  const { dirtSpots, leaves } = buildDirtSpotsAndLeaves(dirtLevel, rng, false);
+
   return {
     id: nextSquirrelId++,
+    specialId: null,
+    isRare: false,
     name,
     fur,
     personality,
@@ -138,6 +183,7 @@ export function createWashSession(squirrel) {
   return {
     squirrel,
     stepIndex: 0,
+    pendingNextStep: false,
     dryMode: "towel",
     styleMode: "comb",
     zones: {
@@ -163,6 +209,11 @@ export function getCurrentStep(session) {
   return WASH_STEPS[session.stepIndex] || null;
 }
 
+export function getNextStep(session) {
+  if (!session) return null;
+  return WASH_STEPS[session.stepIndex + 1] || null;
+}
+
 export function getStepProgress(session, stepId) {
   const arr = session?.zones?.[stepId];
   if (!arr || arr.length === 0) return 0;
@@ -171,20 +222,36 @@ export function getStepProgress(session, stepId) {
 }
 
 /**
+ * Advances to the next wash phase once the player releases their mouse/touch tap.
+ */
+export function advancePendingStep(session) {
+  if (!session || !session.pendingNextStep || session.completed || session.spooked) {
+    return false;
+  }
+  session.pendingNextStep = false;
+  session.stepIndex += 1;
+  return true;
+}
+
+/**
  * Applies interactive tool brushing at normalized squirrel-local coordinates (nx, ny).
- * Returns { worked, stepCompleted, completedStepId, shampooUsed, finished }.
+ * When a non-final phase completes, sets `session.pendingNextStep = true` instead of
+ * switching immediately so the player must release the mouse/touch tap first.
  */
 export function applyToolAt(session, gameState, nx, ny, dtSeconds) {
   const result = {
     worked: false,
     stepCompleted: false,
     completedStepId: null,
+    pendingNextStep: Boolean(session?.pendingNextStep),
     shampooUsed: false,
     needsShampooRefill: false,
     finished: false,
   };
 
-  if (!session || session.completed || session.spooked) return result;
+  if (!session || session.completed || session.spooked || session.pendingNextStep) {
+    return result;
+  }
   const step = getCurrentStep(session);
   if (!step) return result;
 
@@ -259,7 +326,8 @@ export function applyToolAt(session, gameState, nx, ny, dtSeconds) {
       session.completed = true;
       result.finished = true;
     } else {
-      session.stepIndex += 1;
+      session.pendingNextStep = true;
+      result.pendingNextStep = true;
     }
   }
 
@@ -281,7 +349,11 @@ export function updateSessionStress(session, isActivelyApplying, dtSeconds) {
   const personality = session.squirrel.personality;
 
   const isLoudDryerActive =
-    step && step.id === "dry" && isActivelyApplying && dryMode.stressPerSec > 0;
+    !session.pendingNextStep &&
+    step &&
+    step.id === "dry" &&
+    isActivelyApplying &&
+    dryMode.stressPerSec > 0;
 
   if (isLoudDryerActive) {
     const delta = dryMode.stressPerSec * personality.stressFactor * dtSeconds;
@@ -313,6 +385,7 @@ export function updateSessionStress(session, isActivelyApplying, dtSeconds) {
 
 /**
  * Computes and grants nut & occasional knick-knack rewards when a squirrel wash completes.
+ * Chez Cheeto Fingerz always gifts a valuable piece of diamond jewelry!
  */
 export function awardWashCompletion(gameState, session, rng = Math.random) {
   const { squirrel, chosenStyle } = session;
@@ -323,7 +396,7 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
   const nutsEarned = { acorn: 0, hazelnut: 0, walnut: 0, pecan: 0 };
   let remaining = totalNutTarget;
 
-  if (remaining >= 5 && rng() < 0.3) {
+  if (remaining >= 5 && (squirrel.isRare || rng() < 0.3)) {
     nutsEarned.pecan += 1;
     remaining -= 5;
   }
@@ -343,9 +416,11 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
     gameState.wealth.nuts[key] = (gameState.wealth.nuts[key] || 0) + nutsEarned[key];
   }
 
-  // ~38% chance the squirrel also brings a found human knick-knack with dollar value
   let foundKnickKnack = null;
-  if (rng() < 0.38) {
+  if (squirrel.specialId === CHEZ_CHEETO_CONFIG.specialId) {
+    foundKnickKnack = { ...pick(DIAMOND_JEWELRY, rng) };
+    gameState.wealth.knickKnacks.push(foundKnickKnack);
+  } else if (rng() < 0.38) {
     foundKnickKnack = { ...pick(KNICK_KNACKS, rng) };
     if (foundKnickKnack.directCash) {
       gameState.wealth.cashCents += foundKnickKnack.cents;
@@ -375,6 +450,10 @@ export function sanitizeLoadedState(raw) {
   if (raw.stats && typeof raw.stats === "object") {
     base.stats.squirrelsWashed = Math.max(0, Number(raw.stats.squirrelsWashed) || 0);
     base.stats.squirrelsSpooked = Math.max(0, Number(raw.stats.squirrelsSpooked) || 0);
+    base.stats.totalSquirrelsSpawned = Math.max(
+      base.stats.squirrelsWashed + base.stats.squirrelsSpooked,
+      Number(raw.stats.totalSquirrelsSpawned) || 0,
+    );
   }
 
   if (raw.wealth && typeof raw.wealth === "object") {
@@ -394,6 +473,7 @@ export function sanitizeLoadedState(raw) {
           cents: Math.max(0, Number(item.cents) || 0),
           icon: String(item.icon || "✨"),
           directCash: Boolean(item.directCash),
+          isRareJewelry: Boolean(item.isRareJewelry),
         }));
     }
   }

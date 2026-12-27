@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { SQUIRREL_ZONES, WASH_STEPS } from "../src/constants.js";
+import { CHEZ_CHEETO_CONFIG, SQUIRREL_ZONES, WASH_STEPS } from "../src/constants.js";
 import {
+  advancePendingStep,
   applyToolAt,
   awardWashCompletion,
   createInitialGameState,
@@ -34,16 +35,18 @@ function createMemoryStorage() {
   };
 }
 
-test("completes all 6 wash steps in order and awards nuts", () => {
+test("completes all 6 wash steps with pointer-release gating between phases", () => {
   const rng = makeDeterministicRng(7);
   const gameState = createInitialGameState();
-  const squirrel = generateSquirrel(rng);
+  const squirrel = generateSquirrel(rng, new Set(), 0);
   const session = createWashSession(squirrel);
 
   session.styleMode = squirrel.preferredStyle;
 
   for (let stepIdx = 0; stepIdx < WASH_STEPS.length; stepIdx++) {
-    assert.equal(getCurrentStep(session).id, WASH_STEPS[stepIdx].id);
+    const expectedId = WASH_STEPS[stepIdx].id;
+    assert.equal(getCurrentStep(session).id, expectedId);
+
     let completed = false;
     for (let tick = 0; tick < 80 && !completed; tick++) {
       for (const zone of SQUIRREL_ZONES) {
@@ -54,7 +57,23 @@ test("completes all 6 wash steps in order and awards nuts", () => {
         }
       }
     }
-    assert.equal(completed, true, `Step ${WASH_STEPS[stepIdx].id} should complete`);
+    assert.equal(completed, true, `Step ${expectedId} should complete`);
+
+    if (stepIdx < WASH_STEPS.length - 1) {
+      // Must wait for mouse/tap release before advancing to the next phase!
+      assert.equal(session.pendingNextStep, true);
+      assert.equal(getCurrentStep(session).id, expectedId);
+
+      // Continuing to drag while mouse is still down must NOT bleed into the next step
+      const extraDrag = applyToolAt(session, gameState, 0, 0, 0.2);
+      assert.equal(extraDrag.worked, false);
+      assert.equal(getStepProgress(session, WASH_STEPS[stepIdx + 1].id), 0);
+
+      // Releasing pointer advances cleanly
+      assert.equal(advancePendingStep(session), true);
+      assert.equal(session.pendingNextStep, false);
+      assert.equal(getCurrentStep(session).id, WASH_STEPS[stepIdx + 1].id);
+    }
   }
 
   assert.equal(session.completed, true);
@@ -68,9 +87,44 @@ test("completes all 6 wash steps in order and awards nuts", () => {
   assert.equal(gameState.stats.squirrelsWashed, 1);
 });
 
+test("Chez Cheeto Fingerz never appears in the first 10 squirrels and pays valuable diamond jewelry", () => {
+  const alwaysLowRng = () => 0.0;
+
+  // First 10 squirrels (indices 0..9) must NEVER be Chez Cheeto Fingerz
+  for (let i = 0; i < 10; i++) {
+    const sq = generateSquirrel(alwaysLowRng, new Set(), i);
+    assert.notEqual(sq.name, CHEZ_CHEETO_CONFIG.name);
+    assert.equal(sq.isRare, false);
+  }
+
+  // Once past the first 10 squirrels, rare roll spawns Chez Cheeto Fingerz
+  const chez = generateSquirrel(alwaysLowRng, new Set(), 10);
+  assert.equal(chez.name, "Chez Cheeto Fingerz");
+  assert.equal(chez.isRare, true);
+  assert.equal(chez.dirtSpots[0].isCheetoDust, true);
+
+  // High roll (> spawnChance) still yields a normal squirrel (so it stays rare)
+  const normalAfterTen = generateSquirrel(() => 0.5, new Set(), 10);
+  assert.notEqual(normalAfterTen.name, "Chez Cheeto Fingerz");
+  assert.equal(normalAfterTen.isRare, false);
+
+  // Washing Chez Cheeto Fingerz guarantees valuable diamond jewelry!
+  const gameState = createInitialGameState();
+  const session = createWashSession(chez);
+  session.chosenStyle = chez.preferredStyle;
+  session.completed = true;
+
+  const reward = awardWashCompletion(gameState, session, makeDeterministicRng(5));
+  assert.ok(reward.foundKnickKnack, "Chez Cheeto Fingerz must gift diamond jewelry");
+  assert.equal(reward.foundKnickKnack.isRareJewelry, true);
+  assert.ok(reward.foundKnickKnack.cents >= 5000, "Diamond jewelry should be worth at least $50.00");
+  assert.equal(gameState.wealth.knickKnacks.length, 1);
+  assert.equal(gameState.wealth.knickKnacks[0].id, reward.foundKnickKnack.id);
+});
+
 test("high hair dryer raises stress, warns, calms when stopped/slowed, and spooks if ignored", () => {
   const rng = makeDeterministicRng(13);
-  const squirrel = generateSquirrel(rng);
+  const squirrel = generateSquirrel(rng, new Set(), 0);
   const session = createWashSession(squirrel);
   session.stepIndex = 4; // dry step
   session.dryMode = "dryer_high";
@@ -110,7 +164,7 @@ test("high hair dryer raises stress, warns, calms when stopped/slowed, and spook
 test("shampoo supply blocks gently when empty and refills cleanly", () => {
   const gameState = createInitialGameState();
   gameState.supplies.shampooUses = 0;
-  const session = createWashSession(generateSquirrel(makeDeterministicRng(99)));
+  const session = createWashSession(generateSquirrel(makeDeterministicRng(99), new Set(), 0));
   session.stepIndex = 1; // shampoo step
 
   const blocked = applyToolAt(session, gameState, 0, 0, 0.2);
@@ -134,12 +188,14 @@ test("single-slot local storage save/load round-trips safely", () => {
   state.wealth.nuts.walnut = 2;
   state.wealth.cashCents = 125;
   state.stats.squirrelsWashed = 3;
+  state.stats.totalSquirrelsSpawned = 12;
 
   assert.equal(saveGame(state, mem), true);
   assert.equal(hasSavedGame(mem), true);
 
   const loaded = loadSavedGame(mem);
   assert.equal(loaded.stats.squirrelsWashed, 3);
+  assert.equal(loaded.stats.totalSquirrelsSpawned, 12);
   assert.equal(loaded.wealth.cashCents, 125);
   assert.equal(getTotalNutValue(loaded.wealth.nuts), 11);
 

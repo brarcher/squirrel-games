@@ -26,8 +26,9 @@ export class WashScene {
     this.particles = [];
     this.floatingTexts = [];
     this.idleTimer = 0;
+    this.enterAnim = null;
     this.spookAnim = null;
-    this.celebrateAnim = null;
+    this.exitAnim = null;
 
     this._bindPointerEvents();
   }
@@ -67,13 +68,17 @@ export class WashScene {
     });
 
     const release = () => {
+      const wasDown = this.pointer.down;
       this.pointer.down = false;
+      if (wasDown && this.callbacks.onPointerUp) {
+        this.callbacks.onPointerUp();
+      }
     };
     this.canvas.addEventListener("pointerup", release);
     this.canvas.addEventListener("pointercancel", release);
     this.canvas.addEventListener("pointerleave", () => {
       this.pointer.inside = false;
-      this.pointer.down = false;
+      release();
     });
   }
 
@@ -203,8 +208,23 @@ export class WashScene {
     });
   }
 
-  triggerWashComplete(squirrel, rewardText) {
-    this.celebrateAnim = { squirrel, timer: 0, duration: 1.5 };
+  startSquirrelEnter(squirrel, onArrived) {
+    this.enterAnim = {
+      squirrel,
+      timer: 0,
+      duration: 1.05,
+      splashed: false,
+      onArrived,
+    };
+  }
+
+  triggerWashComplete(squirrel, rewardText, onExited) {
+    this.exitAnim = {
+      squirrel,
+      timer: 0,
+      duration: 2.0,
+      onExited,
+    };
     const { x, y } = this.squirrelCenter;
     for (let i = 0; i < 28; i++) {
       const ang = Math.random() * Math.PI * 2;
@@ -232,8 +252,8 @@ export class WashScene {
     });
   }
 
-  triggerSpookExit(squirrel) {
-    this.spookAnim = { squirrel, timer: 0, duration: 1.1 };
+  triggerSpookExit(squirrel, onExited) {
+    this.spookAnim = { squirrel, timer: 0, duration: 1.1, onExited };
     this.floatingTexts.push({
       text: "EEK! Too loud!",
       x: this.squirrelCenter.x,
@@ -243,6 +263,25 @@ export class WashScene {
       maxLife: 1.3,
       color: "#c1121f",
     });
+  }
+
+  _spawnTubSplash() {
+    const cx = this.squirrelCenter.x;
+    const cy = 350;
+    for (let i = 0; i < 12; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      this.particles.push({
+        kind: "drop",
+        x: cx + side * (25 + Math.random() * 60),
+        y: cy,
+        vx: side * (45 + Math.random() * 75),
+        vy: -130 - Math.random() * 80,
+        r: 4.5 + Math.random() * 3,
+        life: 0.55,
+        maxLife: 0.55,
+        color: "#6cc5f0",
+      });
+    }
   }
 
   update(dt) {
@@ -274,17 +313,51 @@ export class WashScene {
       }
     }
 
-    if (this.spookAnim) {
-      this.spookAnim.timer += dt;
-      if (this.spookAnim.timer >= this.spookAnim.duration) {
-        this.spookAnim = null;
+    if (this.enterAnim) {
+      this.enterAnim.timer += dt;
+      const t = this.enterAnim.timer / this.enterAnim.duration;
+      if (t >= 0.88 && !this.enterAnim.splashed) {
+        this.enterAnim.splashed = true;
+        this._spawnTubSplash();
+      }
+      if (this.enterAnim.timer >= this.enterAnim.duration) {
+        const done = this.enterAnim;
+        this.enterAnim = null;
+        if (done.onArrived) done.onArrived(done.squirrel);
       }
     }
 
-    if (this.celebrateAnim) {
-      this.celebrateAnim.timer += dt;
-      if (this.celebrateAnim.timer >= this.celebrateAnim.duration) {
-        this.celebrateAnim = null;
+    if (this.spookAnim) {
+      this.spookAnim.timer += dt;
+      if (this.spookAnim.timer >= this.spookAnim.duration) {
+        const done = this.spookAnim;
+        this.spookAnim = null;
+        if (done.onExited) done.onExited();
+      }
+    }
+
+    if (this.exitAnim) {
+      this.exitAnim.timer += dt;
+      const t = this.exitAnim.timer / this.exitAnim.duration;
+      // Leave twinkling clean sparkles as the squirrel trots away!
+      if (t > 0.55 && Math.random() < 0.35) {
+        const pose = this._getExitPose(t);
+        this.particles.push({
+          kind: "star",
+          x: pose.x - 18,
+          y: pose.y + (Math.random() - 0.5) * 30,
+          vx: -25 - Math.random() * 20,
+          vy: -25 - Math.random() * 25,
+          r: 5 + Math.random() * 4,
+          life: 0.55,
+          maxLife: 0.55,
+          color: this.exitAnim.squirrel.isRare ? "#ffd166" : "#72efdd",
+        });
+      }
+      if (this.exitAnim.timer >= this.exitAnim.duration) {
+        const done = this.exitAnim;
+        this.exitAnim = null;
+        if (done.onExited) done.onExited();
       }
     }
   }
@@ -304,39 +377,83 @@ export class WashScene {
     // 3. Back half of the worn clawfoot tub + water
     this._drawTubBack(ctx);
 
-    // 4. Squirrel in tub (active session, celebrating, or leaping away spooked)
-    if (this.spookAnim) {
-      const t = this.spookAnim.timer / this.spookAnim.duration;
-      const jumpX = this.squirrelCenter.x + t * 340;
-      const jumpY = this.squirrelCenter.y - Math.sin(t * Math.PI) * 180;
-      this._drawCartoonSquirrel(ctx, this.spookAnim.squirrel, null, {
-        x: jumpX,
-        y: jumpY,
-        scale: this.squirrelScale * 0.92,
-        expression: "spooked",
-        rotation: t * 0.55,
+    // 4. Squirrel INSIDE the tub (active session, landing enter, or celebrating before hopping out)
+    const enterPose = this.enterAnim
+      ? this._getEnterPose(this.enterAnim.timer / this.enterAnim.duration)
+      : null;
+    const exitPose = this.exitAnim
+      ? this._getExitPose(this.exitAnim.timer / this.exitAnim.duration)
+      : null;
+
+    if (enterPose && enterPose.insideTub) {
+      this._drawCartoonSquirrel(ctx, this.enterAnim.squirrel, null, {
+        x: enterPose.x,
+        y: enterPose.y,
+        scale: enterPose.scale,
+        expression: "normal",
+        rotation: enterPose.rotation,
+        showRawDirt: true,
       });
-    } else if (this.celebrateAnim) {
-      const hop = Math.abs(Math.sin(this.celebrateAnim.timer * 10)) * 22;
-      this._drawCartoonSquirrel(ctx, this.celebrateAnim.squirrel, null, {
-        x: this.squirrelCenter.x,
-        y: this.squirrelCenter.y - hop,
-        scale: this.squirrelScale,
+    } else if (exitPose && exitPose.insideTub) {
+      this._drawCartoonSquirrel(ctx, this.exitAnim.squirrel, null, {
+        x: exitPose.x,
+        y: exitPose.y,
+        scale: exitPose.scale,
         expression: "happy",
+        rotation: exitPose.rotation,
         sparkleClean: true,
-        finishedStyle: this.celebrateAnim.squirrel._lastStyle || "comb",
+        finishedStyle: this.exitAnim.squirrel._lastStyle || "comb",
       });
     } else if (session) {
       this._drawActiveSquirrel(ctx, session);
-    } else {
+    } else if (!this.enterAnim && !this.exitAnim && !this.spookAnim) {
       this._drawEmptyTubPrompt(ctx);
     }
 
     // 5. Front half of worn tub (with cute metal patch!)
     this._drawTubFront(ctx);
 
+    // 5b. Squirrel IN FRONT of tub while walking in, hopping out, or leaping away spooked
+    if (enterPose && !enterPose.insideTub) {
+      this._drawCartoonSquirrel(ctx, this.enterAnim.squirrel, null, {
+        x: enterPose.x,
+        y: enterPose.y,
+        scale: enterPose.scale,
+        expression: "normal",
+        rotation: enterPose.rotation,
+        showRawDirt: true,
+      });
+    } else if (exitPose && !exitPose.insideTub) {
+      this._drawCartoonSquirrel(ctx, this.exitAnim.squirrel, null, {
+        x: exitPose.x,
+        y: exitPose.y,
+        scale: exitPose.scale,
+        expression: "happy",
+        rotation: exitPose.rotation,
+        sparkleClean: true,
+        finishedStyle: this.exitAnim.squirrel._lastStyle || "comb",
+      });
+    } else if (this.spookAnim) {
+      const t = this.spookAnim.timer / this.spookAnim.duration;
+      const jumpX = this.squirrelCenter.x + t * 380;
+      const jumpY = this.squirrelCenter.y - Math.sin(t * Math.PI) * 190;
+      this._drawCartoonSquirrel(ctx, this.spookAnim.squirrel, null, {
+        x: jumpX,
+        y: jumpY,
+        scale: this.squirrelScale * (0.95 - t * 0.25),
+        expression: "spooked",
+        rotation: t * 0.55,
+      });
+    }
+
     // 6. Gentle zone hint ring for younger kids if idle on a step
-    if (session && !session.completed && !session.spooked && this.idleTimer > 1.4) {
+    if (
+      session &&
+      !session.completed &&
+      !session.spooked &&
+      !session.pendingNextStep &&
+      this.idleTimer > 1.4
+    ) {
       this._drawHintRing(ctx, session);
     }
 
@@ -345,7 +462,13 @@ export class WashScene {
     this._drawFloatingTexts(ctx);
 
     // 8. Cartoon cursor tool when hovering over wash area with an active squirrel
-    if (session && !session.completed && !session.spooked && this.pointer.inside) {
+    if (
+      session &&
+      !session.completed &&
+      !session.spooked &&
+      !session.pendingNextStep &&
+      this.pointer.inside
+    ) {
       const step = getCurrentStep(session);
       if (step) {
         this._drawToolAtPointer(ctx, step.id, session.dryMode, session.styleMode);
@@ -536,12 +659,96 @@ export class WashScene {
     ctx.arc(9, -9, 2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Tiny mud dot so you can tell they need a wash!
-    ctx.fillStyle = "#6c4829";
+    // Tiny mud / cheeto dust dot so you can tell they need a wash!
+    ctx.fillStyle = sq.isRare ? "#ff6d00" : "#6c4829";
     ctx.beginPath();
     ctx.arc(1, 5, 3, 0, Math.PI * 2);
     ctx.fill();
+
+    // Little golden VIP star above rare squirrels waiting in line!
+    if (sq.isRare) {
+      ctx.fillStyle = "#ffd166";
+      this._drawFourPointStar(ctx, 4, -26, 7);
+    }
     ctx.restore();
+  }
+
+  _getEnterPose(rawT) {
+    const t = Math.max(0, Math.min(1, rawT));
+    if (t < 0.52) {
+      // Walk / hop briskly across the backyard from the waiting log toward the tub
+      const p = t / 0.52;
+      const x = 175 + (305 - 175) * p;
+      const bounce = Math.abs(Math.sin(p * Math.PI * 3)) * 18;
+      const y = 372 - bounce;
+      const scale = this.squirrelScale * (0.48 + 0.34 * p);
+      return {
+        x,
+        y,
+        scale,
+        rotation: Math.sin(p * Math.PI * 6) * 0.08,
+        insideTub: false,
+      };
+    }
+
+    // Hop smoothly up and over the tub rim, splashing into the bathwater!
+    const p = (t - 0.52) / 0.48;
+    const x = 305 + (this.squirrelCenter.x - 305) * p;
+    const baseLineY = 372 + (this.squirrelCenter.y - 372) * p;
+    const arcHeight = Math.sin(p * Math.PI) * 145;
+    const y = baseLineY - arcHeight;
+    const scale = this.squirrelScale * (0.82 + 0.18 * p);
+    return {
+      x,
+      y,
+      scale,
+      rotation: (1 - p) * 0.18,
+      insideTub: p >= 0.62,
+    };
+  }
+
+  _getExitPose(rawT) {
+    const t = Math.max(0, Math.min(1, rawT));
+    if (t < 0.32) {
+      // Joyful celebration hops in the tub
+      const p = t / 0.32;
+      const hop = Math.abs(Math.sin(p * Math.PI * 2)) * 22;
+      return {
+        x: this.squirrelCenter.x,
+        y: this.squirrelCenter.y - hop,
+        scale: this.squirrelScale,
+        rotation: Math.sin(p * Math.PI * 4) * 0.05,
+        insideTub: true,
+      };
+    }
+
+    if (t < 0.62) {
+      // Hop out over the right rim of the tub onto the grass
+      const p = (t - 0.32) / 0.3;
+      const x = this.squirrelCenter.x + (665 - this.squirrelCenter.x) * p;
+      const baseLineY = this.squirrelCenter.y + (378 - this.squirrelCenter.y) * p;
+      const arc = Math.sin(p * Math.PI) * 140;
+      const scale = this.squirrelScale * (1 - 0.32 * p);
+      return {
+        x,
+        y: baseLineY - arc,
+        scale,
+        rotation: Math.sin(p * Math.PI) * 0.2,
+        insideTub: p < 0.35,
+      };
+    }
+
+    // Happy bouncy walk off-screen to the right
+    const p = (t - 0.62) / 0.38;
+    const x = 665 + (985 - 665) * p;
+    const bounce = Math.abs(Math.sin(p * Math.PI * 3.5)) * 20;
+    return {
+      x,
+      y: 378 - bounce,
+      scale: this.squirrelScale * (0.68 - 0.14 * p),
+      rotation: Math.sin(p * Math.PI * 7) * 0.08,
+      insideTub: false,
+    };
   }
 
   _drawTubBack(ctx) {
@@ -713,6 +920,7 @@ export class WashScene {
       isBlowingHigh = false,
       sparkleClean = false,
       finishedStyle = null,
+      showRawDirt = false,
     } = opts;
     const fur = squirrel.fur;
 
@@ -902,6 +1110,8 @@ export class WashScene {
     if (session) {
       this._drawDirtAndLeaves(ctx, squirrel, session, scale);
       this._drawShampooAndBubbles(ctx, session, scale);
+    } else if (showRawDirt) {
+      this._drawDirtAndLeaves(ctx, squirrel, null, scale);
     }
 
     // 10. Clean sparkles when styled / finished
@@ -1043,15 +1253,19 @@ export class WashScene {
   }
 
   _drawDirtAndLeaves(ctx, squirrel, session, scale) {
-    // Mud spots fade as their zone is scrubbed
+    // Mud spots (or bright Cheeto dust!) fade as their zone is scrubbed
     for (const spot of squirrel.dirtSpots) {
-      const scrub = session.zones.scrub[spot.zoneIndex] || 0;
+      const scrub = session ? session.zones.scrub[spot.zoneIndex] || 0 : 0;
       const remaining = Math.max(0, 1 - scrub);
       if (remaining <= 0.04) continue;
 
       ctx.save();
-      ctx.globalAlpha = remaining * 0.88;
-      ctx.fillStyle = spot.hueShift > 0.5 ? "#6b4423" : "#7f5539";
+      ctx.globalAlpha = remaining * 0.9;
+      if (spot.isCheetoDust) {
+        ctx.fillStyle = spot.hueShift > 0.5 ? "#ff6d00" : "#ff9100";
+      } else {
+        ctx.fillStyle = spot.hueShift > 0.5 ? "#6b4423" : "#7f5539";
+      }
       ctx.beginPath();
       ctx.ellipse(
         spot.x * scale,
@@ -1068,7 +1282,7 @@ export class WashScene {
 
     // Little stuck leaves vanish as scrubbed
     for (const leaf of squirrel.leaves) {
-      const scrub = session.zones.scrub[leaf.zoneIndex] || 0;
+      const scrub = session ? session.zones.scrub[leaf.zoneIndex] || 0 : 0;
       const remaining = Math.max(0, 1 - scrub);
       if (remaining <= 0.08) continue;
 
