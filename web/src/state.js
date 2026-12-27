@@ -12,6 +12,7 @@ import {
   SQUIRREL_ZONES,
   STRESS_THRESHOLDS,
   WASH_STEPS,
+  WISH_CATALOG,
 } from "./constants.js";
 
 let nextSquirrelId = 1;
@@ -121,6 +122,31 @@ function buildDirtSpotsAndLeaves(dirtLevel, rng, isCheetoDust = false) {
   return { dirtSpots, leaves };
 }
 
+function buildSquirrelWishes(rng, forceBoth = false) {
+  const dryChoice = rng() < 0.5 ? "towel" : "dryer";
+  const styleChoice = rng() < 0.5 ? "comb" : "gel";
+
+  const includeBoth = forceBoth || rng() < 0.6;
+  const wishes = [];
+  let preferredDry = null;
+  let preferredStyle = null;
+
+  if (includeBoth) {
+    preferredDry = dryChoice;
+    preferredStyle = styleChoice;
+    wishes.push({ ...WISH_CATALOG.dry[dryChoice] });
+    wishes.push({ ...WISH_CATALOG.style[styleChoice] });
+  } else if (rng() < 0.5) {
+    preferredDry = dryChoice;
+    wishes.push({ ...WISH_CATALOG.dry[dryChoice] });
+  } else {
+    preferredStyle = styleChoice;
+    wishes.push({ ...WISH_CATALOG.style[styleChoice] });
+  }
+
+  return { wishes, preferredDry, preferredStyle };
+}
+
 /**
  * Generates a customer squirrel.
  * "Chez Cheeto Fingerz" is a rare VIP squirrel that can never appear among the
@@ -136,7 +162,7 @@ export function generateSquirrel(
     !usedNames.has(CHEZ_CHEETO_CONFIG.name);
 
   if (eligibleForChez && rng() < CHEZ_CHEETO_CONFIG.spawnChance) {
-    const preferredStyle = rng() < 0.5 ? "comb" : "gel";
+    const { wishes, preferredDry, preferredStyle } = buildSquirrelWishes(rng, true);
     const { dirtSpots, leaves } = buildDirtSpotsAndLeaves(
       CHEZ_CHEETO_CONFIG.dirtLevel,
       rng,
@@ -150,6 +176,8 @@ export function generateSquirrel(
       fur: CHEZ_CHEETO_CONFIG.fur,
       personality: CHEZ_CHEETO_CONFIG.personality,
       dirtLevel: CHEZ_CHEETO_CONFIG.dirtLevel,
+      wishes,
+      preferredDry,
       preferredStyle,
       dirtSpots,
       leaves,
@@ -161,7 +189,7 @@ export function generateSquirrel(
   const fur = pick(FUR_PALETTES, rng);
   const personality = pick(PERSONALITIES, rng);
   const dirtLevel = pick(DIRT_LEVELS, rng);
-  const preferredStyle = rng() < 0.5 ? "comb" : "gel";
+  const { wishes, preferredDry, preferredStyle } = buildSquirrelWishes(rng, false);
   const { dirtSpots, leaves } = buildDirtSpotsAndLeaves(dirtLevel, rng, false);
 
   return {
@@ -172,6 +200,8 @@ export function generateSquirrel(
     fur,
     personality,
     dirtLevel,
+    wishes,
+    preferredDry,
     preferredStyle,
     dirtSpots,
     leaves,
@@ -199,8 +229,12 @@ export function createWashSession(squirrel) {
     maxStressTimer: 0,
     spooked: false,
     completed: false,
+    chosenDry: null,
     chosenStyle: null,
+    dryCounts: { towel: 0, dryer: 0 },
     styleCounts: { comb: 0, gel: 0 },
+    matchedDry: false,
+    matchedStyle: false,
   };
 }
 
@@ -305,7 +339,10 @@ export function applyToolAt(session, gameState, nx, ny, dtSeconds) {
 
   if (touchedAny) {
     result.worked = true;
-    if (step.id === "style") {
+    if (step.id === "dry") {
+      const dryBucket = session.dryMode === "towel" ? "towel" : "dryer";
+      session.dryCounts[dryBucket] = (session.dryCounts[dryBucket] || 0) + dtSeconds;
+    } else if (step.id === "style") {
       session.styleCounts[session.styleMode] =
         (session.styleCounts[session.styleMode] || 0) + dtSeconds;
     }
@@ -320,9 +357,28 @@ export function applyToolAt(session, gameState, nx, ny, dtSeconds) {
     result.stepCompleted = true;
     result.completedStepId = step.id;
 
-    if (step.id === "style") {
+    if (step.id === "dry") {
+      session.chosenDry =
+        session.dryCounts.dryer > session.dryCounts.towel ? "dryer" : "towel";
+      session.matchedDry = Boolean(
+        session.squirrel.preferredDry &&
+          session.chosenDry === session.squirrel.preferredDry,
+      );
+      result.matchedWish = session.matchedDry
+        ? WISH_CATALOG.dry[session.squirrel.preferredDry]
+        : null;
+      session.pendingNextStep = true;
+      result.pendingNextStep = true;
+    } else if (step.id === "style") {
       session.chosenStyle =
         session.styleCounts.gel > session.styleCounts.comb ? "gel" : "comb";
+      session.matchedStyle = Boolean(
+        session.squirrel.preferredStyle &&
+          session.chosenStyle === session.squirrel.preferredStyle,
+      );
+      result.matchedWish = session.matchedStyle
+        ? WISH_CATALOG.style[session.squirrel.preferredStyle]
+        : null;
       session.completed = true;
       result.finished = true;
     } else {
@@ -388,9 +444,20 @@ export function updateSessionStress(session, isActivelyApplying, dtSeconds) {
  * Chez Cheeto Fingerz always gifts a valuable piece of diamond jewelry!
  */
 export function awardWashCompletion(gameState, session, rng = Math.random) {
-  const { squirrel, chosenStyle } = session;
-  const matchedStyle = chosenStyle === squirrel.preferredStyle;
-  const totalNutTarget = squirrel.dirtLevel.baseNuts + (matchedStyle ? 1 : 0);
+  const { squirrel, chosenDry, chosenStyle } = session;
+  const matchedDry = Boolean(squirrel.preferredDry && chosenDry === squirrel.preferredDry);
+  const matchedStyle = Boolean(
+    squirrel.preferredStyle && chosenStyle === squirrel.preferredStyle,
+  );
+  const matchedWishes = [];
+  if (matchedDry) {
+    matchedWishes.push({ ...WISH_CATALOG.dry[squirrel.preferredDry] });
+  }
+  if (matchedStyle) {
+    matchedWishes.push({ ...WISH_CATALOG.style[squirrel.preferredStyle] });
+  }
+
+  const totalNutTarget = squirrel.dirtLevel.baseNuts + matchedWishes.length;
 
   // Convert target nut value into fun assortment of nut types
   const nutsEarned = { acorn: 0, hazelnut: 0, walnut: 0, pecan: 0 };
@@ -432,7 +499,10 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
   gameState.stats.squirrelsWashed += 1;
 
   return {
+    matchedDry,
     matchedStyle,
+    matchedWishes,
+    matchedWishCount: matchedWishes.length,
     nutsEarned,
     nutValueEarned: getTotalNutValue(nutsEarned),
     foundKnickKnack,

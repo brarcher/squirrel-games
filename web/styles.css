@@ -388,16 +388,47 @@ button.hud-pill:hover {
 }
 
 .squirrel-card__speech {
-  margin: 5px 0 3px;
+  margin: 5px 0 6px;
   font-size: 0.82rem;
   line-height: 1.25;
 }
 
-.squirrel-card__wish {
-  margin: 0;
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: #2f6f99;
+.wish-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.wish-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.wish-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e3f5ff;
+  border: 2px solid #4ea8de;
+  color: #1d4e73;
+}
+
+.wish-badge--matched {
+  background: #d8f8ee;
+  border-color: var(--mint-deep);
+  color: #145c47;
+}
+
+.wish-badge--missed {
+  background: #f2f1ed;
+  border-color: #c2bcb2;
+  color: #7d756b;
 }
 
 .step-banner {

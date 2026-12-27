@@ -78,7 +78,7 @@ class SquirrelWashApp {
       sqPersonality: document.getElementById("sq-personality"),
       sqDirt: document.getElementById("sq-dirt"),
       sqSpeech: document.getElementById("sq-speech"),
-      sqStyleWish: document.getElementById("sq-style-wish"),
+      sqWishes: document.getElementById("sq-wishes"),
 
       stepBanner: document.getElementById("step-banner"),
       stepLabel: document.getElementById("step-label"),
@@ -354,8 +354,10 @@ class SquirrelWashApp {
       chips.push(`<span class="payment-chip">🌰 ${count} ${label}</span>`);
     }
 
-    if (reward.matchedStyle) {
-      chips.push(`<span class="payment-chip payment-chip--bonus">✨ +1 Style Bonus!</span>`);
+    for (const wish of reward.matchedWishes || []) {
+      chips.push(
+        `<span class="payment-chip payment-chip--bonus">✅ ${wish.icon} ${wish.label} (+1 Nut!)</span>`,
+      );
     }
 
     if (reward.foundKnickKnack) {
@@ -466,11 +468,43 @@ class SquirrelWashApp {
     this.dom.sqPersonality.className = sq.isRare ? "tag tag--vip" : "tag";
     this.dom.sqDirt.textContent = sq.dirtLevel.label;
     this.dom.sqSpeech.textContent = `"${sq.personality.greet}"`;
-    const wishText =
-      sq.preferredStyle === "comb"
-        ? "Style wish: Fluffy Comb (+1 bonus nut!)"
-        : "Style wish: Spiky Hair Gel (+1 bonus nut!)";
-    this.dom.sqStyleWish.textContent = wishText;
+    this._renderWishBadges(sq);
+  }
+
+  _renderWishBadges(sq) {
+    const wishes = sq.wishes || [];
+    if (wishes.length === 0) {
+      this.dom.sqWishes.innerHTML = "";
+      return;
+    }
+
+    const dryDone = Boolean(this.session && this.session.chosenDry !== null);
+    const styleDone = Boolean(this.session && this.session.chosenStyle !== null);
+
+    const badgesHtml = wishes
+      .map((w) => {
+        let cls = "wish-badge";
+        let prefix = "";
+        if (w.type === "dry" && dryDone) {
+          if (this.session.matchedDry) {
+            cls += " wish-badge--matched";
+            prefix = "✅ ";
+          } else {
+            cls += " wish-badge--missed";
+          }
+        } else if (w.type === "style" && styleDone) {
+          if (this.session.matchedStyle) {
+            cls += " wish-badge--matched";
+            prefix = "✅ ";
+          } else {
+            cls += " wish-badge--missed";
+          }
+        }
+        return `<span class="${cls}">${prefix}${w.icon} ${w.label}</span>`;
+      })
+      .join("");
+
+    this.dom.sqWishes.innerHTML = `<span class="wish-label">Wishes (+1🌰):</span>${badgesHtml}`;
   }
 
   _updateStepUi() {
@@ -731,15 +765,17 @@ class SquirrelWashApp {
         } else {
           this.sound.playStepDone();
           const nextStep = getNextStep(this.session);
-          this.washScene.triggerStepCelebration(
-            nextStep
+          const wishToast = res.matchedWish
+            ? `Loved ${res.matchedWish.icon} ${res.matchedWish.label}! (+1🌰)`
+            : nextStep
               ? `${step.label} done! Let go for ${nextStep.label}!`
-              : `${step.label} done!`,
-          );
+              : `${step.label} done!`;
+          this.washScene.triggerStepCelebration(wishToast);
           // Only switch phase once mouse/touch tap is released
           if (!this.washScene.pointer.down) {
             advancePendingStep(this.session);
           }
+          this._updateSquirrelCard();
           this._updateStepUi();
         }
       } else if (res.worked) {

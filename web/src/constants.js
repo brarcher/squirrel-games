@@ -100,6 +100,17 @@ export const STYLE_MODES = {
   },
 };
 
+export const WISH_CATALOG = {
+  dry: {
+    towel: { type: "dry", choice: "towel", icon: "🧻", label: "Cozy Towel" },
+    dryer: { type: "dry", choice: "dryer", icon: "💨", label: "Warm Blow-Dry" },
+  },
+  style: {
+    comb: { type: "style", choice: "comb", icon: "🪮", label: "Fluffy Comb" },
+    gel: { type: "style", choice: "gel", icon: "⚡", label: "Spiky Hair Gel" },
+  },
+};
+
 export const NUT_TYPES = {
   acorn: { id: "acorn", name: "Acorn", plural: "Acorns", nutValue: 1, color: "#9c6644" },
   hazelnut: { id: "hazelnut", name: "Hazelnut", plural: "Hazelnuts", nutValue: 2, color: "#7f4f24" },

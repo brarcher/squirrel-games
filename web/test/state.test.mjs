@@ -35,13 +35,19 @@ function createMemoryStorage() {
   };
 }
 
-test("completes all 6 wash steps with pointer-release gating between phases", () => {
+test("completes all 6 wash steps with pointer-release gating and awards matched dry/style wishes", () => {
   const rng = makeDeterministicRng(7);
   const gameState = createInitialGameState();
   const squirrel = generateSquirrel(rng, new Set(), 0);
-  const session = createWashSession(squirrel);
+  assert.ok(squirrel.wishes.length >= 1 && squirrel.wishes.length <= 2);
 
-  session.styleMode = squirrel.preferredStyle;
+  const session = createWashSession(squirrel);
+  if (squirrel.preferredDry) {
+    session.dryMode = squirrel.preferredDry === "dryer" ? "dryer_low" : "towel";
+  }
+  if (squirrel.preferredStyle) {
+    session.styleMode = squirrel.preferredStyle;
+  }
 
   for (let stepIdx = 0; stepIdx < WASH_STEPS.length; stepIdx++) {
     const expectedId = WASH_STEPS[stepIdx].id;
@@ -77,14 +83,37 @@ test("completes all 6 wash steps with pointer-release gating between phases", ()
   }
 
   assert.equal(session.completed, true);
-  assert.equal(session.chosenStyle, squirrel.preferredStyle);
   assert.equal(gameState.supplies.shampooUses, gameState.supplies.maxShampooUses - 1);
 
   const reward = awardWashCompletion(gameState, session, rng);
-  assert.equal(reward.matchedStyle, true);
-  assert.equal(reward.nutValueEarned, squirrel.dirtLevel.baseNuts + 1);
+  assert.equal(reward.matchedWishCount, squirrel.wishes.length);
+  assert.equal(reward.nutValueEarned, squirrel.dirtLevel.baseNuts + squirrel.wishes.length);
   assert.equal(getTotalNutValue(gameState.wealth.nuts), reward.nutValueEarned);
   assert.equal(gameState.stats.squirrelsWashed, 1);
+});
+
+test("Dryer Low safely fulfills Warm Blow-Dry wish with zero stress", () => {
+  const gameState = createInitialGameState();
+  const squirrel = generateSquirrel(makeDeterministicRng(10), new Set(), 0);
+  squirrel.preferredDry = "dryer";
+  squirrel.preferredStyle = null;
+  squirrel.wishes = [{ type: "dry", choice: "dryer", icon: "💨", label: "Warm Blow-Dry" }];
+
+  const session = createWashSession(squirrel);
+  session.stepIndex = 4; // dry step
+  session.dryMode = "dryer_low";
+
+  for (let tick = 0; tick < 80 && !session.pendingNextStep; tick++) {
+    updateSessionStress(session, true, 0.15);
+    for (const zone of SQUIRREL_ZONES) {
+      const res = applyToolAt(session, gameState, zone.x, zone.y, 0.15);
+      if (res.stepCompleted) break;
+    }
+  }
+
+  assert.equal(session.chosenDry, "dryer");
+  assert.equal(session.matchedDry, true);
+  assert.equal(session.stress, 0);
 });
 
 test("Chez Cheeto Fingerz never appears in the first 10 squirrels and pays valuable diamond jewelry", () => {
@@ -113,6 +142,7 @@ test("Chez Cheeto Fingerz never appears in the first 10 squirrels and pays valua
   // Washing Chez Cheeto Fingerz guarantees valuable diamond jewelry!
   const gameState = createInitialGameState();
   const session = createWashSession(chez);
+  session.chosenDry = chez.preferredDry;
   session.chosenStyle = chez.preferredStyle;
   session.completed = true;
 
