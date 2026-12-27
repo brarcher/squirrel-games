@@ -1,0 +1,14 @@
+# Bazel convenience symlinks
+/bazel-*
+
+# Local Bazel overrides
+/.bazelrc.user
+
+# macOS
+.DS_Store
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*~

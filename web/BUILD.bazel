@@ -1,0 +1,9 @@
+load("//tools:web.bzl", "web_bundle")
+
+web_bundle(
+    name = "web",
+    srcs = [
+        "index.html",
+    ],
+    visibility = ["//visibility:public"],
+)

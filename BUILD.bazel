@@ -1,0 +1,13 @@
+load("//tools:web.bzl", "web_server")
+
+alias(
+    name = "default",
+    actual = "//web",
+    visibility = ["//visibility:public"],
+)
+
+web_server(
+    name = "serve",
+    port = 8000,
+    site = ":default",
+)
