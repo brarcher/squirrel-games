@@ -101,6 +101,8 @@ test("Chez Cheeto Fingerz never appears in the first 10 squirrels and pays valua
   const chez = generateSquirrel(alwaysLowRng, new Set(), 10);
   assert.equal(chez.name, "Chez Cheeto Fingerz");
   assert.equal(chez.isRare, true);
+  assert.equal(chez.fur.id, "midnight_black");
+  assert.equal(chez.fur.darkFur, true);
   assert.equal(chez.dirtSpots[0].isCheetoDust, true);
 
   // High roll (> spawnChance) still yields a normal squirrel (so it stays rare)

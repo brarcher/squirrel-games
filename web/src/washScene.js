@@ -653,10 +653,16 @@ export class WashScene {
     ctx.fill();
     ctx.stroke();
 
-    // Eye
+    // Eye (bright white sclera on dark fur so black squirrels stay super expressive!)
+    if (sq.fur.darkFur) {
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(9, -9, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = "#1f1916";
     ctx.beginPath();
-    ctx.arc(9, -9, 2, 0, Math.PI * 2);
+    ctx.arc(9.5, -9, 1.8, 0, Math.PI * 2);
     ctx.fill();
 
     // Tiny mud / cheeto dust dot so you can tell they need a wash!
@@ -1045,7 +1051,7 @@ export class WashScene {
     ctx.fill();
 
     // 5. Eyes & Mouth based on expression
-    this._drawFace(ctx, scale, expression);
+    this._drawFace(ctx, scale, expression, fur);
 
     // 6. Cute paws resting near tummy
     ctx.fillStyle = fur.body;
@@ -1175,12 +1181,13 @@ export class WashScene {
     ctx.restore();
   }
 
-  _drawFace(ctx, scale, expression) {
+  _drawFace(ctx, scale, expression, fur = {}) {
     const ex = 0.2 * scale;
     const ey = -0.54 * scale;
     const blink = Math.sin(this.time * 1.1) > 0.97 && expression === "normal";
+    const isDark = Boolean(fur.darkFur);
 
-    ctx.strokeStyle = "#2b1d17";
+    ctx.strokeStyle = isDark ? "#f2f4f8" : "#2b1d17";
     ctx.lineWidth = 3.5;
     ctx.lineCap = "round";
 
@@ -1216,18 +1223,25 @@ export class WashScene {
       ctx.lineTo(ex + 8, ey - 9);
       ctx.stroke();
     } else {
-      // Cute shiny cartoon eye
+      // Cute shiny cartoon eye (with bright white sclera on dark fur)
+      if (isDark) {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(ex, ey, 0.074 * scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = "#1f1916";
       ctx.beginPath();
-      ctx.arc(ex, ey, 0.062 * scale, 0, Math.PI * 2);
+      ctx.arc(ex + (isDark ? 1.5 : 0), ey, 0.056 * scale, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(ex + 2.5, ey - 2.5, 0.022 * scale, 0, Math.PI * 2);
+      ctx.arc(ex + (isDark ? 3.5 : 2.5), ey - 2.5, 0.022 * scale, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Mouth
+    // Mouth (drawn over snout belly patch)
+    ctx.strokeStyle = isDark ? "#1a1a22" : "#2b1d17";
     if (expression === "stressed" || expression === "spooked") {
       ctx.fillStyle = "#e63946";
       ctx.beginPath();
