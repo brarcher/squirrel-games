@@ -1,0 +1,29 @@
+<!--
+  Copyright (c) 2026 Branden Archer. All rights reserved.
+  Licensed under the BSD 3-Clause License; see LICENSE in the project root.
+  SPDX-License-Identifier: BSD-3-Clause
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Squirrel Games icon">
+  <defs>
+    <linearGradient id="crestBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe169"/>
+      <stop offset="100%" stop-color="#ff9f43"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="15" fill="url(#crestBg)" stroke="#452815" stroke-width="4"/>
+  <!-- Squirrel ears peeking above controller -->
+  <ellipse cx="20" cy="19" rx="6.5" ry="9" transform="rotate(-14 20 19)" fill="#d9884e" stroke="#452815" stroke-width="3.2"/>
+  <ellipse cx="20.5" cy="19.5" rx="3.2" ry="4.8" transform="rotate(-14 20.5 19.5)" fill="#f7b5a8"/>
+  <ellipse cx="44" cy="19" rx="6.5" ry="9" transform="rotate(14 44 19)" fill="#d9884e" stroke="#452815" stroke-width="3.2"/>
+  <ellipse cx="43.5" cy="19.5" rx="3.2" ry="4.8" transform="rotate(14 43.5 19.5)" fill="#f7b5a8"/>
+  <!-- Cozy cartoon squirrel gamepad body -->
+  <path d="M18 22 H46 C53 22 57 31 55 43 C54 49 48 51 44 47 L39 42 H25 L20 47 C16 51 10 49 9 43 C7 31 11 22 18 22 Z" fill="#d9884e" stroke="#452815" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- D-pad -->
+  <path d="M21 28 V38 M16 33 H26" stroke="#fff8e8" stroke-width="4" stroke-linecap="round"/>
+  <!-- Play buttons -->
+  <circle cx="43" cy="30" r="3" fill="#74d4ff" stroke="#452815" stroke-width="1.8"/>
+  <circle cx="48" cy="35" r="3" fill="#ff758f" stroke="#452815" stroke-width="1.8"/>
+  <circle cx="38" cy="35" r="3" fill="#72efdd" stroke="#452815" stroke-width="1.8"/>
+  <!-- Cute squirrel nose in center -->
+  <ellipse cx="32" cy="34" rx="3" ry="2.2" fill="#452815"/>
+</svg>

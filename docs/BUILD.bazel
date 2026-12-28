@@ -12,6 +12,7 @@ exports_files(
 HUB_SRCS = [
     "index.html",
     "hub.css",
+    "assets/favicon.svg",
     "assets/squirrel-games-logo.svg",
     "assets/squirrel-wash-thumb.svg",
 ]
