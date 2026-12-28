@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';"
+  >
+  <title>Squirrel Wash Simulator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- FRONT / TITLE SCREEN -->
+    <section id="title-screen" class="screen screen--active" aria-label="Title Screen">
+      <div class="title-card">
+        <canvas
+          id="title-canvas"
+          class="title-canvas"
+          width="900"
+          height="580"
+          aria-label="Squirrel Wash Simulator illustration showing a happy squirrel in a clawfoot bathtub"
+        ></canvas>
+
+        <a href="../" class="title-back-btn" aria-label="Back to Squirrel Games menu">
+          ← Squirrel Games
+        </a>
+
+        <button id="btn-title-music" class="title-music-btn" type="button" aria-label="Toggle background music">
+          🎵 Music: On
+        </button>
+
+        <div class="title-actions">
+          <button id="btn-continue" class="cartoon-btn cartoon-btn--primary" type="button">
+            Continue Game
+          </button>
+          <button id="btn-new-game" class="cartoon-btn cartoon-btn--secondary" type="button">
+            New Game
+          </button>
+        </div>
+
+        <p id="save-summary" class="save-summary" aria-live="polite"></p>
+      </div>
+
+      <!-- Cozy New Game Confirmation Modal -->
+      <div id="confirm-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="modal-card">
+          <h2 id="confirm-title">Start a Brand New Wash?</h2>
+          <p>Starting a new game will replace your saved squirrel wash progress.</p>
+          <div class="modal-actions">
+            <button id="btn-confirm-reset" class="cartoon-btn cartoon-btn--warn" type="button">
+              Yes, Start Fresh
+            </button>
+            <button id="btn-cancel-reset" class="cartoon-btn cartoon-btn--neutral" type="button">
+              Keep Playing
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN GAMEPLAY SCREEN -->
+    <section id="game-screen" class="screen" aria-label="Squirrel Wash Gameplay">
+      <!-- Top Wealth & Supplies HUD -->
+      <header class="hud">
+        <div class="hud-brand">
+          <span class="hud-title">Squirrel Wash Simulator</span>
+          <span id="hud-location-badge" class="hud-badge">Backyard Tub · Worn Gear</span>
+        </div>
+
+        <div class="hud-stats">
+          <button id="hud-nuts-btn" class="hud-pill hud-pill--nuts" type="button" title="View your nut stash">
+            <span class="pill-icon">🌰</span>
+            <span class="pill-body">
+              <strong id="hud-nut-value">0 Nuts</strong>
+              <small id="hud-nut-breakdown">0 collected</small>
+            </span>
+          </button>
+
+          <button id="hud-cash-btn" class="hud-pill hud-pill--cash" type="button" title="View cash and found knick-knacks">
+            <span class="pill-icon">🪙</span>
+            <span class="pill-body">
+              <strong id="hud-cash">$0.00</strong>
+              <small id="hud-knick-knacks">0 finds</small>
+            </span>
+          </button>
+
+          <div class="hud-pill hud-pill--supplies">
+            <span class="pill-icon">🧴</span>
+            <span class="pill-body">
+              <strong id="hud-shampoo">Shampoo 12/12</strong>
+              <small id="hud-washed">0 washed</small>
+            </span>
+            <button id="btn-refill-shampoo" class="mini-btn hidden" type="button">
+              Free Refill
+            </button>
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          <button id="btn-convert" class="convert-btn" type="button">
+            <span>💵 Sell &amp; Convert</span>
+            <span id="convert-badge" class="convert-badge hidden">$0.00</span>
+          </button>
+          <button id="btn-shop" class="shop-btn" type="button">
+            <span>🛒 Upgrades</span>
+            <span id="shop-badge" class="shop-badge hidden">0</span>
+          </button>
+          <button id="btn-business" class="biz-btn hidden" type="button">
+            <span>📈 Business</span>
+            <span id="biz-badge" class="biz-badge hidden">NEW!</span>
+          </button>
+          <button id="btn-map" class="map-btn hidden" type="button">
+            <span>🗺️ Town Map</span>
+          </button>
+          <button id="btn-music" class="icon-btn" type="button" aria-label="Toggle background music" title="Toggle music">
+            🎵
+          </button>
+          <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle sound effects" title="Toggle sound effects">
+            🔊
+          </button>
+          <button id="btn-home" class="icon-btn icon-btn--text" type="button">
+            Title
+          </button>
+        </div>
+      </header>
+
+      <!-- Live Instructional Business Coach Hint Bar -->
+      <div id="coach-bar" class="coach-bar" aria-live="polite">
+        <span id="coach-text" class="coach-bar__text">
+          💡 Tip: Drag over the squirrel to wash all 6 steps and earn nuts!
+        </span>
+        <button id="coach-action" class="mini-btn coach-bar__btn hidden" type="button">
+          Go
+        </button>
+      </div>
+
+      <!-- Main Interactive Stage -->
+      <main class="stage-wrap">
+        <canvas
+          id="wash-canvas"
+          class="wash-canvas"
+          width="900"
+          height="500"
+          aria-label="Interactive squirrel washing area"
+        ></canvas>
+
+        <!-- Squirrel Customer Info Card -->
+        <aside id="squirrel-card" class="overlay-card squirrel-card hidden">
+          <div class="squirrel-card__header">
+            <strong id="sq-name">Sir Nuttington</strong>
+            <span id="sq-personality" class="tag">Chill</span>
+            <span id="sq-dirt" class="tag tag--dirt">Muddy</span>
+          </div>
+          <p id="sq-speech" class="squirrel-card__speech">
+            "Hey pal! Give me a nice wash!"
+          </p>
+          <div id="sq-wishes" class="wish-badges" aria-label="Squirrel Wishes"></div>
+        </aside>
+
+        <!-- Active Step Progress Pill -->
+        <div id="step-banner" class="overlay-card step-banner">
+          <div class="step-banner__top">
+            <span id="step-label">Step 1: Wet</span>
+            <span id="step-percent">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="step-progress-fill" class="progress-fill"></div>
+          </div>
+          <p id="step-hint" class="step-banner__hint">
+            Drag over the squirrel to soak their dry fur!
+          </p>
+        </div>
+
+        <!-- On-Screen Squirrel Stress Meter -->
+        <aside id="stress-card" class="overlay-card stress-card" aria-live="polite">
+          <div class="stress-card__header">
+            <span id="stress-face" class="stress-face">😊</span>
+            <strong>Squirrel Calmness</strong>
+          </div>
+          <div class="stress-track">
+            <div id="stress-fill" class="stress-fill"></div>
+          </div>
+          <span id="stress-text" class="stress-text">Happy &amp; Calm</span>
+        </aside>
+
+        <!-- High-Stress Warning Banner (kid-friendly soft edge!) -->
+        <div id="stress-warning" class="stress-warning hidden" role="alert">
+          ⚠️ Whoa, too loud! Pause the dryer or switch to <strong>Low</strong> or <strong>Old Towel</strong> so they calm down!
+        </div>
+
+        <!-- Reward / Payment Receipt Card (unmistakable breakdown of what the squirrel paid!) -->
+        <aside id="payment-card" class="payment-card hidden" aria-live="polite">
+          <div class="payment-card__header">
+            <strong id="payment-title">💰 Payment Received!</strong>
+            <span id="payment-total" class="payment-card__total"></span>
+          </div>
+          <p id="payment-quote" class="payment-card__quote"></p>
+          <div id="payment-items" class="payment-card__items"></div>
+        </aside>
+
+        <!-- General Feedback Toast -->
+        <div id="toast" class="toast hidden" aria-live="polite"></div>
+      </main>
+
+      <!-- Sell & Convert Modal (Nut Pipeline + Treasures) -->
+      <div id="convert-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="convert-modal-title">
+        <div class="convert-card">
+          <div class="convert-card__head">
+            <h2 id="convert-modal-title">💵 Sell &amp; Convert</h2>
+            <div class="convert-card__head-right">
+              <span id="convert-cash-pill" class="convert-cash-pill">Cash: $0.00</span>
+              <button id="btn-close-convert" class="icon-btn icon-btn--text" type="button">
+                Close
+              </button>
+            </div>
+          </div>
+
+          <div class="convert-tabs" role="tablist">
+            <button id="tab-nuts" class="convert-tab convert-tab--active" type="button" role="tab" aria-selected="true">
+              🌰 Nut Stand <span id="tab-nuts-badge" class="tab-badge hidden">0</span>
+            </button>
+            <button id="tab-treasures" class="convert-tab" type="button" role="tab" aria-selected="false">
+              💎 Treasures <span id="tab-treasures-badge" class="tab-badge hidden">0</span>
+            </button>
+          </div>
+
+          <div id="convert-feedback" class="convert-feedback hidden" aria-live="polite"></div>
+          <div id="convert-body" class="convert-body"></div>
+        </div>
+      </div>
+
+      <!-- Shop & Upgrades Modal (Equipment + Storefront) -->
+      <div id="shop-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shop-modal-title">
+        <div class="convert-card">
+          <div class="convert-card__head">
+            <h2 id="shop-modal-title">🛒 Shop &amp; Upgrades</h2>
+            <div class="convert-card__head-right">
+              <span id="shop-cash-pill" class="convert-cash-pill">Cash: $0.00</span>
+              <button id="btn-close-shop" class="icon-btn icon-btn--text" type="button">
+                Close
+              </button>
+            </div>
+          </div>
+
+          <div class="convert-tabs" role="tablist">
+            <button id="tab-equipment" class="convert-tab convert-tab--active" type="button" role="tab" aria-selected="true">
+              🧽 Equipment
+            </button>
+            <button id="tab-location" class="convert-tab" type="button" role="tab" aria-selected="false">
+              🏠 Storefront
+            </button>
+          </div>
+
+          <div id="shop-feedback" class="convert-feedback hidden" aria-live="polite"></div>
+          <div id="shop-body" class="convert-body"></div>
+        </div>
+      </div>
+
+      <!-- Business Development Hub Modal (Phases 1-4: Plan, Pricing, Staff, Tunnel) -->
+      <div id="business-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="business-modal-title">
+        <div class="convert-card convert-card--wide">
+          <div class="convert-card__head">
+            <h2 id="business-modal-title">📈 Business Hub</h2>
+            <div class="convert-card__head-right">
+              <span id="biz-branch-pill" class="outlet-rate">🌳 Oak Park Original</span>
+              <span id="biz-cash-pill" class="convert-cash-pill">Cash: $0.00</span>
+              <button id="btn-close-business" class="icon-btn icon-btn--text" type="button">
+                Close
+              </button>
+            </div>
+          </div>
+
+          <div id="biz-tabs" class="biz-tabs" role="tablist">
+            <button id="tab-biz-overview" class="convert-tab convert-tab--active" type="button" role="tab">
+              📋 Growth Plan
+            </button>
+            <button id="tab-biz-pricing" class="convert-tab hidden" type="button" role="tab">
+              🏷️ Pricing &amp; Decor
+            </button>
+            <button id="tab-biz-staff" class="convert-tab hidden" type="button" role="tab">
+              🤝 Staff
+            </button>
+            <button id="tab-biz-automation" class="convert-tab hidden" type="button" role="tab">
+              ⚙️ Wash Tunnel
+            </button>
+            <button id="tab-biz-brand" class="convert-tab hidden" type="button" role="tab">
+              📣 Brand &amp; Factory
+            </button>
+            <button id="tab-biz-franchises" class="convert-tab hidden" type="button" role="tab">
+              🌎 Franchises
+            </button>
+            <button id="tab-biz-legacy" class="convert-tab hidden" type="button" role="tab">
+              🏆 Legacy
+            </button>
+          </div>
+
+          <div id="biz-feedback" class="convert-feedback hidden" aria-live="polite"></div>
+          <div id="biz-body" class="convert-body"></div>
+        </div>
+      </div>
+
+      <!-- Phase 4: Squirrelville Town Map Modal -->
+      <div id="map-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
+        <div class="convert-card convert-card--wide">
+          <div class="convert-card__head">
+            <h2 id="map-modal-title">🗺️ Squirrelville Town Map</h2>
+            <div class="convert-card__head-right">
+              <span id="map-cash-pill" class="convert-cash-pill">Cash: $0.00</span>
+              <button id="btn-close-map" class="icon-btn icon-btn--text" type="button">
+                Close
+              </button>
+            </div>
+          </div>
+          <div id="map-feedback" class="convert-feedback hidden" aria-live="polite"></div>
+          <div id="map-body" class="convert-body"></div>
+        </div>
+      </div>
+
+      <!-- Phase 7: Optional Endgame Grand Victory Trophy Modal -->
+      <div id="victory-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+        <div class="convert-card victory-card">
+          <div class="victory-banner">
+            <span class="victory-trophy">🏆🌰✨</span>
+            <h2 id="victory-title">Golden Acorn Empire Champion!</h2>
+            <p class="victory-subtitle">
+              From a leaky watering can in a backyard tub to a worldwide Squirrel Wash Empire that gave back to all of Squirrelville!
+            </p>
+          </div>
+          <div id="victory-stats" class="stash-grid"></div>
+          <div class="lesson-box">
+            <strong>📘 Real Business Skills You Mastered:</strong>
+            Reinvesting Profits · Supply &amp; Demand · Delegation &amp; Profit Margin · Automation · Multi-Shop Expansion · Brand Marketing &amp; Vertical Integration · Worldwide Franchising · Innovation &amp; Giving Back!
+          </div>
+          <div class="modal-actions">
+            <button id="btn-keep-playing" class="cartoon-btn cartoon-btn--primary" type="button">
+              🐿️ Keep Playing Forever!
+            </button>
+            <button id="btn-victory-home" class="cartoon-btn cartoon-btn--neutral" type="button">
+              Title Screen
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Interactive Wash Controls -->
+      <footer class="controls-dock">
+        <!-- Context sub-options for Dry (Towel / Dryer Low / Dryer High) & Style (Comb / Hair Gel) -->
+        <div id="subtool-bar" class="subtool-bar hidden" aria-label="Tool Options"></div>
+
+        <!-- 6 Wash Steps -->
+        <nav id="step-buttons" class="step-buttons" aria-label="Washing Steps"></nav>
+      </footer>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -97,6 +97,23 @@ body {
   box-shadow: 0 3px 0 rgba(53, 37, 26, 0.22);
 }
 
+.title-back-btn {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  font-family: var(--font-cartoon);
+  font-size: 0.84rem;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2.5px solid var(--ink);
+  background: rgba(255, 250, 240, 0.94);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: 0 3px 0 rgba(53, 37, 26, 0.22);
+}
+
+.title-back-btn:hover,
 .title-music-btn:hover {
   background: #ffe69a;
 }

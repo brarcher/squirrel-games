@@ -1,38 +1,47 @@
 load("//tools:web.bzl", "node_test", "web_bundle")
 
-WEB_SRCS = [
-    "src/audio.js",
-    "src/business.js",
-    "src/constants.js",
-    "src/main.js",
-    "src/music.js",
-    "src/state.js",
-    "src/storage.js",
-    "src/titleScene.js",
-    "src/washScene.js",
+HUB_SRCS = [
+    "index.html",
+    "hub.css",
+    "assets/squirrel-games-logo.svg",
+    "assets/squirrel-wash-thumb.svg",
 ]
+
+SQUIRREL_WASH_JS_SRCS = [
+    "squirrel-wash-simulator/src/audio.js",
+    "squirrel-wash-simulator/src/business.js",
+    "squirrel-wash-simulator/src/constants.js",
+    "squirrel-wash-simulator/src/main.js",
+    "squirrel-wash-simulator/src/music.js",
+    "squirrel-wash-simulator/src/state.js",
+    "squirrel-wash-simulator/src/storage.js",
+    "squirrel-wash-simulator/src/titleScene.js",
+    "squirrel-wash-simulator/src/washScene.js",
+]
+
+SQUIRREL_WASH_SRCS = [
+    "squirrel-wash-simulator/index.html",
+    "squirrel-wash-simulator/styles.css",
+] + SQUIRREL_WASH_JS_SRCS
 
 web_bundle(
     name = "web",
-    srcs = [
-        "index.html",
-        "styles.css",
-    ] + WEB_SRCS,
+    srcs = HUB_SRCS + SQUIRREL_WASH_SRCS,
     visibility = ["//visibility:public"],
 )
 
 node_test(
     name = "state_test",
-    entry = "test/state.test.mjs",
+    entry = "squirrel-wash-simulator/test/state.test.mjs",
     data = [
         "package.json",
-    ] + WEB_SRCS,
+    ] + SQUIRREL_WASH_JS_SRCS,
 )
 
 node_test(
     name = "business_test",
-    entry = "test/business.test.mjs",
+    entry = "squirrel-wash-simulator/test/business.test.mjs",
     data = [
         "package.json",
-    ] + WEB_SRCS,
+    ] + SQUIRREL_WASH_JS_SRCS,
 )
