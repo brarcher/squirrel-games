@@ -1,10 +1,13 @@
 import {
   BUSINESS_PHASES,
   EQUIPMENT_UPGRADES,
+  HQ_STANDARDS,
   KNICK_KNACKS,
+  LEGACY_PROJECTS,
   MARKETING_CAMPAIGNS,
   NUT_PIPELINE_TIERS,
   NUT_TYPES,
+  REGIONAL_FRANCHISES,
   SALON_DECOR_UPGRADES,
   STAFF_CATALOG,
   STAFF_TRAINING_CONFIG,
@@ -110,6 +113,41 @@ export function getChezSpawnMultiplier(gameState) {
   return hasBrandCampaign(gameState, "chez_commercial") ? 2.5 : 1.0;
 }
 
+export function hasFranchise(gameState, franchiseId) {
+  return Boolean(gameState?.empire?.world?.franchises?.includes(franchiseId));
+}
+
+export function hasHqStandard(gameState, hqId) {
+  return Boolean(gameState?.empire?.world?.hqStandards?.includes(hqId));
+}
+
+export function hasLegacyProject(gameState, projectId) {
+  return Boolean(gameState?.empire?.legacy?.projects?.includes(projectId));
+}
+
+export function isLegacyComplete(gameState) {
+  const done = gameState?.empire?.legacy?.projects || [];
+  return LEGACY_PROJECTS.every((p) => done.includes(p.id));
+}
+
+export function getFranchiseRoyaltyMultiplier(gameState) {
+  let mult = 1.0;
+  for (const hq of HQ_STANDARDS) {
+    if (hasHqStandard(gameState, hq.id)) {
+      mult += hq.royaltyBonus;
+    }
+  }
+  return mult;
+}
+
+export function getFranchiseRoyaltiesPer5s(gameState) {
+  const base = REGIONAL_FRANCHISES.reduce(
+    (sum, f) => sum + (hasFranchise(gameState, f.id) ? f.royaltyCentsPer5s : 0),
+    0,
+  );
+  return Math.round(base * getFranchiseRoyaltyMultiplier(gameState));
+}
+
 /**
  * Checks if the player is eligible to choose to advance to the next Business Phase.
  * Transitioning is ALWAYS a user choice — never forced automatically!
@@ -168,6 +206,39 @@ export function getNextPhaseStatus(gameState) {
     requirements.push({
       label: `Open at least ${next.minBranchesOpen} Squirrelville branches on the Town Map`,
       progress: `${Math.min(openCount, next.minBranchesOpen)} / ${next.minBranchesOpen}`,
+      done: ok,
+    });
+  }
+
+  if (next.minFactoriesBuilt) {
+    const built = gameState?.empire?.brand?.factories?.length || 0;
+    const ok = built >= next.minFactoriesBuilt;
+    if (!ok) metAll = false;
+    requirements.push({
+      label: `Build at least ${next.minFactoriesBuilt} Supply Chain Factory`,
+      progress: `${Math.min(built, next.minFactoriesBuilt)} / ${next.minFactoriesBuilt}`,
+      done: ok,
+    });
+  }
+
+  if (next.minCampaignsLaunched) {
+    const launched = gameState?.empire?.brand?.campaigns?.length || 0;
+    const ok = launched >= next.minCampaignsLaunched;
+    if (!ok) metAll = false;
+    requirements.push({
+      label: `Launch at least ${next.minCampaignsLaunched} Marketing Campaign`,
+      progress: `${Math.min(launched, next.minCampaignsLaunched)} / ${next.minCampaignsLaunched}`,
+      done: ok,
+    });
+  }
+
+  if (next.minFranchisesLicensed) {
+    const licensed = gameState?.empire?.world?.franchises?.length || 0;
+    const ok = licensed >= next.minFranchisesLicensed;
+    if (!ok) metAll = false;
+    requirements.push({
+      label: `License at least ${next.minFranchisesLicensed} Regional Franchises`,
+      progress: `${Math.min(licensed, next.minFranchisesLicensed)} / ${next.minFranchisesLicensed}`,
       done: ok,
     });
   }
@@ -469,6 +540,66 @@ export function buildSupplyFactory(gameState, factoryId) {
   return { ok: true, factory };
 }
 
+export function licenseRegionalFranchise(gameState, franchiseId) {
+  if (getUnlockedPhase(gameState) < 6) {
+    return { ok: false, reason: "phase_locked" };
+  }
+  const franchise = REGIONAL_FRANCHISES.find((f) => f.id === franchiseId);
+  if (!franchise) return { ok: false, reason: "invalid" };
+  if (hasFranchise(gameState, franchise.id)) {
+    return { ok: false, reason: "already_licensed" };
+  }
+  if (gameState.wealth.cashCents < franchise.costCents) {
+    return { ok: false, reason: "insufficient_cash" };
+  }
+  gameState.wealth.cashCents -= franchise.costCents;
+  gameState.empire.world.franchises.push(franchise.id);
+  return { ok: true, franchise };
+}
+
+export function buyHqStandard(gameState, hqId) {
+  if (getUnlockedPhase(gameState) < 6) {
+    return { ok: false, reason: "phase_locked" };
+  }
+  const standard = HQ_STANDARDS.find((h) => h.id === hqId);
+  if (!standard) return { ok: false, reason: "invalid" };
+  if (hasHqStandard(gameState, standard.id)) {
+    return { ok: false, reason: "already_owned" };
+  }
+  if (gameState.wealth.cashCents < standard.costCents) {
+    return { ok: false, reason: "insufficient_cash" };
+  }
+  gameState.wealth.cashCents -= standard.costCents;
+  gameState.empire.world.hqStandards.push(standard.id);
+  return { ok: true, standard };
+}
+
+export function fundLegacyProject(gameState, projectId) {
+  if (getUnlockedPhase(gameState) < 7) {
+    return { ok: false, reason: "phase_locked" };
+  }
+  const project = LEGACY_PROJECTS.find((p) => p.id === projectId);
+  if (!project) return { ok: false, reason: "invalid" };
+  if (hasLegacyProject(gameState, project.id)) {
+    return { ok: false, reason: "already_funded" };
+  }
+  if (gameState.wealth.cashCents < project.costCents) {
+    return { ok: false, reason: "insufficient_cash" };
+  }
+  gameState.wealth.cashCents -= project.costCents;
+  gameState.empire.legacy.projects.push(project.id);
+  const completedAll = isLegacyComplete(gameState);
+  return { ok: true, project, completedAll };
+}
+
+export function claimGoldenAcornTrophy(gameState) {
+  if (!isLegacyComplete(gameState)) {
+    return false;
+  }
+  gameState.empire.legacy.trophyClaimed = true;
+  return true;
+}
+
 /**
  * Computes net nut payout for an automated or staff-completed wash at a branch.
  * Staff take a friendly 15% tip share (minimum 1 nut kept by owner),
@@ -718,6 +849,21 @@ export function tickBusinessSimulation(gameState, runtime, dtSeconds, rng = Math
     }
   }
 
+  // 5. Phase 6 Regional Franchises: passive worldwide royalties every 5 seconds!
+  if (getUnlockedPhase(gameState) >= 6) {
+    const royaltyCents = getFranchiseRoyaltiesPer5s(gameState);
+    if (royaltyCents > 0) {
+      runtime.franchiseTimer = (runtime.franchiseTimer || 0) + dtSeconds;
+      if (runtime.franchiseTimer >= 5.0) {
+        runtime.franchiseTimer -= 5.0;
+        gameState.wealth.cashCents += royaltyCents;
+        gameState.stats.totalCashEarnedCents =
+          (gameState.stats.totalCashEarnedCents || 0) + royaltyCents;
+        events.push({ type: "franchise_royalties", centsEarned: royaltyCents });
+      }
+    }
+  }
+
   return events;
 }
 
@@ -739,6 +885,16 @@ export function getBusinessCoachHint(gameState) {
       text: `🌟 Ready for ${nextPhase.nextPhase.title}! Whenever you'd like to expand, open the Business menu to unlock it!`,
       actionLabel: "Open Business",
       actionTarget: "business:overview",
+    };
+  }
+
+  // 1b. Celebrate when all 3 Legacy Landmarks are built and Trophy is ready to claim!
+  if (phase >= 7 && isLegacyComplete(gameState) && !gameState.empire.legacy.trophyClaimed) {
+    return {
+      kind: "milestone",
+      text: "🏆 All 3 Squirrelville Legacy Landmarks are complete! Claim your Golden Acorn Empire Trophy!",
+      actionLabel: "Claim Trophy",
+      actionTarget: "victory",
     };
   }
 
@@ -861,6 +1017,55 @@ export function getBusinessCoachHint(gameState) {
     }
   }
 
+  // 7c. Phase 6 unlocked: suggest licensing Regional Franchises or HQ Standards!
+  if (phase >= 6) {
+    const nextFranchise = REGIONAL_FRANCHISES.find(
+      (f) => !hasFranchise(gameState, f.id) && cash >= f.costCents,
+    );
+    if (nextFranchise) {
+      return {
+        kind: "tip",
+        text: `🌎 License a franchise in ${nextFranchise.icon} ${nextFranchise.name} to earn +${formatCents(nextFranchise.royaltyCentsPer5s)} royalties every 5s!`,
+        actionLabel: "Franchises",
+        actionTarget: "business:franchises",
+      };
+    }
+    const nextHq = HQ_STANDARDS.find(
+      (h) => !hasHqStandard(gameState, h.id) && cash >= h.costCents,
+    );
+    if (nextHq && (gameState.empire.world.franchises?.length || 0) > 0) {
+      return {
+        kind: "tip",
+        text: `📘 Upgrade ${nextHq.name} in Business → Franchises to boost ALL franchise royalties!`,
+        actionLabel: "Upgrade HQ",
+        actionTarget: "business:franchises",
+      };
+    }
+  }
+
+  // 7d. Phase 7 unlocked: suggest funding Community Legacy landmarks or claiming the Trophy!
+  if (phase >= 7) {
+    if (isLegacyComplete(gameState) && !gameState.empire.legacy.trophyClaimed) {
+      return {
+        kind: "milestone",
+        text: "🏆 All 3 Squirrelville Legacy Landmarks are complete! Claim your Golden Acorn Empire Trophy!",
+        actionLabel: "Claim Trophy",
+        actionTarget: "business:legacy",
+      };
+    }
+    const nextLegacy = LEGACY_PROJECTS.find(
+      (p) => !hasLegacyProject(gameState, p.id) && cash >= p.costCents,
+    );
+    if (nextLegacy) {
+      return {
+        kind: "milestone",
+        text: `🏆 You can fund ${nextLegacy.icon} ${nextLegacy.name} in Business → Legacy to give back to Squirrelville!`,
+        actionLabel: "Fund Legacy",
+        actionTarget: "business:legacy",
+      };
+    }
+  }
+
   // 8. Affordable Nut Stand or Treasure Outlet upgrade
   const nextNut = getNextNutTier(gameState);
   if (nextNut && cash >= nextNut.upgradeCostCents) {
@@ -932,10 +1137,19 @@ export function getBusinessCoachHint(gameState) {
     };
   }
 
+  if (isLegacyComplete(gameState)) {
+    return {
+      kind: "milestone",
+      text: "🏆 Golden Acorn Legend! You built a worldwide Squirrel Wash Empire and gave back to Squirrelville — keep playing anytime!",
+      actionLabel: "View Trophy",
+      actionTarget: "victory",
+    };
+  }
+
   return {
     kind: "guide",
-    text: "🏆 Squirrel Wash Empire! Tune local prices, upgrade tunnels, and grow branches across the Squirrelville Town Map!",
-    actionLabel: "Town Map",
-    actionTarget: "map",
+    text: "🏆 Squirrel Wash Empire! Keep expanding branches, franchises, and community landmarks!",
+    actionLabel: "Open Business",
+    actionTarget: "business:overview",
   };
 }

@@ -1276,6 +1276,37 @@ button.hud-pill:hover {
   }
 }
 
+/* Optional Endgame Victory Trophy Modal */
+.victory-card {
+  background: linear-gradient(180deg, #fffdf0 0%, #fff3c4 100%);
+  border-color: #c97a00;
+  text-align: center;
+}
+
+.victory-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.victory-trophy {
+  font-size: 2.8rem;
+  line-height: 1.1;
+}
+
+.victory-banner h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  color: #5e2600;
+}
+
+.victory-subtitle {
+  margin: 2px 0 4px;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
 /* ---------- BOTTOM CONTROLS DOCK ---------- */
 
 .controls-dock {

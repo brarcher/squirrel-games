@@ -519,6 +519,7 @@ export class WashScene {
     const theme = shopVisuals.branchTheme || "oak_park";
     const decor = new Set(shopVisuals.decor || []);
     const campaigns = new Set(shopVisuals.campaigns || []);
+    const legacy = new Set(shopVisuals.legacyProjects || []);
 
     const palettes = {
       oak_park: {
@@ -593,6 +594,28 @@ export class WashScene {
     // Window scenery
     this._drawCloud(ctx, 645, 118, 0.55);
     this._drawCloud(ctx, 775, 102, 0.48);
+
+    // Phase 7: Solar-Powered Rainbow Bubble Dome gently floating rainbow bubbles in the sky!
+    if (legacy.has("bubble_dome")) {
+      const colors = [
+        "rgba(255, 143, 171, 0.55)",
+        "rgba(255, 209, 102, 0.55)",
+        "rgba(114, 239, 221, 0.55)",
+        "rgba(162, 155, 254, 0.55)",
+      ];
+      for (let i = 0; i < 8; i++) {
+        const bx = 590 + ((i * 34 + this.time * 12) % 235);
+        const by = 215 - ((this.time * (18 + (i % 3) * 6) + i * 29) % 120);
+        const br = 7 + (i % 3) * 3;
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
     if (theme === "pinecone_beach") {
       // Sunny ocean strip & cute palm fronds out the boardwalk window!
       ctx.fillStyle = "#48cae4";
@@ -715,6 +738,27 @@ export class WashScene {
         ? `Wash: ${shopVisuals.priceTag} Nuts · ${shopVisuals.stars || 2.0}★`
         : "GRAND SALON";
     ctx.fillText(subLine, 0, 16);
+
+    // Phase 7: Gleaming Golden Acorn Emblem beside the Salon Sign!
+    if (legacy.has("golden_acorn")) {
+      ctx.save();
+      ctx.translate(128, -2);
+      ctx.fillStyle = "#ffd166";
+      ctx.strokeStyle = "#8a5a00";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 11, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#c97a00";
+      ctx.beginPath();
+      ctx.ellipse(0, -4, 13, 6, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      this._drawFourPointStar(ctx, 8, -12, 6 + Math.sin(this.time * 5) * 1.5);
+      ctx.restore();
+    }
     ctx.restore();
 
     // Decor: Sparkling Bubble Chandelier hanging from ceiling!

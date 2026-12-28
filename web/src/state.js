@@ -6,11 +6,14 @@ import {
   DRY_MODES,
   EQUIPMENT_UPGRADES,
   FUR_PALETTES,
+  HQ_STANDARDS,
   KNICK_KNACKS,
+  LEGACY_PROJECTS,
   MARKETING_CAMPAIGNS,
   NUT_PIPELINE_TIERS,
   NUT_TYPES,
   PERSONALITIES,
+  REGIONAL_FRANCHISES,
   SALON_DECOR_UPGRADES,
   SAVE_VERSION,
   SQUIRREL_NAMES,
@@ -103,6 +106,14 @@ function _createDefaultEmpire() {
     brand: {
       campaigns: [],
       factories: [],
+    },
+    world: {
+      franchises: [],
+      hqStandards: [],
+    },
+    legacy: {
+      projects: [],
+      trophyClaimed: false,
     },
   };
 }
@@ -1034,7 +1045,7 @@ export function sanitizeLoadedState(raw) {
   if (raw.empire && typeof raw.empire === "object") {
     base.empire.unlockedPhase = Math.max(
       0,
-      Math.min(5, Math.floor(Number(raw.empire.unlockedPhase) || 0)),
+      Math.min(7, Math.floor(Number(raw.empire.unlockedPhase) || 0)),
     );
     base.empire.storefrontWashes = Math.max(
       0,
@@ -1044,6 +1055,9 @@ export function sanitizeLoadedState(raw) {
     const validStaffIds = new Set(STAFF_CATALOG.map((s) => s.id));
     const validCampaignIds = new Set(MARKETING_CAMPAIGNS.map((c) => c.id));
     const validFactoryIds = new Set(SUPPLY_CHAIN_FACTORIES.map((f) => f.id));
+    const validFranchiseIds = new Set(REGIONAL_FRANCHISES.map((f) => f.id));
+    const validHqIds = new Set(HQ_STANDARDS.map((h) => h.id));
+    const validLegacyIds = new Set(LEGACY_PROJECTS.map((l) => l.id));
     if (raw.empire.brand && typeof raw.empire.brand === "object") {
       base.empire.brand.campaigns = Array.isArray(raw.empire.brand.campaigns)
         ? [...new Set(raw.empire.brand.campaigns.filter((id) => validCampaignIds.has(id)))]
@@ -1051,6 +1065,20 @@ export function sanitizeLoadedState(raw) {
       base.empire.brand.factories = Array.isArray(raw.empire.brand.factories)
         ? [...new Set(raw.empire.brand.factories.filter((id) => validFactoryIds.has(id)))]
         : [];
+    }
+    if (raw.empire.world && typeof raw.empire.world === "object") {
+      base.empire.world.franchises = Array.isArray(raw.empire.world.franchises)
+        ? [...new Set(raw.empire.world.franchises.filter((id) => validFranchiseIds.has(id)))]
+        : [];
+      base.empire.world.hqStandards = Array.isArray(raw.empire.world.hqStandards)
+        ? [...new Set(raw.empire.world.hqStandards.filter((id) => validHqIds.has(id)))]
+        : [];
+    }
+    if (raw.empire.legacy && typeof raw.empire.legacy === "object") {
+      base.empire.legacy.projects = Array.isArray(raw.empire.legacy.projects)
+        ? [...new Set(raw.empire.legacy.projects.filter((id) => validLegacyIds.has(id)))]
+        : [];
+      base.empire.legacy.trophyClaimed = Boolean(raw.empire.legacy.trophyClaimed);
     }
     if (raw.empire.branches && typeof raw.empire.branches === "object") {
       for (const cfg of TOWN_BRANCHES) {

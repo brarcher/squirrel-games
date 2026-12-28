@@ -4,18 +4,24 @@ import assert from "node:assert/strict";
 import {
   buildSupplyFactory,
   buyBranchDecor,
+  buyHqStandard,
   buyTunnelModule,
+  claimGoldenAcornTrophy,
+  fundLegacyProject,
   getBranchAutomationSpeeds,
   getBranchDemandInfo,
   getBranchQualityStars,
   getBrandPassiveCentsPer5s,
   getBusinessCoachHint,
   getChezSpawnMultiplier,
+  getFranchiseRoyaltiesPer5s,
   getNextPhaseStatus,
   getUnlockedPhase,
   hireBranchManager,
   hireStaff,
+  isLegacyComplete,
   launchMarketingCampaign,
+  licenseRegionalFranchise,
   openTownBranch,
   setBranchPrice,
   tickBusinessSimulation,
@@ -252,4 +258,75 @@ test("Phase 5 (Brand, Marketing & Supply Chain) boosts all shops, makes soap fre
   assert.equal(restored.empire.unlockedPhase, 5);
   assert.equal(restored.empire.brand.campaigns.length, 4);
   assert.equal(restored.empire.brand.factories.length, 2);
+});
+
+test("Phase 6 (Regional Franchising) & Phase 7 (Legacy & Optional Endgame Trophy) unlock by user choice, pay royalties, and persist", () => {
+  const state = setupStorefrontState(5000000); // $50,000 for testing full empire progression
+  unlockNextBusinessPhase(state); // Phase 1
+  state.empire.storefrontWashes = 2;
+  unlockNextBusinessPhase(state); // Phase 2
+  hireStaff(state, "barnaby_groomer");
+  unlockNextBusinessPhase(state); // Phase 3
+  buyTunnelModule(state);
+  unlockNextBusinessPhase(state); // Phase 4
+  openTownBranch(state, "acorn_mall");
+  unlockNextBusinessPhase(state); // Phase 5
+
+  // Phase 6 stays locked until 1 factory + 1 marketing campaign
+  assert.equal(getNextPhaseStatus(state).ready, false);
+  buildSupplyFactory(state, "soap_factory");
+  launchMarketingCampaign(state, "tree_flyers");
+  assert.equal(getNextPhaseStatus(state).ready, true);
+  assert.equal(unlockNextBusinessPhase(state).ok, true);
+  assert.equal(getUnlockedPhase(state), 6);
+
+  // License 2 regional franchises + HQ standard -> multiplies royalties
+  assert.equal(licenseRegionalFranchise(state, "redwood_forest").ok, true);
+  assert.equal(licenseRegionalFranchise(state, "big_city_park").ok, true);
+  assert.equal(getFranchiseRoyaltiesPer5s(state), 2000); // $6 + $14 = $20.00 / 5s
+
+  assert.equal(buyHqStandard(state, "franchise_handbook").ok, true); // +25%
+  assert.equal(getFranchiseRoyaltiesPer5s(state), 2500); // $25.00 / 5s
+
+  const runtime = {
+    staffTimer: 0,
+    staffProgress: 0,
+    tunnelTimer: 0,
+    tunnelProgress: 0,
+    remoteTimers: {},
+    brandTimer: 0,
+    franchiseTimer: 0,
+  };
+  const cashBefore = state.wealth.cashCents;
+  const events = tickBusinessSimulation(state, runtime, 5.1, () => 0.9);
+  assert.ok(events.some((e) => e.type === "franchise_royalties" && e.centsEarned === 2500));
+  assert.ok(state.wealth.cashCents >= cashBefore + 2500);
+
+  // Unlock Phase 7 by user choice once 2 franchises licensed
+  assert.equal(getNextPhaseStatus(state).ready, true);
+  assert.equal(unlockNextBusinessPhase(state).ok, true);
+  assert.equal(getUnlockedPhase(state), 7);
+
+  // Fund all 3 Community Legacy landmarks -> completes optional endgame trophy!
+  assert.equal(isLegacyComplete(state), false);
+  assert.equal(claimGoldenAcornTrophy(state), false);
+  assert.equal(fundLegacyProject(state, "treehouse_park").completedAll, false);
+  assert.equal(fundLegacyProject(state, "bubble_dome").completedAll, false);
+  assert.equal(fundLegacyProject(state, "golden_acorn").completedAll, true);
+  assert.equal(isLegacyComplete(state), true);
+
+  // Coach immediately celebrates & links directly to the Trophy modal!
+  const trophyHint = getBusinessCoachHint(state);
+  assert.equal(trophyHint.actionTarget, "victory");
+
+  assert.equal(claimGoldenAcornTrophy(state), true);
+  assert.equal(state.empire.legacy.trophyClaimed, true);
+
+  // Save/load preserves full Phase 6 & 7 state cleanly
+  const restored = sanitizeLoadedState(state);
+  assert.equal(restored.empire.unlockedPhase, 7);
+  assert.equal(restored.empire.world.franchises.length, 2);
+  assert.equal(restored.empire.world.hqStandards.length, 1);
+  assert.equal(restored.empire.legacy.projects.length, 3);
+  assert.equal(restored.empire.legacy.trophyClaimed, true);
 });

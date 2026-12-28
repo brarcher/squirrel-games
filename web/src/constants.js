@@ -473,6 +473,109 @@ export const BUSINESS_PHASES = [
     unlockSummary:
       "Launch Squirrelville Marketing Campaigns (even starring Chez Cheeto Fingerz!) and build your own Squirrel Suds Soap Factory & Snack Co.!",
   },
+  {
+    phase: 6,
+    id: "world_franchising",
+    title: "Phase 6: Regional & World Franchising",
+    icon: "🌎",
+    unlockCostCents: 60000,
+    minFactoriesBuilt: 1,
+    minCampaignsLaunched: 1,
+    lesson:
+      "Business Lesson — Franchising & Royalties: Instead of running every shop yourself, other owners pay to use your trusted brand & wash tunnels, sending steady royalties back to HQ!",
+    unlockSummary:
+      "Open Squirrel Wash Worldwide HQ, license franchises across famous regions, and upgrade HQ Brand Standards!",
+  },
+  {
+    phase: 7,
+    id: "legacy",
+    title: "Phase 7: Innovation & Community Legacy",
+    icon: "🏆",
+    unlockCostCents: 200000,
+    minFranchisesLicensed: 2,
+    lesson:
+      "Business Lesson — Innovation & Giving Back: Great businesses use their success to invent awesome clean technology and give back lasting parks & landmarks to their community!",
+    unlockSummary:
+      "Fund 3 joyful Squirrelville Landmark Projects to earn the Golden Acorn Empire Trophy (and keep playing forever!).",
+  },
+];
+
+export const REGIONAL_FRANCHISES = [
+  {
+    id: "redwood_forest",
+    name: "Redwood National Forest",
+    icon: "🌲",
+    costCents: 45000,
+    royaltyCentsPer5s: 600,
+    description: "Giant redwood trees, giant fluffy tails! Sends +$6.00 royalties every 5s.",
+  },
+  {
+    id: "big_city_park",
+    name: "Big City Central Park",
+    icon: "🏙️",
+    costCents: 90000,
+    royaltyCentsPer5s: 1400,
+    description: "Millions of busy city squirrels on lunch break! Sends +$14.00 royalties every 5s.",
+  },
+  {
+    id: "snowy_pine_resort",
+    name: "Snowy Pine Ski Resort",
+    icon: "🏔️",
+    costCents: 160000,
+    royaltyCentsPer5s: 2600,
+    description: "Warm bubble baths after squirrel snowboarding! Sends +$26.00 royalties every 5s.",
+  },
+  {
+    id: "tropical_island",
+    name: "Tropical Coconut Island",
+    icon: "🏝️",
+    costCents: 280000,
+    royaltyCentsPer5s: 4800,
+    description: "Sunny palm-tree paradise franchise! Sends +$48.00 royalties every 5s.",
+  },
+];
+
+export const HQ_STANDARDS = [
+  {
+    id: "franchise_handbook",
+    name: "Official Squirrel Wash Handbook",
+    icon: "📘",
+    costCents: 75000,
+    royaltyBonus: 0.25,
+    description: "Teaches every franchise the secret to happy squirrels (+25% to ALL royalties!).",
+  },
+  {
+    id: "worldwide_logistics",
+    name: "Worldwide Squirrel Suds Logistics",
+    icon: "🚚",
+    costCents: 180000,
+    royaltyBonus: 0.5,
+    description: "Ships your factory soap & snacks across every region (+50% to ALL royalties!).",
+  },
+];
+
+export const LEGACY_PROJECTS = [
+  {
+    id: "treehouse_park",
+    name: "Grand Squirrelville Treehouse Park",
+    icon: "🌳",
+    costCents: 250000,
+    description: "Rope bridges, zip lines, and free acorn fountains for every squirrel in town!",
+  },
+  {
+    id: "bubble_dome",
+    name: "Solar-Powered Rainbow Bubble Dome",
+    icon: "🫧",
+    costCents: 450000,
+    description: "Clean solar-powered rainbow bubbles gently floating across Squirrelville's sky!",
+  },
+  {
+    id: "golden_acorn",
+    name: "The Golden Acorn Monument",
+    icon: "🏆",
+    costCents: 800000,
+    description: "A gleaming golden monument celebrating your journey from backyard tub to worldwide empire!",
+  },
 ];
 
 export const MARKETING_CAMPAIGNS = [
