@@ -195,10 +195,34 @@ export const KNICK_KNACKS = [
 
 export const DIAMOND_JEWELRY = [
   {
+    id: "diamond_cufflinks",
+    name: "Royal Diamond Cufflinks",
+    cents: 4800,
+    icon: "💎",
+    directCash: false,
+    isRareJewelry: true,
+  },
+  {
     id: "diamond_ring",
     name: "Sparkling Diamond Ring",
     cents: 5000,
-    icon: "💎",
+    icon: "💍",
+    directCash: false,
+    isRareJewelry: true,
+  },
+  {
+    id: "diamond_earrings",
+    name: "Pair of Diamond Earrings",
+    cents: 5500,
+    icon: "✨",
+    directCash: false,
+    isRareJewelry: true,
+  },
+  {
+    id: "diamond_brooch",
+    name: "Diamond Star Brooch",
+    cents: 6000,
+    icon: "🌟",
     directCash: false,
     isRareJewelry: true,
   },
@@ -211,14 +235,170 @@ export const DIAMOND_JEWELRY = [
     isRareJewelry: true,
   },
   {
+    id: "diamond_pendant",
+    name: "Heart-Cut Diamond Pendant",
+    cents: 7000,
+    icon: "🩵",
+    directCash: false,
+    isRareJewelry: true,
+  },
+  {
     id: "diamond_necklace",
     name: "Fancy Diamond Necklace",
     cents: 7500,
+    icon: "📿",
+    directCash: false,
+    isRareJewelry: true,
+  },
+  {
+    id: "diamond_watch",
+    name: "Diamond-Studded Watch",
+    cents: 8000,
+    icon: "⌚",
+    directCash: false,
+    isRareJewelry: true,
+  },
+  {
+    id: "diamond_tiara",
+    name: "Tiny Diamond Tiara",
+    cents: 8500,
+    icon: "👑",
+    directCash: false,
+    isRareJewelry: true,
+  },
+  {
+    id: "diamond_cocktail_ring",
+    name: "Giant Diamond Cocktail Ring",
+    cents: 9500,
     icon: "💎",
     directCash: false,
     isRareJewelry: true,
   },
 ];
+
+export const EQUIPMENT_UPGRADES = {
+  hose: [
+    {
+      id: "leaky_watering_can",
+      name: "Leaky Watering Can",
+      icon: "💧",
+      costCents: 0,
+      speedMultiplier: 1.0,
+      description: "Old rusty tin watering can. Gets the job done slowly!",
+    },
+    {
+      id: "garden_sprayer",
+      name: "Garden Sprayer Hose",
+      icon: "🚿",
+      costCents: 300,
+      speedMultiplier: 1.45,
+      description: "Wide sparkling spray wets and rinses squirrels 45% faster!",
+    },
+    {
+      id: "spa_showerhead",
+      name: "Warm Spa Showerhead",
+      icon: "🛁",
+      costCents: 1800,
+      speedMultiplier: 2.0,
+      description: "Gleaming spa sprayer wets and rinses 2× faster with cozy mist!",
+    },
+  ],
+  scrubSoap: [
+    {
+      id: "worn_shampoo_sponge",
+      name: "Worn Soap & Ragged Sponge",
+      icon: "🧽",
+      costCents: 0,
+      scrubMultiplier: 1.0,
+      maxShampooUses: 12,
+      refillCostCents: 0,
+      description: "Humble starter soap & sponge (12 uses, free refills).",
+    },
+    {
+      id: "microfiber_big_bottle",
+      name: "Microfiber Sponge & Big Bottle",
+      icon: "🫧",
+      costCents: 500,
+      scrubMultiplier: 1.55,
+      maxShampooUses: 24,
+      refillCostCents: 50,
+      description: "55% faster scrubbing, bigger rainbow bubbles & 24-use bottle ($0.50 refills; free cheap soap if broke!).",
+    },
+  ],
+  towel: [
+    {
+      id: "tattered_towel",
+      name: "Tattered Towel",
+      icon: "🧻",
+      costCents: 0,
+      speedMultiplier: 1.0,
+      description: "Patched old backyard towel. Gentle and stress-free.",
+    },
+    {
+      id: "plush_spa_towel",
+      name: "Plush Spa Towel",
+      icon: "🧣",
+      costCents: 400,
+      speedMultiplier: 1.65,
+      description: "Extra-fluffy spa towel dries 65% faster with zero stress!",
+    },
+  ],
+  dryer: [
+    {
+      id: "hand_me_down_dryer",
+      name: "Hand-Me-Down Dryer",
+      icon: "💨",
+      costCents: 0,
+      speedMultiplier: 1.0,
+      zeroStressHigh: false,
+      description: "Noisy old hair dryer — High speed scares squirrels!",
+    },
+    {
+      id: "whisper_quiet_dryer",
+      name: "Whisper-Quiet Squirrel Dryer",
+      icon: "🌬️",
+      costCents: 1200,
+      speedMultiplier: 1.25,
+      zeroStressHigh: true,
+      description: "Special ultra-quiet squirrel dryer — ZERO stress even on High speed!",
+    },
+  ],
+  styler: [
+    {
+      id: "old_comb_and_gel",
+      name: "Old Comb & Basic Gel",
+      icon: "🪮",
+      costCents: 0,
+      speedMultiplier: 1.0,
+      bonusNuts: 0,
+      description: "Missing-tooth comb & basic gel tube.",
+    },
+    {
+      id: "salon_grooming_kit",
+      name: "Pro Salon Grooming Kit",
+      icon: "✨",
+      costCents: 800,
+      speedMultiplier: 1.6,
+      bonusNuts: 1,
+      description: "60% faster styling, dazzling sparkles & +1 bonus nut per wash!",
+    },
+  ],
+};
+
+export const STOREFRONT_CONFIG = {
+  id: "storefront_salon",
+  name: "Cozy Squirrel Wash Storefront",
+  icon: "🏠",
+  costCents: 5000,
+  requiredEquipmentUpgrades: 3,
+  bonusNuts: 1,
+  maxQueueSize: 6,
+  arrivalIntervalSeconds: 7.5,
+  description:
+    "Move out of the backyard into a sparkling indoor Squirrel Wash Salon! Faster customers, room for 6 waiting squirrels, +1 bonus nut per wash, and no rent!",
+};
+
+export const CHEAP_SOAP_FREE_USES = 6;
 
 export const CHEZ_CHEETO_CONFIG = {
   specialId: "chez_cheeto_fingerz",

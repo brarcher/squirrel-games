@@ -1,26 +1,42 @@
-import { DRY_MODES, NUT_TYPES, STYLE_MODES, WASH_STEPS } from "./constants.js";
+import {
+  DRY_MODES,
+  EQUIPMENT_UPGRADES,
+  NUT_TYPES,
+  STOREFRONT_CONFIG,
+  STYLE_MODES,
+  WASH_STEPS,
+} from "./constants.js";
 import { SoundEffects } from "./audio.js";
 import {
   advancePendingStep,
   applyToolAt,
   awardWashCompletion,
+  buyEquipmentUpgrade,
+  buyStorefront,
+  canBuyStorefront,
   createInitialGameState,
   createWashSession,
   formatCents,
   generateSquirrel,
+  getAffordableUpgradeCount,
   getAllTreasuresSalePreviewCents,
+  getCurrentEquipment,
   getCurrentNutTier,
   getCurrentStep,
   getCurrentTreasureTier,
+  getNextEquipment,
   getNextNutTier,
   getNextStep,
   getNextTreasureTier,
   getNutSalePreviewCents,
+  getShampooRefillInfo,
   getStepProgress,
+  getTotalEquipmentUpgradesOwned,
   getTotalNutCount,
   getTotalNutValue,
   getTreasureSellCents,
-  refillShampooFree,
+  hasStorefront,
+  refillShampoo,
   sellAllNuts,
   sellAllTreasures,
   sellTreasureAt,
@@ -44,6 +60,7 @@ class SquirrelWashApp {
     this.toastTimer = 0;
     this.paymentTimer = 0;
     this.convertTab = "nuts";
+    this.shopTab = "equipment";
     this.lastWarningSoundAt = 0;
     this.lastFrameTime = performance.now();
 
@@ -74,6 +91,7 @@ class SquirrelWashApp {
       btnConfirmReset: document.getElementById("btn-confirm-reset"),
       btnCancelReset: document.getElementById("btn-cancel-reset"),
 
+      hudLocationBadge: document.getElementById("hud-location-badge"),
       hudNutValue: document.getElementById("hud-nut-value"),
       hudNutBreakdown: document.getElementById("hud-nut-breakdown"),
       hudCash: document.getElementById("hud-cash"),
@@ -83,6 +101,8 @@ class SquirrelWashApp {
       btnRefillShampoo: document.getElementById("btn-refill-shampoo"),
       btnConvert: document.getElementById("btn-convert"),
       convertBadge: document.getElementById("convert-badge"),
+      btnShop: document.getElementById("btn-shop"),
+      shopBadge: document.getElementById("shop-badge"),
       btnSound: document.getElementById("btn-sound"),
       btnHome: document.getElementById("btn-home"),
       hudNutsBtn: document.getElementById("hud-nuts-btn"),
@@ -123,6 +143,14 @@ class SquirrelWashApp {
       tabTreasuresBadge: document.getElementById("tab-treasures-badge"),
       convertFeedback: document.getElementById("convert-feedback"),
       convertBody: document.getElementById("convert-body"),
+
+      shopModal: document.getElementById("shop-modal"),
+      shopCashPill: document.getElementById("shop-cash-pill"),
+      btnCloseShop: document.getElementById("btn-close-shop"),
+      tabEquipment: document.getElementById("tab-equipment"),
+      tabLocation: document.getElementById("tab-location"),
+      shopFeedback: document.getElementById("shop-feedback"),
+      shopBody: document.getElementById("shop-body"),
 
       subtoolBar: document.getElementById("subtool-bar"),
       stepButtons: document.getElementById("step-buttons"),
@@ -196,11 +224,54 @@ class SquirrelWashApp {
     });
 
     this.dom.btnRefillShampoo.addEventListener("click", () => {
-      this.sound.playStepDone();
-      refillShampooFree(this.gameState);
+      const res = refillShampoo(this.gameState);
+      if (res.kind === "paid") {
+        this.sound.playCashRegister();
+        this._showToast(
+          `Refilled deluxe shampoo bottle (${res.uses} uses) for ${formatCents(res.costCents)}!`,
+          2.6,
+        );
+      } else if (res.kind === "cheap_free") {
+        this.sound.playStepDone();
+        this._showToast(
+          `Grabbed free cheap soap (+${res.uses} uses) so you can keep washing!`,
+          2.8,
+        );
+      } else {
+        this.sound.playStepDone();
+        this._showToast("Refilled the worn pet shampoo bottle! Ready to lather up!", 2.4);
+      }
       saveGame(this.gameState);
       this._updateHud();
-      this._showToast("Refilled the worn pet shampoo bottle! Ready to lather up!", 2.4);
+    });
+
+    this.dom.btnShop.addEventListener("click", () => {
+      this.sound.playClick();
+      const defaultTab = canBuyStorefront(this.gameState).ok ? "location" : "equipment";
+      this._openShopModal(defaultTab);
+    });
+
+    this.dom.btnCloseShop.addEventListener("click", () => {
+      this.sound.playClick();
+      this._closeShopModal();
+    });
+
+    this.dom.shopModal.addEventListener("click", (e) => {
+      if (e.target === this.dom.shopModal) {
+        this._closeShopModal();
+      }
+    });
+
+    this.dom.tabEquipment.addEventListener("click", () => {
+      this.sound.playClick();
+      this.shopTab = "equipment";
+      this._renderShopModal();
+    });
+
+    this.dom.tabLocation.addEventListener("click", () => {
+      this.sound.playClick();
+      this.shopTab = "location";
+      this._renderShopModal();
     });
 
     this.dom.btnConvert.addEventListener("click", () => {
@@ -247,8 +318,13 @@ class SquirrelWashApp {
     });
 
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !this.dom.convertModal.classList.contains("hidden")) {
-        this._closeConvertModal();
+      if (e.key === "Escape") {
+        if (!this.dom.convertModal.classList.contains("hidden")) {
+          this._closeConvertModal();
+        }
+        if (!this.dom.shopModal.classList.contains("hidden")) {
+          this._closeShopModal();
+        }
       }
     });
   }
@@ -270,6 +346,7 @@ class SquirrelWashApp {
   _showTitleScreen() {
     this.mode = "title";
     this._closeConvertModal();
+    this._closeShopModal();
     this.dom.paymentCard.classList.add("hidden");
     this.dom.gameScreen.classList.remove("screen--active");
     this.dom.titleScreen.classList.add("screen--active");
@@ -291,6 +368,7 @@ class SquirrelWashApp {
     this.dom.titleScreen.classList.remove("screen--active");
     this.dom.gameScreen.classList.add("screen--active");
     this._closeConvertModal();
+    this._closeShopModal();
     this.dom.paymentCard.classList.add("hidden");
 
     // Seed initial waiting line and let the first squirrel walk right into the tub!
@@ -321,7 +399,8 @@ class SquirrelWashApp {
   }
 
   _enqueueNewSquirrel() {
-    if (this.queue.length >= 4) return;
+    const maxQueue = hasStorefront(this.gameState) ? STOREFRONT_CONFIG.maxQueueSize : 4;
+    if (this.queue.length >= maxQueue) return;
     const spawnedBefore = this.gameState.stats.totalSquirrelsSpawned;
     const squirrel = generateSquirrel(Math.random, this._usedNames(), spawnedBefore);
     this.gameState.stats.totalSquirrelsSpawned = spawnedBefore + 1;
@@ -414,6 +493,18 @@ class SquirrelWashApp {
       );
     }
 
+    if (reward.stylerBonus > 0) {
+      chips.push(
+        `<span class="payment-chip payment-chip--bonus">✨ Salon Styling (+${reward.stylerBonus} Nut!)</span>`,
+      );
+    }
+
+    if (reward.storefrontBonus > 0) {
+      chips.push(
+        `<span class="payment-chip payment-chip--bonus">🏠 Storefront Salon (+${reward.storefrontBonus} Nut!)</span>`,
+      );
+    }
+
     if (reward.foundKnickKnack) {
       const k = reward.foundKnickKnack;
       if (k.isRareJewelry) {
@@ -443,6 +534,7 @@ class SquirrelWashApp {
   }
 
   _openConvertModal(tab = "nuts") {
+    this._closeShopModal();
     this.convertTab = tab;
     this.washScene.pointer.down = false;
     this.dom.convertFeedback.classList.add("hidden");
@@ -452,6 +544,204 @@ class SquirrelWashApp {
 
   _closeConvertModal() {
     this.dom.convertModal.classList.add("hidden");
+  }
+
+  _openShopModal(tab = "equipment") {
+    this._closeConvertModal();
+    this.shopTab = tab;
+    this.washScene.pointer.down = false;
+    this.dom.shopFeedback.classList.add("hidden");
+    this.dom.shopModal.classList.remove("hidden");
+    this._renderShopModal();
+  }
+
+  _closeShopModal() {
+    this.dom.shopModal.classList.add("hidden");
+  }
+
+  _showShopFeedback(message) {
+    this.dom.shopFeedback.textContent = message;
+    this.dom.shopFeedback.classList.remove("hidden");
+  }
+
+  _renderShopModal() {
+    this.dom.shopCashPill.textContent = `Cash: ${formatCents(this.gameState.wealth.cashCents)}`;
+    const isEquip = this.shopTab === "equipment";
+    this.dom.tabEquipment.classList.toggle("convert-tab--active", isEquip);
+    this.dom.tabEquipment.setAttribute("aria-selected", String(isEquip));
+    this.dom.tabLocation.classList.toggle("convert-tab--active", !isEquip);
+    this.dom.tabLocation.setAttribute("aria-selected", String(!isEquip));
+
+    if (isEquip) {
+      this._renderEquipmentTab();
+    } else {
+      this._renderLocationTab();
+    }
+  }
+
+  _renderEquipmentTab() {
+    const slotOrder = [
+      { slot: "hose", title: "Water Sprayer" },
+      { slot: "scrubSoap", title: "Soap & Sponge" },
+      { slot: "towel", title: "Drying Towel" },
+      { slot: "dryer", title: "Hair Dryer" },
+      { slot: "styler", title: "Styling Kit" },
+    ];
+
+    const cardsHtml = slotOrder
+      .map(({ slot, title }) => {
+        const cur = getCurrentEquipment(this.gameState, slot);
+        const next = getNextEquipment(this.gameState, slot);
+        if (!next) {
+          return `
+            <div class="outlet-box outlet-box--max">
+              <div class="outlet-header">
+                <span class="outlet-title">${cur.icon} ${title}: ${cur.name}</span>
+                <span class="outlet-rate">MAXED!</span>
+              </div>
+              <p class="outlet-desc">${cur.description}</p>
+            </div>
+          `;
+        }
+        const canAfford = this.gameState.wealth.cashCents >= next.costCents;
+        const shortfall = next.costCents - this.gameState.wealth.cashCents;
+        return `
+          <div class="outlet-box outlet-box--upgrade">
+            <div class="outlet-header">
+              <span class="outlet-title">${next.icon} ${title} → ${next.name}</span>
+              <span class="outlet-rate">Now: ${cur.name}</span>
+            </div>
+            <p class="outlet-desc">${next.description}</p>
+            <div class="convert-action-row">
+              <span class="stash-note">
+                ${canAfford ? "Ready to buy!" : `Need ${formatCents(shortfall)} more cash`}
+              </span>
+              <button
+                type="button"
+                class="convert-action-btn convert-action-btn--upgrade"
+                data-equip-slot="${slot}"
+                ${canAfford ? "" : "disabled"}
+              >
+                ⬆️ Buy (${formatCents(next.costCents)})
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    this.dom.shopBody.innerHTML = cardsHtml;
+
+    for (const btn of this.dom.shopBody.querySelectorAll("[data-equip-slot]")) {
+      btn.addEventListener("click", () => {
+        const slot = btn.dataset.equipSlot;
+        const res = buyEquipmentUpgrade(this.gameState, slot);
+        if (res.ok) {
+          this.sound.playUpgradeFanfare();
+          saveGame(this.gameState);
+          this._updateHud();
+          // Force subtool labels (e.g. Quiet Dryer, Plush Towel) to refresh immediately
+          this.dom.subtoolBar.dataset.renderedFor = "";
+          this._updateStepUi();
+          this._showShopFeedback(
+            `Unlocked ${res.tier.icon} ${res.tier.name}! Try it out on the next squirrel!`,
+          );
+          this._renderShopModal();
+        }
+      });
+    }
+  }
+
+  _renderLocationTab() {
+    if (hasStorefront(this.gameState)) {
+      this.dom.shopBody.innerHTML = `
+        <div class="outlet-box outlet-box--max">
+          <div class="outlet-header">
+            <span class="outlet-title">${STOREFRONT_CONFIG.icon} ${STOREFRONT_CONFIG.name}</span>
+            <span class="outlet-rate">OPEN FOR BUSINESS!</span>
+          </div>
+          <p class="outlet-desc">${STOREFRONT_CONFIG.description}</p>
+          <p class="stash-note">
+            You moved out of the backyard into your very own Squirrel Wash Salon! Coming soon: hire wash staff, set wash prices, and buy automated squirrel wash machines!
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    const ownedUpgrades = getTotalEquipmentUpgradesOwned(this.gameState);
+    const reqUpgrades = STOREFRONT_CONFIG.requiredEquipmentUpgrades;
+    const upgradesReady = ownedUpgrades >= reqUpgrades;
+
+    const cash = this.gameState.wealth.cashCents;
+    const cashReady = cash >= STOREFRONT_CONFIG.costCents;
+    const check = canBuyStorefront(this.gameState);
+    const cashPct = Math.min(100, Math.round((cash / STOREFRONT_CONFIG.costCents) * 100));
+
+    this.dom.shopBody.innerHTML = `
+      <div class="outlet-box">
+        <div class="outlet-header">
+          <span class="outlet-title">🌳 Current Location: Backyard Tub</span>
+          <span class="outlet-rate">Starter Spot</span>
+        </div>
+        <p class="outlet-desc">
+          Washing squirrels outdoors in a patched backyard tub. Upgrade your gear and save up cash to open a real storefront!
+        </p>
+      </div>
+
+      <div class="outlet-box outlet-box--upgrade">
+        <div class="outlet-header">
+          <span class="outlet-title">${STOREFRONT_CONFIG.icon} ${STOREFRONT_CONFIG.name}</span>
+          <span class="outlet-rate">One-Time: ${formatCents(STOREFRONT_CONFIG.costCents)} (No Rent!)</span>
+        </div>
+        <p class="outlet-desc">${STOREFRONT_CONFIG.description}</p>
+
+        <div class="upgrade-checklist">
+          <div class="check-row ${upgradesReady ? "check-row--done" : ""}">
+            <span>${upgradesReady ? "✅" : "⬜"} Buy at least ${reqUpgrades} equipment upgrades</span>
+            <span>${ownedUpgrades} / ${reqUpgrades}</span>
+          </div>
+          <div class="check-row ${cashReady ? "check-row--done" : ""}">
+            <span>${cashReady ? "✅" : "⬜"} Save ${formatCents(STOREFRONT_CONFIG.costCents)} cash</span>
+            <span>${formatCents(cash)} / ${formatCents(STOREFRONT_CONFIG.costCents)}</span>
+          </div>
+        </div>
+
+        <div class="storefront-bar">
+          <div id="storefront-bar-fill" class="storefront-bar__fill"></div>
+        </div>
+
+        <button
+          id="btn-buy-storefront"
+          type="button"
+          class="convert-action-btn convert-action-btn--sell"
+          ${check.ok ? "" : "disabled"}
+        >
+          ${check.ok ? `🎉 Open Storefront Salon (${formatCents(STOREFRONT_CONFIG.costCents)})!` : "Complete both goals above to unlock Storefront!"}
+        </button>
+      </div>
+    `;
+
+    const barFill = document.getElementById("storefront-bar-fill");
+    if (barFill) {
+      barFill.style.width = `${cashPct}%`;
+    }
+
+    const buyBtn = document.getElementById("btn-buy-storefront");
+    if (buyBtn) {
+      buyBtn.addEventListener("click", () => {
+        const res = buyStorefront(this.gameState);
+        if (res.ok) {
+          this.sound.playUpgradeFanfare();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showShopFeedback(
+            "🎉 Welcome to your brand-new Squirrel Wash Storefront Salon! Customers arrive faster and tip +1 bonus nut!",
+          );
+          this._renderShopModal();
+        }
+      });
+    }
   }
 
   _showConvertFeedback(message) {
@@ -770,6 +1060,15 @@ class SquirrelWashApp {
   }
 
   _updateHud() {
+    const isSalon = hasStorefront(this.gameState);
+    const upgradesOwned = getTotalEquipmentUpgradesOwned(this.gameState);
+    this.dom.hudLocationBadge.classList.toggle("hud-badge--salon", isSalon);
+    this.dom.hudLocationBadge.textContent = isSalon
+      ? "🏠 Squirrel Wash Salon"
+      : upgradesOwned > 0
+        ? `Backyard Tub · ${upgradesOwned} Upgrade${upgradesOwned === 1 ? "" : "s"}`
+        : "Backyard Tub · Worn Gear";
+
     const nuts = this.gameState.wealth.nuts;
     const nutVal = getTotalNutValue(nuts);
     const nutCnt = getTotalNutCount(nuts);
@@ -791,11 +1090,30 @@ class SquirrelWashApp {
       this.dom.convertBadge.classList.add("hidden");
     }
 
-    const { shampooUses, maxShampooUses } = this.gameState.supplies;
-    this.dom.hudShampoo.textContent = `Shampoo ${shampooUses}/${maxShampooUses}`;
+    const affordableUpgrades = getAffordableUpgradeCount(this.gameState);
+    if (affordableUpgrades > 0) {
+      this.dom.shopBadge.textContent = String(affordableUpgrades);
+      this.dom.shopBadge.classList.remove("hidden");
+    } else {
+      this.dom.shopBadge.classList.add("hidden");
+    }
+
+    const { shampooUses, maxShampooUses, usingCheapSoap } = this.gameState.supplies;
+    const refillInfo = getShampooRefillInfo(this.gameState);
+    const soapLabel = usingCheapSoap ? "Cheap Soap" : "Shampoo";
+    this.dom.hudShampoo.textContent = `${soapLabel} ${shampooUses}/${maxShampooUses}`;
     this.dom.hudWashed.textContent = `${this.gameState.stats.squirrelsWashed} washed`;
 
-    if (shampooUses <= 2) {
+    const needsRefillPrompt =
+      shampooUses <= 2 || (refillInfo.isUpgraded && usingCheapSoap && refillInfo.canAffordPaid);
+    if (needsRefillPrompt) {
+      if (!refillInfo.isUpgraded) {
+        this.dom.btnRefillShampoo.textContent = "Free Refill";
+      } else if (refillInfo.canAffordPaid) {
+        this.dom.btnRefillShampoo.textContent = `Refill (${formatCents(refillInfo.costCents)})`;
+      } else {
+        this.dom.btnRefillShampoo.textContent = "Free Cheap Soap";
+      }
       this.dom.btnRefillShampoo.classList.remove("hidden");
     } else {
       this.dom.btnRefillShampoo.classList.add("hidden");
@@ -893,10 +1211,14 @@ class SquirrelWashApp {
         : "Let go to finish!";
     } else {
       const pct = Math.round(getStepProgress(this.session, step.id) * 100);
-      this.dom.stepLabel.textContent = `Step ${step.order + 1}: ${step.label} (${step.toolName})`;
+      const activeToolName = this._getStepToolDisplayName(step.id);
+      this.dom.stepLabel.textContent = `Step ${step.order + 1}: ${step.label} (${activeToolName})`;
       this.dom.stepPercent.textContent = `${pct}%`;
       this.dom.stepProgressFill.style.width = `${pct}%`;
-      this.dom.stepHint.textContent = step.hint;
+      this.dom.stepHint.textContent =
+        step.id === "dry" && getCurrentEquipment(this.gameState, "dryer").zeroStressHigh
+          ? "Whisper-Quiet Squirrel Dryer unlocked — even High speed is calm and cozy!"
+          : step.hint;
     }
 
     for (const s of WASH_STEPS) {
@@ -911,18 +1233,50 @@ class SquirrelWashApp {
     this._renderSubtoolBar(step.id);
   }
 
+  _getStepToolDisplayName(stepId) {
+    if (stepId === "wet" || stepId === "rinse") {
+      return getCurrentEquipment(this.gameState, "hose").name;
+    }
+    if (stepId === "shampoo" || stepId === "scrub") {
+      return getCurrentEquipment(this.gameState, "scrubSoap").name;
+    }
+    if (stepId === "dry") {
+      return `${getCurrentEquipment(this.gameState, "towel").name} / ${getCurrentEquipment(this.gameState, "dryer").name}`;
+    }
+    if (stepId === "style") {
+      return getCurrentEquipment(this.gameState, "styler").name;
+    }
+    return "";
+  }
+
   _renderSubtoolBar(stepId) {
     if (stepId === "dry") {
       this.dom.subtoolBar.classList.remove("hidden");
-      if (this.dom.subtoolBar.dataset.renderedFor !== "dry") {
-        this.dom.subtoolBar.dataset.renderedFor = "dry";
+      const isQuietDryer = Boolean(getCurrentEquipment(this.gameState, "dryer").zeroStressHigh);
+      const towelName = getCurrentEquipment(this.gameState, "towel").name;
+      const renderKey = `dry_${isQuietDryer ? "quiet" : "loud"}_${towelName}`;
+      if (this.dom.subtoolBar.dataset.renderedFor !== renderKey) {
+        this.dom.subtoolBar.dataset.renderedFor = renderKey;
         this.dom.subtoolBar.innerHTML = "";
         for (const mode of Object.values(DRY_MODES)) {
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "subtool-btn" + (mode.id === "dryer_high" ? " subtool-btn--hot" : "");
+          const isHot = mode.id === "dryer_high" && !isQuietDryer;
+          btn.className = "subtool-btn" + (isHot ? " subtool-btn--hot" : "");
           btn.dataset.modeId = mode.id;
-          btn.innerHTML = `<span>${mode.label}</span><small>${mode.description}</small>`;
+          const label =
+            mode.id === "towel"
+              ? towelName
+              : isQuietDryer && mode.id === "dryer_high"
+                ? "Quiet Dryer: High"
+                : isQuietDryer && mode.id === "dryer_low"
+                  ? "Quiet Dryer: Low"
+                  : mode.label;
+          const desc =
+            mode.id === "dryer_high" && isQuietDryer
+              ? "Super fast & whisper-quiet! (0 stress)"
+              : mode.description;
+          btn.innerHTML = `<span>${label}</span><small>${desc}</small>`;
           btn.addEventListener("click", () => {
             if (!this.session) return;
             this.sound.playClick();
@@ -1007,16 +1361,19 @@ class SquirrelWashApp {
     } else {
       this._updatePlaying(dt);
       this.washScene.update(dt);
-      this.washScene.render(this.session, this.queue);
+      this.washScene.render(this.session, this.queue, this.gameState.equipment);
     }
 
     requestAnimationFrame((t) => this._loop(t));
   }
 
   _updatePlaying(dt) {
-    // Continuous real-time squirrel arrivals into the waiting line
+    // Continuous real-time squirrel arrivals (faster once Storefront Salon is open!)
+    const arrivalInterval = hasStorefront(this.gameState)
+      ? STOREFRONT_CONFIG.arrivalIntervalSeconds
+      : 11;
     this.arrivalTimer += dt;
-    if (this.arrivalTimer >= 11) {
+    if (this.arrivalTimer >= arrivalInterval) {
       this.arrivalTimer = 0;
       this._enqueueNewSquirrel();
     }
@@ -1045,8 +1402,8 @@ class SquirrelWashApp {
     const isApplying =
       this.washScene.pointer.down && this.washScene.isPointerNearSquirrel();
 
-    // Update squirrel stress (rises with High dryer, calms smoothly when paused/Low/Towel)
-    const stressState = updateSessionStress(this.session, isApplying, dt);
+    // Update squirrel stress (Whisper-Quiet Squirrel Dryer causes 0 stress even on High!)
+    const stressState = updateSessionStress(this.session, isApplying, dt, this.gameState);
     this._updateStressUi(stressState.status);
 
     if (stressState.status === "warning") {
@@ -1084,10 +1441,13 @@ class SquirrelWashApp {
       const res = applyToolAt(this.session, this.gameState, nx, ny, dt);
 
       if (res.needsShampooRefill) {
-        this._showToast(
-          "Your old shampoo bottle is empty! Click 'Free Refill' at the top!",
-          2.8,
-        );
+        const refillInfo = getShampooRefillInfo(this.gameState);
+        const prompt = !refillInfo.isUpgraded
+          ? "Your shampoo bottle is empty! Click 'Free Refill' at the top!"
+          : refillInfo.canAffordPaid
+            ? `Your shampoo bottle is empty! Click 'Refill (${formatCents(refillInfo.costCents)})' at the top!`
+            : "Out of shampoo & cash! Click 'Free Cheap Soap' at the top to keep washing!";
+        this._showToast(prompt, 3.0);
         this.washScene.pointer.down = false;
         this._updateHud();
         return;
@@ -1102,6 +1462,7 @@ class SquirrelWashApp {
           step.id,
           this.session.dryMode,
           this.session.styleMode,
+          this.gameState.equipment,
         );
         this.sound.playWorkTick(step.id, this.session.dryMode);
       }

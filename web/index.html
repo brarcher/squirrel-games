@@ -58,7 +58,7 @@
       <header class="hud">
         <div class="hud-brand">
           <span class="hud-title">Squirrel Wash Simulator</span>
-          <span class="hud-badge">Backyard Tub · Worn Gear</span>
+          <span id="hud-location-badge" class="hud-badge">Backyard Tub · Worn Gear</span>
         </div>
 
         <div class="hud-stats">
@@ -94,6 +94,10 @@
           <button id="btn-convert" class="convert-btn" type="button">
             <span>💵 Sell &amp; Convert</span>
             <span id="convert-badge" class="convert-badge hidden">$0.00</span>
+          </button>
+          <button id="btn-shop" class="shop-btn" type="button">
+            <span>🛒 Upgrades</span>
+            <span id="shop-badge" class="shop-badge hidden">0</span>
           </button>
           <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle sound">
             🔊
@@ -196,6 +200,33 @@
 
           <div id="convert-feedback" class="convert-feedback hidden" aria-live="polite"></div>
           <div id="convert-body" class="convert-body"></div>
+        </div>
+      </div>
+
+      <!-- Shop & Upgrades Modal (Equipment + Storefront) -->
+      <div id="shop-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shop-modal-title">
+        <div class="convert-card">
+          <div class="convert-card__head">
+            <h2 id="shop-modal-title">🛒 Shop &amp; Upgrades</h2>
+            <div class="convert-card__head-right">
+              <span id="shop-cash-pill" class="convert-cash-pill">Cash: $0.00</span>
+              <button id="btn-close-shop" class="icon-btn icon-btn--text" type="button">
+                Close
+              </button>
+            </div>
+          </div>
+
+          <div class="convert-tabs" role="tablist">
+            <button id="tab-equipment" class="convert-tab convert-tab--active" type="button" role="tab" aria-selected="true">
+              🧽 Equipment
+            </button>
+            <button id="tab-location" class="convert-tab" type="button" role="tab" aria-selected="false">
+              🏠 Storefront
+            </button>
+          </div>
+
+          <div id="shop-feedback" class="convert-feedback hidden" aria-live="polite"></div>
+          <div id="shop-body" class="convert-body"></div>
         </div>
       </div>
 

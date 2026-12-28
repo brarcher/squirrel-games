@@ -1,8 +1,10 @@
 import {
+  CHEAP_SOAP_FREE_USES,
   CHEZ_CHEETO_CONFIG,
   DIAMOND_JEWELRY,
   DIRT_LEVELS,
   DRY_MODES,
+  EQUIPMENT_UPGRADES,
   FUR_PALETTES,
   KNICK_KNACKS,
   NUT_PIPELINE_TIERS,
@@ -11,6 +13,7 @@ import {
   SAVE_VERSION,
   SQUIRREL_NAMES,
   SQUIRREL_ZONES,
+  STOREFRONT_CONFIG,
   STRESS_THRESHOLDS,
   TREASURE_OUTLET_TIERS,
   WASH_STEPS,
@@ -50,16 +53,15 @@ export function createInitialGameState() {
     supplies: {
       shampooUses: 12,
       maxShampooUses: 12,
+      usingCheapSoap: false,
     },
-    // Future progression hooks (Slice 2+ upgrades, storefront, staff, machines)
     equipment: {
-      location: "backyard_tub",
-      hose: "leaky_watering_can",
-      shampoo: "worn_pet_shampoo",
-      sponge: "ragged_sponge",
-      towel: "tattered_towel",
-      dryer: "hand_me_down_dryer",
-      styler: "old_comb_and_gel",
+      location: "backyard_tub", // "backyard_tub" | "storefront_salon"
+      hoseLevel: 0,
+      scrubSoapLevel: 0,
+      towelLevel: 0,
+      dryerLevel: 0,
+      stylerLevel: 0,
     },
     settings: {
       soundEnabled: true,
@@ -226,6 +228,154 @@ export function upgradeTreasureOutlet(gameState) {
   gameState.wealth.cashCents -= next.upgradeCostCents;
   gameState.business.treasureTierIndex += 1;
   return { ok: true, tier: next };
+}
+
+export function getEquipmentLevel(gameState, slot) {
+  const key = `${slot}Level`;
+  const tiers = EQUIPMENT_UPGRADES[slot] || [];
+  const raw = gameState?.equipment?.[key] || 0;
+  return Math.max(0, Math.min(tiers.length - 1, Math.floor(raw)));
+}
+
+export function getCurrentEquipment(gameState, slot) {
+  const tiers = EQUIPMENT_UPGRADES[slot];
+  if (!tiers) return null;
+  return tiers[getEquipmentLevel(gameState, slot)];
+}
+
+export function getNextEquipment(gameState, slot) {
+  const tiers = EQUIPMENT_UPGRADES[slot];
+  if (!tiers) return null;
+  return tiers[getEquipmentLevel(gameState, slot) + 1] || null;
+}
+
+export function getTotalEquipmentUpgradesOwned(gameState) {
+  return Object.keys(EQUIPMENT_UPGRADES).reduce(
+    (sum, slot) => sum + getEquipmentLevel(gameState, slot),
+    0,
+  );
+}
+
+export function hasStorefront(gameState) {
+  return gameState?.equipment?.location === STOREFRONT_CONFIG.id;
+}
+
+export function canBuyStorefront(gameState) {
+  if (hasStorefront(gameState)) {
+    return { ok: false, reason: "already_owned" };
+  }
+  const owned = getTotalEquipmentUpgradesOwned(gameState);
+  if (owned < STOREFRONT_CONFIG.requiredEquipmentUpgrades) {
+    return {
+      ok: false,
+      reason: "needs_upgrades",
+      owned,
+      required: STOREFRONT_CONFIG.requiredEquipmentUpgrades,
+    };
+  }
+  if (gameState.wealth.cashCents < STOREFRONT_CONFIG.costCents) {
+    return {
+      ok: false,
+      reason: "insufficient_cash",
+      shortfall: STOREFRONT_CONFIG.costCents - gameState.wealth.cashCents,
+    };
+  }
+  return { ok: true };
+}
+
+export function buyEquipmentUpgrade(gameState, slot) {
+  const next = getNextEquipment(gameState, slot);
+  if (!next) {
+    return { ok: false, reason: "max_tier", tier: getCurrentEquipment(gameState, slot) };
+  }
+  if (gameState.wealth.cashCents < next.costCents) {
+    return { ok: false, reason: "insufficient_cash", tier: next };
+  }
+  gameState.wealth.cashCents -= next.costCents;
+  gameState.equipment[`${slot}Level`] = getEquipmentLevel(gameState, slot) + 1;
+
+  // Upgrading Scrub & Soap also tops up the brand-new bigger shampoo bottle!
+  if (slot === "scrubSoap") {
+    gameState.supplies.maxShampooUses = next.maxShampooUses;
+    gameState.supplies.shampooUses = next.maxShampooUses;
+    gameState.supplies.usingCheapSoap = false;
+  }
+
+  return { ok: true, tier: next };
+}
+
+export function buyStorefront(gameState) {
+  const check = canBuyStorefront(gameState);
+  if (!check.ok) return check;
+  gameState.wealth.cashCents -= STOREFRONT_CONFIG.costCents;
+  gameState.equipment.location = STOREFRONT_CONFIG.id;
+  return { ok: true, location: STOREFRONT_CONFIG };
+}
+
+export function getAffordableUpgradeCount(gameState) {
+  let count = 0;
+  for (const slot of Object.keys(EQUIPMENT_UPGRADES)) {
+    const next = getNextEquipment(gameState, slot);
+    if (next && gameState.wealth.cashCents >= next.costCents) {
+      count += 1;
+    }
+  }
+  if (canBuyStorefront(gameState).ok) {
+    count += 1;
+  }
+  return count;
+}
+
+export function getShampooRefillInfo(gameState) {
+  const soapTier = getCurrentEquipment(gameState, "scrubSoap");
+  const costCents = soapTier ? soapTier.refillCostCents : 0;
+  const maxUses = soapTier ? soapTier.maxShampooUses : 12;
+  const canAffordPaid = gameState.wealth.cashCents >= costCents;
+  const isUpgraded = costCents > 0;
+  return {
+    isUpgraded,
+    costCents,
+    maxUses,
+    canAffordPaid,
+    cheapSoapUses: CHEAP_SOAP_FREE_USES,
+  };
+}
+
+/**
+ * Refills shampoo:
+ * - Starter soap: free full refill (12 uses).
+ * - Upgraded soap: costs $0.50 for a full bottle (24 uses).
+ * - Soft-edge fallback: if the player cannot afford $0.50, they can always get
+ *   free cheap soap (+6 uses) so they never get stuck!
+ */
+export function refillShampoo(gameState, { useCheapSoap = false } = {}) {
+  const info = getShampooRefillInfo(gameState);
+  if (!info.isUpgraded) {
+    gameState.supplies.maxShampooUses = info.maxUses;
+    gameState.supplies.shampooUses = info.maxUses;
+    gameState.supplies.usingCheapSoap = false;
+    return { ok: true, kind: "starter_free", costCents: 0, uses: info.maxUses };
+  }
+
+  if (useCheapSoap || !info.canAffordPaid) {
+    gameState.supplies.shampooUses = Math.min(
+      info.maxUses,
+      Math.max(gameState.supplies.shampooUses, CHEAP_SOAP_FREE_USES),
+    );
+    gameState.supplies.usingCheapSoap = true;
+    return {
+      ok: true,
+      kind: "cheap_free",
+      costCents: 0,
+      uses: gameState.supplies.shampooUses,
+    };
+  }
+
+  gameState.wealth.cashCents -= info.costCents;
+  gameState.supplies.maxShampooUses = info.maxUses;
+  gameState.supplies.shampooUses = info.maxUses;
+  gameState.supplies.usingCheapSoap = false;
+  return { ok: true, kind: "paid", costCents: info.costCents, uses: info.maxUses };
 }
 
 function buildDirtSpotsAndLeaves(dirtLevel, rng, isCheetoDust = false) {
@@ -439,9 +589,21 @@ export function applyToolAt(session, gameState, nx, ny, dtSeconds) {
   }
 
   let speedMultiplier = 1.0;
-  if (step.id === "dry") {
+  if (step.id === "wet" || step.id === "rinse") {
+    speedMultiplier = getCurrentEquipment(gameState, "hose").speedMultiplier;
+  } else if (step.id === "scrub") {
+    const soapTier = getCurrentEquipment(gameState, "scrubSoap");
+    // Free cheap backup soap still works fine, just at base scrub speed
+    speedMultiplier = gameState.supplies.usingCheapSoap ? 1.0 : soapTier.scrubMultiplier;
+  } else if (step.id === "dry") {
     const mode = DRY_MODES[session.dryMode] || DRY_MODES.towel;
-    speedMultiplier = mode.speed;
+    const gearMult =
+      session.dryMode === "towel"
+        ? getCurrentEquipment(gameState, "towel").speedMultiplier
+        : getCurrentEquipment(gameState, "dryer").speedMultiplier;
+    speedMultiplier = mode.speed * gearMult;
+  } else if (step.id === "style") {
+    speedMultiplier = getCurrentEquipment(gameState, "styler").speedMultiplier;
   }
 
   const baseRates = {
@@ -533,7 +695,7 @@ export function applyToolAt(session, gameState, nx, ny, dtSeconds) {
  * High dryer increases stress while actively blowing on the squirrel;
  * stopping the dryer or switching to Low / Towel calms the squirrel smoothly.
  */
-export function updateSessionStress(session, isActivelyApplying, dtSeconds) {
+export function updateSessionStress(session, isActivelyApplying, dtSeconds, gameState = null) {
   if (!session || session.completed || session.spooked) {
     return { status: "calm", spookedNow: false };
   }
@@ -541,8 +703,11 @@ export function updateSessionStress(session, isActivelyApplying, dtSeconds) {
   const step = getCurrentStep(session);
   const dryMode = DRY_MODES[session.dryMode] || DRY_MODES.towel;
   const personality = session.squirrel.personality;
+  const dryerTier = gameState ? getCurrentEquipment(gameState, "dryer") : null;
+  const isQuietDryer = Boolean(dryerTier?.zeroStressHigh);
 
   const isLoudDryerActive =
+    !isQuietDryer &&
     !session.pendingNextStep &&
     step &&
     step.id === "dry" &&
@@ -595,7 +760,10 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
     matchedWishes.push({ ...WISH_CATALOG.style[squirrel.preferredStyle] });
   }
 
-  const totalNutTarget = squirrel.dirtLevel.baseNuts + matchedWishes.length;
+  const stylerBonus = getCurrentEquipment(gameState, "styler").bonusNuts || 0;
+  const storefrontBonus = hasStorefront(gameState) ? STOREFRONT_CONFIG.bonusNuts : 0;
+  const totalNutTarget =
+    squirrel.dirtLevel.baseNuts + matchedWishes.length + stylerBonus + storefrontBonus;
 
   // Convert target nut value into fun assortment of nut types
   const nutsEarned = { acorn: 0, hazelnut: 0, walnut: 0, pecan: 0 };
@@ -623,7 +791,10 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
 
   let foundKnickKnack = null;
   if (squirrel.specialId === CHEZ_CHEETO_CONFIG.specialId) {
-    foundKnickKnack = { ...pick(DIAMOND_JEWELRY, rng) };
+    const ownedIds = new Set(gameState.wealth.knickKnacks.map((k) => k.id));
+    const freshChoices = DIAMOND_JEWELRY.filter((d) => !ownedIds.has(d.id));
+    const pool = freshChoices.length > 0 ? freshChoices : DIAMOND_JEWELRY;
+    foundKnickKnack = { ...pick(pool, rng) };
     gameState.wealth.knickKnacks.push(foundKnickKnack);
   } else if (rng() < 0.38) {
     foundKnickKnack = { ...pick(KNICK_KNACKS, rng) };
@@ -654,6 +825,8 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
     matchedStyle,
     matchedWishes,
     matchedWishCount: matchedWishes.length,
+    stylerBonus,
+    storefrontBonus,
     nutsEarned,
     nutValueEarned: getTotalNutValue(nutsEarned),
     foundKnickKnack,
@@ -662,7 +835,7 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
 }
 
 export function refillShampooFree(gameState) {
-  gameState.supplies.shampooUses = gameState.supplies.maxShampooUses;
+  return refillShampoo(gameState, { useCheapSoap: true });
 }
 
 export function sanitizeLoadedState(raw) {
@@ -723,15 +896,31 @@ export function sanitizeLoadedState(raw) {
     }
   }
 
+  if (raw.equipment && typeof raw.equipment === "object") {
+    base.equipment.location =
+      raw.equipment.location === STOREFRONT_CONFIG.id
+        ? STOREFRONT_CONFIG.id
+        : "backyard_tub";
+    for (const slot of Object.keys(EQUIPMENT_UPGRADES)) {
+      const key = `${slot}Level`;
+      const maxLevel = EQUIPMENT_UPGRADES[slot].length - 1;
+      base.equipment[key] = Math.max(
+        0,
+        Math.min(maxLevel, Math.floor(Number(raw.equipment[key]) || 0)),
+      );
+    }
+  }
+
+  const soapTier = EQUIPMENT_UPGRADES.scrubSoap[base.equipment.scrubSoapLevel];
+  base.supplies.maxShampooUses = soapTier.maxShampooUses;
   if (raw.supplies && typeof raw.supplies === "object") {
-    base.supplies.maxShampooUses = Math.max(
-      1,
-      Number(raw.supplies.maxShampooUses) || base.supplies.maxShampooUses,
-    );
     base.supplies.shampooUses = Math.min(
       base.supplies.maxShampooUses,
-      Math.max(0, Number(raw.supplies.shampooUses ?? base.supplies.shampooUses)),
+      Math.max(0, Number(raw.supplies.shampooUses ?? base.supplies.maxShampooUses)),
     );
+    base.supplies.usingCheapSoap = Boolean(raw.supplies.usingCheapSoap);
+  } else {
+    base.supplies.shampooUses = base.supplies.maxShampooUses;
   }
 
   if (raw.settings && typeof raw.settings === "object") {

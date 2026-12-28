@@ -1,21 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { CHEZ_CHEETO_CONFIG, SQUIRREL_ZONES, WASH_STEPS } from "../src/constants.js";
+import {
+  CHEZ_CHEETO_CONFIG,
+  DIAMOND_JEWELRY,
+  SQUIRREL_ZONES,
+  STOREFRONT_CONFIG,
+  WASH_STEPS,
+} from "../src/constants.js";
 import {
   advancePendingStep,
   applyToolAt,
   awardWashCompletion,
+  buyEquipmentUpgrade,
+  buyStorefront,
+  canBuyStorefront,
   createInitialGameState,
   createWashSession,
   generateSquirrel,
   getAllTreasuresSalePreviewCents,
+  getCurrentEquipment,
   getCurrentNutTier,
   getCurrentStep,
   getCurrentTreasureTier,
   getNutSalePreviewCents,
   getStepProgress,
   getTotalNutValue,
+  hasStorefront,
+  refillShampoo,
   refillShampooFree,
   sanitizeLoadedState,
   sellAllNuts,
@@ -326,4 +338,94 @@ test("treasure outlet sells knick-knacks & diamond jewelry individually or all a
   // Persistence round-trip preserves business tiers
   const sanitized = sanitizeLoadedState(state);
   assert.equal(sanitized.business.treasureTierIndex, 2);
+});
+
+test("upgraded soap refills cost cash when affordable and fall back to free cheap soap when broke", () => {
+  const state = createInitialGameState();
+  state.wealth.cashCents = 600; // $6.00
+
+  // Upgrade scrub & soap ($5.00 -> leaves $1.00, capacity 24)
+  const up = buyEquipmentUpgrade(state, "scrubSoap");
+  assert.equal(up.ok, true);
+  assert.equal(state.supplies.maxShampooUses, 24);
+  assert.equal(state.supplies.shampooUses, 24);
+  assert.equal(state.wealth.cashCents, 100);
+
+  // Empty bottle and refill with cash -> costs $0.50, full 24 uses
+  state.supplies.shampooUses = 0;
+  const paid = refillShampoo(state);
+  assert.equal(paid.kind, "paid");
+  assert.equal(paid.costCents, 50);
+  assert.equal(state.wealth.cashCents, 50);
+  assert.equal(state.supplies.shampooUses, 24);
+  assert.equal(state.supplies.usingCheapSoap, false);
+
+  // Spend remaining cash, empty bottle -> free cheap soap fallback (+6 uses, $0 cost)
+  state.wealth.cashCents = 0;
+  state.supplies.shampooUses = 0;
+  const cheap = refillShampoo(state);
+  assert.equal(cheap.kind, "cheap_free");
+  assert.equal(cheap.costCents, 0);
+  assert.equal(state.supplies.shampooUses, 6);
+  assert.equal(state.supplies.usingCheapSoap, true);
+});
+
+test("Whisper-Quiet Dryer removes High-speed stress and Storefront requires 3 upgrades before unlocking", () => {
+  const state = createInitialGameState();
+  state.wealth.cashCents = 10000; // $100.00
+
+  // Cannot buy Storefront yet even with $100 because 0 equipment upgrades owned
+  const blocked = canBuyStorefront(state);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.reason, "needs_upgrades");
+
+  // Buy 3 upgrades (hose, towel, whisper-quiet dryer)
+  assert.equal(buyEquipmentUpgrade(state, "hose").ok, true);
+  assert.equal(buyEquipmentUpgrade(state, "towel").ok, true);
+  assert.equal(buyEquipmentUpgrade(state, "dryer").ok, true);
+  assert.equal(getCurrentEquipment(state, "dryer").zeroStressHigh, true);
+
+  // Holding High speed with Whisper-Quiet Dryer causes ZERO stress!
+  const sq = generateSquirrel(makeDeterministicRng(17), new Set(), 0);
+  const session = createWashSession(sq);
+  session.stepIndex = 4; // dry
+  session.dryMode = "dryer_high";
+  for (let i = 0; i < 60; i++) {
+    updateSessionStress(session, true, 0.1, state);
+  }
+  assert.equal(session.stress, 0);
+  assert.equal(session.spooked, false);
+
+  // Now Storefront can be purchased for fixed $50.00 (no rent)
+  assert.equal(canBuyStorefront(state).ok, true);
+  const bought = buyStorefront(state);
+  assert.equal(bought.ok, true);
+  assert.equal(hasStorefront(state), true);
+  assert.equal(state.equipment.location, STOREFRONT_CONFIG.id);
+
+  // Persistence preserves upgrades and Storefront location
+  const restored = sanitizeLoadedState(state);
+  assert.equal(hasStorefront(restored), true);
+  assert.equal(restored.equipment.dryerLevel, 1);
+});
+
+test("Chez Cheeto Fingerz has many varied VIP diamond jewelry options without immediate repeats", () => {
+  assert.ok(DIAMOND_JEWELRY.length >= 10, "Chez should have at least 10 varied VIP treasures");
+
+  const state = createInitialGameState();
+  const rng = makeDeterministicRng(21);
+  const seenIds = new Set();
+
+  for (let i = 0; i < 5; i++) {
+    const chez = generateSquirrel(() => 0.0, new Set(), 10 + i);
+    const session = createWashSession(chez);
+    session.chosenDry = chez.preferredDry;
+    session.chosenStyle = chez.preferredStyle;
+    session.completed = true;
+    const reward = awardWashCompletion(state, session, rng);
+    assert.equal(reward.foundKnickKnack.isRareJewelry, true);
+    seenIds.add(reward.foundKnickKnack.id);
+  }
+
+  assert.equal(seenIds.size, 5, "5 Chez visits should yield 5 distinct diamond jewelry pieces");
 });

@@ -233,6 +233,12 @@ body {
   width: fit-content;
 }
 
+.hud-badge--salon {
+  background: linear-gradient(90deg, #d8f8ee, #fff1a8);
+  color: #145c47;
+  border-color: var(--mint-deep);
+}
+
 .hud-stats {
   display: flex;
   align-items: center;
@@ -313,6 +319,38 @@ button.hud-pill:hover {
 .convert-badge {
   background: #fff9db;
   color: #1c6b54;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+.shop-btn {
+  font-family: var(--font-cartoon);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 900;
+  font-size: 0.86rem;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffe285 0%, var(--sun) 100%);
+  color: var(--ink);
+  cursor: pointer;
+  padding: 6px 12px;
+  box-shadow: 0 3px 0 rgba(53, 37, 26, 0.22);
+  transition: transform 0.08s ease;
+}
+
+.shop-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.shop-badge {
+  background: #ff6b8b;
+  color: #ffffff;
   border: 2px solid var(--ink);
   border-radius: 999px;
   padding: 1px 7px;
@@ -977,6 +1015,46 @@ button.hud-pill:hover {
   margin: 4px 0 0;
   font-size: 0.84rem;
   color: var(--ink-soft);
+}
+
+.upgrade-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #fffaf0;
+  border: 2px solid #d5c5b3;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.check-row--done {
+  background: #d8f8ee;
+  border-color: var(--mint-deep);
+  color: #145c47;
+}
+
+.storefront-bar {
+  width: 100%;
+  height: 14px;
+  border-radius: 999px;
+  border: 2.5px solid var(--ink);
+  background: #e9eef2;
+  overflow: hidden;
+}
+
+.storefront-bar__fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ffd166, #52c4a8);
 }
 
 /* ---------- BOTTOM CONTROLS DOCK ---------- */

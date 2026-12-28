@@ -95,22 +95,27 @@ export class WashScene {
     return Math.hypot(nx, ny) <= 1.25;
   }
 
-  spawnToolParticles(stepId, dryMode, styleMode) {
+  spawnToolParticles(stepId, dryMode, styleMode, equipment = {}) {
     const x = this.pointer.x;
     const y = this.pointer.y;
+    const hoseLevel = equipment.hoseLevel || 0;
+    const soapLevel = equipment.scrubSoapLevel || 0;
+    const dryerLevel = equipment.dryerLevel || 0;
+    const stylerLevel = equipment.stylerLevel || 0;
 
     if (stepId === "wet" || stepId === "rinse") {
-      for (let i = 0; i < 2; i++) {
+      const dropCount = hoseLevel >= 2 ? 4 : hoseLevel >= 1 ? 3 : 2;
+      for (let i = 0; i < dropCount; i++) {
         this.particles.push({
           kind: "drop",
-          x: x - 12 + (Math.random() - 0.5) * 30,
+          x: x - 12 + (Math.random() - 0.5) * (30 + hoseLevel * 12),
           y: y + 8 + Math.random() * 10,
-          vx: (Math.random() - 0.5) * 40,
+          vx: (Math.random() - 0.5) * (40 + hoseLevel * 20),
           vy: 120 + Math.random() * 70,
           r: 4 + Math.random() * 3.5,
           life: 0.45,
           maxLife: 0.45,
-          color: stepId === "rinse" ? "#74d4ff" : "#4ea8de",
+          color: hoseLevel >= 2 ? "#a2f0ff" : stepId === "rinse" ? "#74d4ff" : "#4ea8de",
         });
       }
     } else if (stepId === "shampoo") {
@@ -120,22 +125,23 @@ export class WashScene {
         y: y + 6,
         vx: (Math.random() - 0.5) * 25,
         vy: 30 + Math.random() * 25,
-        r: 6 + Math.random() * 4,
-        life: 0.4,
-        maxLife: 0.4,
-        color: "#fff8f0",
+        r: (soapLevel >= 1 ? 8 : 6) + Math.random() * 4,
+        life: 0.42,
+        maxLife: 0.42,
+        color: soapLevel >= 1 ? "#ffe5f1" : "#fff8f0",
       });
     } else if (stepId === "scrub") {
-      for (let i = 0; i < 2; i++) {
+      const bubbleCount = soapLevel >= 1 ? 3 : 2;
+      for (let i = 0; i < bubbleCount; i++) {
         this.particles.push({
           kind: "bubble",
-          x: x + (Math.random() - 0.5) * 34,
-          y: y + (Math.random() - 0.5) * 34,
-          vx: (Math.random() - 0.5) * 45,
-          vy: -40 - Math.random() * 45,
-          r: 5 + Math.random() * 7,
-          life: 0.8,
-          maxLife: 0.8,
+          x: x + (Math.random() - 0.5) * 38,
+          y: y + (Math.random() - 0.5) * 38,
+          vx: (Math.random() - 0.5) * 50,
+          vy: -42 - Math.random() * 48,
+          r: (soapLevel >= 1 ? 7 : 5) + Math.random() * 7,
+          life: 0.85,
+          maxLife: 0.85,
           color: "#ffffff",
         });
       }
@@ -150,34 +156,38 @@ export class WashScene {
           r: 7,
           life: 0.35,
           maxLife: 0.35,
-          color: "rgba(255,255,255,0.7)",
+          color: "rgba(255,255,255,0.75)",
         });
       } else {
         const fast = dryMode === "dryer_high";
+        const isQuiet = dryerLevel >= 1;
         this.particles.push({
           kind: "wind",
           x: x + 22,
           y: y + (Math.random() - 0.5) * 26,
-          vx: fast ? 260 : 140,
+          vx: fast ? 250 : 140,
           vy: (Math.random() - 0.5) * 35,
           r: fast ? 26 : 16,
           life: 0.28,
           maxLife: 0.28,
-          color: fast ? "#ffb703" : "#90e0ef",
+          color: isQuiet ? "#72efdd" : fast ? "#ffb703" : "#90e0ef",
         });
       }
     } else if (stepId === "style") {
-      this.particles.push({
-        kind: "star",
-        x: x + (Math.random() - 0.5) * 34,
-        y: y + (Math.random() - 0.5) * 34,
-        vx: (Math.random() - 0.5) * 45,
-        vy: -45 - Math.random() * 35,
-        r: 6 + Math.random() * 4,
-        life: 0.65,
-        maxLife: 0.65,
-        color: styleMode === "gel" ? "#48cae4" : "#ffd166",
-      });
+      const starCount = stylerLevel >= 1 ? 2 : 1;
+      for (let i = 0; i < starCount; i++) {
+        this.particles.push({
+          kind: "star",
+          x: x + (Math.random() - 0.5) * 36,
+          y: y + (Math.random() - 0.5) * 36,
+          vx: (Math.random() - 0.5) * 48,
+          vy: -48 - Math.random() * 35,
+          r: (stylerLevel >= 1 ? 8 : 6) + Math.random() * 4,
+          life: 0.68,
+          maxLife: 0.68,
+          color: styleMode === "gel" ? "#48cae4" : "#ffd166",
+        });
+      }
     }
   }
 
@@ -362,20 +372,25 @@ export class WashScene {
     }
   }
 
-  render(session, queue) {
+  render(session, queue, equipment = {}) {
     const ctx = this.ctx;
     const w = this.canvas.width;
     const h = this.canvas.height;
+    const isStorefront = equipment.location === "storefront_salon";
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Sunny backyard setting (poor owner starting outdoors with worn tub)
-    this._drawBackyardBackground(ctx, w, h);
+    // 1. Backyard Tub OR sparkling indoor Storefront Salon!
+    if (isStorefront) {
+      this._drawStorefrontBackground(ctx, w, h);
+    } else {
+      this._drawBackyardBackground(ctx, w, h);
+    }
 
-    // 2. Waiting squirrels sitting on a wooden log on the left
-    this._drawWaitingQueue(ctx, queue);
+    // 2. Waiting squirrels on backyard log (4) or plush salon bench (6)
+    this._drawWaitingQueue(ctx, queue, isStorefront);
 
-    // 3. Back half of the worn clawfoot tub + water
-    this._drawTubBack(ctx);
+    // 3. Back half of the clawfoot tub + water
+    this._drawTubBack(ctx, isStorefront);
 
     // 4. Squirrel INSIDE the tub (active session, landing enter, or celebrating before hopping out)
     const enterPose = this.enterAnim
@@ -410,8 +425,8 @@ export class WashScene {
       this._drawEmptyTubPrompt(ctx);
     }
 
-    // 5. Front half of worn tub (with cute metal patch!)
-    this._drawTubFront(ctx);
+    // 5. Front half of tub (patched in backyard, pristine porcelain in Storefront Salon!)
+    this._drawTubFront(ctx, isStorefront);
 
     // 5b. Squirrel IN FRONT of tub while walking in, hopping out, or leaping away spooked
     if (enterPose && !enterPose.insideTub) {
@@ -471,8 +486,138 @@ export class WashScene {
     ) {
       const step = getCurrentStep(session);
       if (step) {
-        this._drawToolAtPointer(ctx, step.id, session.dryMode, session.styleMode);
+        this._drawToolAtPointer(ctx, step.id, session.dryMode, session.styleMode, equipment);
       }
+    }
+  }
+
+  _drawStorefrontBackground(ctx, w, h) {
+    // Warm cozy indoor salon pastel wall
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, 326);
+    wallGrad.addColorStop(0, "#fff8e8");
+    wallGrad.addColorStop(1, "#e8f6ff");
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, w, 326);
+
+    // Soft polka-dot wallpaper
+    ctx.fillStyle = "rgba(114, 214, 201, 0.2)";
+    for (let x = 34; x < w; x += 68) {
+      for (let y = 34; y < 310; y += 68) {
+        ctx.beginPath();
+        ctx.arc(x + ((y / 68) % 2) * 34, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Sunny Storefront Display Window (center-right) looking out to the street!
+    ctx.save();
+    ctx.fillStyle = "#bce8ff";
+    ctx.strokeStyle = "#4c6273";
+    ctx.lineWidth = 4;
+    this._roundRect(ctx, 565, 58, 280, 178, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Window sky clouds + cute striped storefront awning visible outside
+    this._drawCloud(ctx, 645, 118, 0.55);
+    this._drawCloud(ctx, 775, 102, 0.48);
+
+    // Striped awning scallops across top of storefront window
+    const stripeCount = 7;
+    const stripeW = 280 / stripeCount;
+    for (let i = 0; i < stripeCount; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "#ff7b89" : "#ffffff";
+      ctx.beginPath();
+      ctx.rect(565 + i * stripeW, 58, stripeW, 28);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(565 + i * stripeW + stripeW / 2, 86, stripeW / 2, 0, Math.PI);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "#4c6273";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(565, 58, 280, 178);
+    // Window mullion bars
+    ctx.beginPath();
+    ctx.moveTo(705, 86);
+    ctx.lineTo(705, 236);
+    ctx.moveTo(565, 165);
+    ctx.lineTo(845, 165);
+    ctx.stroke();
+    ctx.restore();
+
+    // Framed "SQUIRREL WASH SALON" sign on wall
+    ctx.save();
+    ctx.translate(445, 115);
+    ctx.fillStyle = "#fff3bf";
+    ctx.strokeStyle = "#5c3d22";
+    ctx.lineWidth = 3.5;
+    this._roundRect(ctx, -108, -28, 216, 56, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#452815";
+    ctx.textAlign = "center";
+    ctx.font = '900 16px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+    ctx.fillText("✨ SQUIRREL WASH ✨", 0, -4);
+    ctx.fillStyle = "#2e9b80";
+    ctx.font = '800 13px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+    ctx.fillText("GRAND SALON", 0, 16);
+    ctx.restore();
+
+    // Hanging fluffy spa towel on right wall (echoing the title sketch!)
+    ctx.save();
+    ctx.translate(782, 260);
+    ctx.fillStyle = "#d9e4ee";
+    ctx.strokeStyle = "#3a4552";
+    ctx.lineWidth = 2.5;
+    this._roundRect(ctx, -40, -4, 80, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#72d6c9";
+    this._roundRect(ctx, -28, -2, 56, 64, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffd166";
+    ctx.fillRect(-26, 46, 52, 7);
+    ctx.restore();
+
+    // Glossy ceramic tiled salon floor
+    const floorY = 326;
+    const floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
+    floorGrad.addColorStop(0, "#d8f0fc");
+    floorGrad.addColorStop(1, "#b1dcf2");
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, floorY, w, h - floorY);
+
+    // Baseboard
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, floorY - 10, w, 10);
+    ctx.strokeStyle = "#5c7a8e";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, floorY - 10);
+    ctx.lineTo(w, floorY - 10);
+    ctx.moveTo(0, floorY);
+    ctx.lineTo(w, floorY);
+    ctx.stroke();
+
+    // Tile grid
+    ctx.strokeStyle = "rgba(75, 114, 140, 0.36)";
+    ctx.lineWidth = 2;
+    for (const ty of [360, 400, 446, 494]) {
+      ctx.beginPath();
+      ctx.moveTo(0, ty);
+      ctx.lineTo(w, ty);
+      ctx.stroke();
+    }
+    const cols = 10;
+    for (let i = 0; i <= cols; i++) {
+      const topX = (w / cols) * i;
+      const spread = (topX - w / 2) * 1.18 + w / 2;
+      ctx.beginPath();
+      ctx.moveTo(topX, floorY);
+      ctx.lineTo(spread, h);
+      ctx.stroke();
     }
   }
 
@@ -587,38 +732,72 @@ export class WashScene {
     ctx.restore();
   }
 
-  _drawWaitingQueue(ctx, queue) {
-    // Wooden waiting log on the left
+  _drawWaitingQueue(ctx, queue, isStorefront = false) {
     ctx.save();
-    ctx.fillStyle = "#9c6644";
-    ctx.strokeStyle = "#4f311c";
-    ctx.lineWidth = 3;
-    this._roundRect(ctx, 26, 378, 178, 30, 14);
-    ctx.fill();
-    ctx.stroke();
+    if (isStorefront) {
+      // Plush velvet salon waiting bench (room for up to 6 squirrels!)
+      ctx.fillStyle = "#8a5a44";
+      ctx.strokeStyle = "#3a251a";
+      ctx.lineWidth = 3;
+      ctx.fillRect(34, 402, 10, 20);
+      ctx.strokeRect(34, 402, 10, 20);
+      ctx.fillRect(202, 402, 10, 20);
+      ctx.strokeRect(202, 402, 10, 20);
 
-    // Log rings end
-    ctx.fillStyle = "#ddb892";
-    ctx.beginPath();
-    ctx.ellipse(200, 393, 9, 15, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+      ctx.fillStyle = "#ff8fab";
+      this._roundRect(ctx, 20, 376, 206, 30, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      this._roundRect(ctx, 30, 381, 186, 8, 4);
+      ctx.fill();
 
-    ctx.fillStyle = "#3f5e2a";
-    ctx.font = '800 13px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
-    ctx.textAlign = "center";
-    ctx.fillText(
-      queue.length > 0 ? `Waiting Line (${queue.length})` : "Waiting Log",
-      115,
-      428,
-    );
+      ctx.fillStyle = "#2b4d63";
+      ctx.font = '800 13px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText(
+        queue.length > 0 ? `Salon Bench (${queue.length}/6)` : "Salon Bench",
+        123,
+        438,
+      );
 
-    // Draw up to 4 waiting mini squirrels on the log
-    queue.slice(0, 4).forEach((sq, idx) => {
-      const sx = 172 - idx * 42;
-      const sy = 362 + Math.sin(this.time * 3 + idx) * 2.5;
-      this._drawMiniWaitingSquirrel(ctx, sq, sx, sy);
-    });
+      queue.slice(0, 6).forEach((sq, idx) => {
+        const sx = 204 - idx * 33;
+        const sy = 362 + Math.sin(this.time * 3 + idx) * 2.5;
+        this._drawMiniWaitingSquirrel(ctx, sq, sx, sy);
+      });
+    } else {
+      // Wooden waiting log on the left (backyard starter)
+      ctx.fillStyle = "#9c6644";
+      ctx.strokeStyle = "#4f311c";
+      ctx.lineWidth = 3;
+      this._roundRect(ctx, 26, 378, 178, 30, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Log rings end
+      ctx.fillStyle = "#ddb892";
+      ctx.beginPath();
+      ctx.ellipse(200, 393, 9, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#3f5e2a";
+      ctx.font = '800 13px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText(
+        queue.length > 0 ? `Waiting Line (${queue.length}/4)` : "Waiting Log",
+        115,
+        428,
+      );
+
+      // Draw up to 4 waiting mini squirrels on the log
+      queue.slice(0, 4).forEach((sq, idx) => {
+        const sx = 172 - idx * 42;
+        const sy = 362 + Math.sin(this.time * 3 + idx) * 2.5;
+        this._drawMiniWaitingSquirrel(ctx, sq, sx, sy);
+      });
+    }
     ctx.restore();
   }
 
@@ -757,23 +936,23 @@ export class WashScene {
     };
   }
 
-  _drawTubBack(ctx) {
+  _drawTubBack(ctx, isStorefront = false) {
     const cx = this.squirrelCenter.x;
     const tubY = 362;
     ctx.save();
 
     // Ground shadow
-    ctx.fillStyle = "rgba(44, 87, 30, 0.25)";
+    ctx.fillStyle = isStorefront ? "rgba(49, 86, 114, 0.2)" : "rgba(44, 87, 30, 0.25)";
     ctx.beginPath();
     ctx.ellipse(cx, 466, 200, 22, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Worn claw feet
-    this._drawClawFoot(ctx, cx - 134, 444, -1);
-    this._drawClawFoot(ctx, cx + 134, 444, 1);
+    // Claw feet (gleaming gold brass in Storefront Salon, worn bronze in backyard)
+    this._drawClawFoot(ctx, cx - 134, 444, -1, isStorefront);
+    this._drawClawFoot(ctx, cx + 134, 444, 1, isStorefront);
 
-    // Back rim of worn porcelain/tin tub
-    ctx.fillStyle = "#e3edf2";
+    // Back rim of tub
+    ctx.fillStyle = isStorefront ? "#ffffff" : "#e3edf2";
     ctx.strokeStyle = "#485460";
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -782,7 +961,7 @@ export class WashScene {
     ctx.stroke();
 
     // Bath water surface
-    ctx.fillStyle = "#7fd1f7";
+    ctx.fillStyle = isStorefront ? "#8fe0ff" : "#7fd1f7";
     ctx.beginPath();
     ctx.ellipse(cx, tubY - 6, 192, 26, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -790,13 +969,13 @@ export class WashScene {
     ctx.restore();
   }
 
-  _drawTubFront(ctx) {
+  _drawTubFront(ctx, isStorefront = false) {
     const cx = this.squirrelCenter.x;
     const tubY = 362;
     ctx.save();
 
     // Animated water ripples
-    ctx.fillStyle = "#61c0ee";
+    ctx.fillStyle = isStorefront ? "#74d4ff" : "#61c0ee";
     ctx.beginPath();
     ctx.moveTo(cx - 190, tubY - 4);
     for (let x = -190; x <= 190; x += 38) {
@@ -808,11 +987,17 @@ export class WashScene {
     ctx.closePath();
     ctx.fill();
 
-    // Front tub body (slightly weathered off-white with a cute riveted metal patch!)
+    // Front tub body (pristine sparkling porcelain in Salon, weathered patched tub in Backyard!)
     const tubGrad = ctx.createLinearGradient(cx, tubY - 12, cx, tubY + 96);
-    tubGrad.addColorStop(0, "#f7f5ee");
-    tubGrad.addColorStop(0.75, "#e6e2d5");
-    tubGrad.addColorStop(1, "#cfc9b8");
+    if (isStorefront) {
+      tubGrad.addColorStop(0, "#ffffff");
+      tubGrad.addColorStop(0.75, "#f0f9ff");
+      tubGrad.addColorStop(1, "#d5ebfa");
+    } else {
+      tubGrad.addColorStop(0, "#f7f5ee");
+      tubGrad.addColorStop(0.75, "#e6e2d5");
+      tubGrad.addColorStop(1, "#cfc9b8");
+    }
     ctx.fillStyle = tubGrad;
     ctx.strokeStyle = "#485460";
     ctx.lineWidth = 4.5;
@@ -825,26 +1010,32 @@ export class WashScene {
     ctx.fill();
     ctx.stroke();
 
-    // Cute patchwork plate on the worn tub (shows humble beginnings!)
-    ctx.save();
-    ctx.translate(cx - 88, tubY + 46);
-    ctx.rotate(0.14);
-    ctx.fillStyle = "#b8c2cc";
-    ctx.strokeStyle = "#485460";
-    ctx.lineWidth = 2.5;
-    this._roundRect(ctx, -22, -14, 44, 28, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#5c6773";
-    for (const [rx, ry] of [[-15, -8], [15, -8], [-15, 8], [15, 8]]) {
-      ctx.beginPath();
-      ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+    if (!isStorefront) {
+      // Cute patchwork plate on the worn backyard tub
+      ctx.save();
+      ctx.translate(cx - 88, tubY + 46);
+      ctx.rotate(0.14);
+      ctx.fillStyle = "#b8c2cc";
+      ctx.strokeStyle = "#485460";
+      ctx.lineWidth = 2.5;
+      this._roundRect(ctx, -22, -14, 44, 28, 5);
       ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#5c6773";
+      for (const [rx, ry] of [[-15, -8], [15, -8], [-15, 8], [15, 8]]) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else {
+      // Subtle salon sparkle accent on pristine tub
+      ctx.fillStyle = "#ffd166";
+      this._drawFourPointStar(ctx, cx + 102, tubY + 42, 8);
     }
-    ctx.restore();
 
     // Rim highlight
-    ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
     ctx.lineWidth = 5;
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -855,11 +1046,11 @@ export class WashScene {
     ctx.restore();
   }
 
-  _drawClawFoot(ctx, x, y, dir) {
+  _drawClawFoot(ctx, x, y, dir, isStorefront = false) {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(dir, 1);
-    ctx.fillStyle = "#b08968";
+    ctx.fillStyle = isStorefront ? "#f4c455" : "#b08968";
     ctx.strokeStyle = "#485460";
     ctx.lineWidth = 3.5;
     ctx.beginPath();
@@ -1405,65 +1596,107 @@ export class WashScene {
     ctx.restore();
   }
 
-  _drawToolAtPointer(ctx, stepId, dryMode, styleMode) {
+  _drawToolAtPointer(ctx, stepId, dryMode, styleMode, equipment = {}) {
     const x = this.pointer.x;
     const y = this.pointer.y;
     const active = this.pointer.down;
+    const hoseLevel = equipment.hoseLevel || 0;
+    const soapLevel = equipment.scrubSoapLevel || 0;
+    const towelLevel = equipment.towelLevel || 0;
+    const dryerLevel = equipment.dryerLevel || 0;
+    const stylerLevel = equipment.stylerLevel || 0;
 
     ctx.save();
     ctx.translate(x, y);
 
     if (stepId === "wet" || stepId === "rinse") {
-      // Leaky worn watering can
-      ctx.rotate(active ? -0.45 : -0.15);
-      ctx.fillStyle = "#77a878";
-      ctx.strokeStyle = "#3a4552";
-      ctx.lineWidth = 3;
-      this._roundRect(ctx, -18, -16, 36, 32, 6);
-      ctx.fill();
-      ctx.stroke();
-      // Spout
-      ctx.beginPath();
-      ctx.moveTo(-18, 4);
-      ctx.lineTo(-38, -10);
-      ctx.lineTo(-34, -17);
-      ctx.lineTo(-18, -5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // Handle
-      ctx.beginPath();
-      ctx.arc(20, 0, 12, -Math.PI / 2, Math.PI / 2);
-      ctx.stroke();
+      if (hoseLevel >= 2) {
+        // Warm Spa Showerhead (gleaming chrome + gold ring!)
+        ctx.rotate(active ? -0.35 : -0.1);
+        ctx.fillStyle = "#e3edf7";
+        ctx.strokeStyle = "#3a4552";
+        ctx.lineWidth = 3;
+        this._roundRect(ctx, -6, 0, 12, 28, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(-10, -10, 22, 12, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.ellipse(-12, -10, 15, 6, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (hoseLevel === 1) {
+        // Garden Sprayer Hose Nozzle
+        ctx.rotate(active ? -0.25 : 0);
+        ctx.fillStyle = "#2ec4b6";
+        ctx.strokeStyle = "#264653";
+        ctx.lineWidth = 3;
+        this._roundRect(ctx, -4, 2, 12, 24, 5);
+        ctx.fill();
+        ctx.stroke();
+        this._roundRect(ctx, -26, -12, 34, 18, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffd166";
+        this._roundRect(ctx, -32, -14, 10, 22, 4);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Leaky worn watering can
+        ctx.rotate(active ? -0.45 : -0.15);
+        ctx.fillStyle = "#77a878";
+        ctx.strokeStyle = "#3a4552";
+        ctx.lineWidth = 3;
+        this._roundRect(ctx, -18, -16, 36, 32, 6);
+        ctx.fill();
+        ctx.stroke();
+        // Spout
+        ctx.beginPath();
+        ctx.moveTo(-18, 4);
+        ctx.lineTo(-38, -10);
+        ctx.lineTo(-34, -17);
+        ctx.lineTo(-18, -5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Handle
+        ctx.beginPath();
+        ctx.arc(20, 0, 12, -Math.PI / 2, Math.PI / 2);
+        ctx.stroke();
+      }
     } else if (stepId === "shampoo") {
-      // Beat-up pet shampoo bottle
+      // Upgraded big glossy pump bottle vs worn starter bottle
       ctx.rotate(active ? -2.35 : -0.35);
-      ctx.fillStyle = "#90e0ef";
+      ctx.fillStyle = soapLevel >= 1 ? "#ffafcc" : "#90e0ef";
       ctx.strokeStyle = "#3a4552";
       ctx.lineWidth = 3;
-      this._roundRect(ctx, -14, -22, 28, 42, 8);
+      const bw = soapLevel >= 1 ? 34 : 28;
+      const bh = soapLevel >= 1 ? 46 : 42;
+      this._roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 9);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#ffd166";
-      ctx.fillRect(-10, -6, 20, 14);
-      ctx.fillStyle = "#ff8fab";
-      this._roundRect(ctx, -6, -30, 12, 9, 3);
+      ctx.fillStyle = soapLevel >= 1 ? "#ffffff" : "#ffd166";
+      ctx.fillRect(-bw / 2 + 5, -6, bw - 10, 15);
+      ctx.fillStyle = soapLevel >= 1 ? "#ffd166" : "#ff8fab";
+      this._roundRect(ctx, -6, -bh / 2 - 9, 12, 10, 3);
       ctx.fill();
       ctx.stroke();
     } else if (stepId === "scrub") {
-      // Ragged sponge
+      // Fluffy Microfiber Suds Sponge vs Ragged Sponge
       ctx.rotate(active ? Math.sin(this.time * 24) * 0.22 : 0.1);
-      ctx.fillStyle = "#ffe169";
-      ctx.strokeStyle = "#5c3d22";
+      ctx.fillStyle = soapLevel >= 1 ? "#72efdd" : "#ffe169";
+      ctx.strokeStyle = soapLevel >= 1 ? "#2b5954" : "#5c3d22";
       ctx.lineWidth = 3;
-      this._roundRect(ctx, -24, -16, 48, 32, 9);
+      this._roundRect(ctx, -26, -17, 52, 34, 12);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#70b77e";
-      this._roundRect(ctx, -24, -16, 48, 9, 4);
+      ctx.fillStyle = soapLevel >= 1 ? "#ff8fab" : "#70b77e";
+      this._roundRect(ctx, -26, -17, 52, 10, 5);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#e9b44c";
+      ctx.fillStyle = soapLevel >= 1 ? "#ffffff" : "#e9b44c";
       ctx.beginPath();
       ctx.arc(-10, 4, 3.5, 0, Math.PI * 2);
       ctx.arc(8, 2, 4, 0, Math.PI * 2);
@@ -1471,27 +1704,32 @@ export class WashScene {
       ctx.fill();
     } else if (stepId === "dry") {
       if (dryMode === "towel") {
-        // Tattered cozy towel
+        // Plush Spa Towel vs Tattered Towel
         ctx.rotate(active ? Math.sin(this.time * 18) * 0.18 : 0);
-        ctx.fillStyle = "#72d6c9";
+        ctx.fillStyle = towelLevel >= 1 ? "#7c6cf0" : "#72d6c9";
         ctx.strokeStyle = "#3a4552";
         ctx.lineWidth = 3;
-        this._roundRect(ctx, -26, -18, 52, 36, 8);
+        this._roundRect(ctx, -28, -20, 56, 40, 11);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(-24, 5, 48, 6);
+        ctx.fillStyle = towelLevel >= 1 ? "#ffd166" : "#ffffff";
+        ctx.fillRect(-26, 6, 52, 7);
       } else {
-        // Hand-me-down hair dryer
-        const rattle = active && dryMode === "dryer_high" ? Math.sin(this.time * 55) * 3 : 0;
+        // Whisper-Quiet Squirrel Dryer vs Hand-Me-Down Dryer
+        const isQuiet = dryerLevel >= 1;
+        const rattle = !isQuiet && active && dryMode === "dryer_high" ? Math.sin(this.time * 55) * 3 : 0;
         ctx.translate(rattle, 0);
-        ctx.fillStyle = "#ff8fab";
+        ctx.fillStyle = isQuiet ? "#72efdd" : "#ff8fab";
         ctx.strokeStyle = "#3a4552";
         ctx.lineWidth = 3;
         this._roundRect(ctx, -14, 6, 13, 24, 5);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = dryMode === "dryer_high" ? "#ff4d6d" : "#ff7597";
+        ctx.fillStyle = isQuiet
+          ? "#56cfe1"
+          : dryMode === "dryer_high"
+            ? "#ff4d6d"
+            : "#ff7597";
         ctx.beginPath();
         ctx.moveTo(-22, -12);
         ctx.lineTo(20, -9);
@@ -1507,38 +1745,38 @@ export class WashScene {
       }
     } else if (stepId === "style") {
       if (styleMode === "comb") {
-        // Old comb (with one cute missing tooth!)
+        // Pro Golden Salon Comb vs Old Missing-Tooth Comb
         ctx.rotate(active ? -0.35 + Math.sin(this.time * 16) * 0.15 : -0.2);
-        ctx.fillStyle = "#a29bfe";
+        ctx.fillStyle = stylerLevel >= 1 ? "#ffd166" : "#a29bfe";
         ctx.strokeStyle = "#3a4552";
         ctx.lineWidth = 2.8;
         this._roundRect(ctx, -26, -12, 52, 11, 5);
         ctx.fill();
         ctx.stroke();
         for (let tx = -20; tx <= 20; tx += 7) {
-          if (tx === 1) continue; // Missing tooth charm!
+          if (stylerLevel === 0 && tx === 1) continue; // Missing tooth on starter comb!
           ctx.beginPath();
           ctx.moveTo(tx, -1);
           ctx.lineTo(tx, 14);
           ctx.stroke();
         }
       } else {
-        // Hair gel tube
+        // Sparkle Salon Gel vs Basic Gel Tube
         ctx.rotate(active ? -2.2 : -0.4);
-        ctx.fillStyle = "#48cae4";
+        ctx.fillStyle = stylerLevel >= 1 ? "#72efdd" : "#48cae4";
         ctx.strokeStyle = "#3a4552";
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(-14, -22);
-        ctx.lineTo(14, -22);
-        ctx.lineTo(8, 18);
-        ctx.lineTo(-8, 18);
+        ctx.moveTo(-15, -23);
+        ctx.lineTo(15, -23);
+        ctx.lineTo(9, 18);
+        ctx.lineTo(-9, 18);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = "#ffd166";
-        ctx.fillRect(-7, 18, 14, 7);
-        ctx.strokeRect(-7, 18, 14, 7);
+        ctx.fillRect(-8, 18, 16, 7);
+        ctx.strokeRect(-8, 18, 16, 7);
       }
     }
 
