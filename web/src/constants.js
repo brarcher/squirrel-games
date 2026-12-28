@@ -164,6 +164,7 @@ export const TREASURE_OUTLET_TIERS = [
     icon: "📦",
     multiplier: 1.0,
     upgradeCostCents: 0,
+    unlocksAutoSell: false,
     description: "Sell found buttons, keys, toy rings & jewelry straight for cash.",
   },
   {
@@ -172,6 +173,7 @@ export const TREASURE_OUTLET_TIERS = [
     icon: "🏪",
     multiplier: 1.25,
     upgradeCostCents: 1000,
+    unlocksAutoSell: false,
     description: "Collectors pay +25% extra for shiny human finds!",
   },
   {
@@ -180,7 +182,17 @@ export const TREASURE_OUTLET_TIERS = [
     icon: "💎",
     multiplier: 1.5,
     upgradeCostCents: 3500,
+    unlocksAutoSell: false,
     description: "Expert appraisals pay +50% extra on trinkets and diamond jewelry!",
+  },
+  {
+    id: "auction_house",
+    name: "Squirrelville Auction House",
+    icon: "🏛️",
+    multiplier: 2.0,
+    upgradeCostCents: 7500,
+    unlocksAutoSell: true,
+    description: "VIP auctioneers pay 2× top dollar + unlocks optional Auto-Sell for Treasures!",
   },
 ];
 

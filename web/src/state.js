@@ -54,6 +54,7 @@ export function createInitialGameState() {
       nutTierIndex: 0,
       treasureTierIndex: 0,
       autoSellNuts: false,
+      autoSellTreasures: false,
     },
     supplies: {
       shampooUses: 12,
@@ -258,6 +259,16 @@ export function upgradeTreasureOutlet(gameState) {
   gameState.wealth.cashCents -= next.upgradeCostCents;
   gameState.business.treasureTierIndex += 1;
   return { ok: true, tier: next };
+}
+
+export function toggleAutoSellTreasures(gameState) {
+  const tier = getCurrentTreasureTier(gameState);
+  if (!tier.unlocksAutoSell) {
+    gameState.business.autoSellTreasures = false;
+    return false;
+  }
+  gameState.business.autoSellTreasures = !gameState.business.autoSellTreasures;
+  return gameState.business.autoSellTreasures;
 }
 
 export function getEquipmentLevel(gameState, slot) {
@@ -869,6 +880,18 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
     autoSoldCents = sold.centsEarned;
   }
 
+  // If the player unlocked & enabled Auto-Sell Treasures (Auction House tier), convert treasures automatically!
+  let autoSoldTreasureCents = 0;
+  const currentTreasureTier = getCurrentTreasureTier(gameState);
+  if (
+    currentTreasureTier.unlocksAutoSell &&
+    gameState.business.autoSellTreasures &&
+    gameState.wealth.knickKnacks.length > 0
+  ) {
+    const soldTreasures = sellAllTreasures(gameState);
+    autoSoldTreasureCents = soldTreasures.centsEarned;
+  }
+
   return {
     matchedDry,
     matchedStyle,
@@ -880,6 +903,7 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
     nutValueEarned: getTotalNutValue(nutsEarned),
     foundKnickKnack,
     autoSoldCents,
+    autoSoldTreasureCents,
   };
 }
 
@@ -921,6 +945,10 @@ export function sanitizeLoadedState(raw) {
     );
     const tier = NUT_PIPELINE_TIERS[base.business.nutTierIndex];
     base.business.autoSellNuts = Boolean(tier.unlocksAutoSell && raw.business.autoSellNuts);
+    const tTier = TREASURE_OUTLET_TIERS[base.business.treasureTierIndex];
+    base.business.autoSellTreasures = Boolean(
+      tTier.unlocksAutoSell && raw.business.autoSellTreasures,
+    );
   }
 
   if (raw.wealth && typeof raw.wealth === "object") {

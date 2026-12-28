@@ -71,6 +71,7 @@ import {
   sellAllTreasures,
   sellTreasureAt,
   toggleAutoSellNuts,
+  toggleAutoSellTreasures,
   updateSessionStress,
   upgradeNutPipeline,
   upgradeTreasureOutlet,
@@ -717,7 +718,11 @@ class SquirrelWashApp {
 
     if (reward.foundKnickKnack) {
       const k = reward.foundKnickKnack;
-      if (k.isRareJewelry) {
+      if (reward.autoSoldTreasureCents > 0 && !k.directCash) {
+        chips.push(
+          `<span class="payment-chip ${k.isRareJewelry ? "payment-chip--diamond" : "payment-chip--bonus"}">🤖 Auto-Sold ${k.icon} ${k.name} → +${formatCents(reward.autoSoldTreasureCents)} Cash!</span>`,
+        );
+      } else if (k.isRareJewelry) {
         chips.push(
           `<span class="payment-chip payment-chip--diamond">${k.icon} ${k.name} (${formatCents(k.cents)} Valuable Treasure!)</span>`,
         );
@@ -1763,6 +1768,19 @@ class SquirrelWashApp {
             })
             .join("")}</div>`;
 
+    const autoSellHtml = currentTier.unlocksAutoSell
+      ? `<div class="convert-action-row">
+          <span class="outlet-desc">Automatically convert found trinkets &amp; jewelry into cash after every wash:</span>
+          <button
+            id="btn-toggle-autosell-treasures"
+            type="button"
+            class="convert-action-btn convert-action-btn--toggle ${this.gameState.business.autoSellTreasures ? "convert-action-btn--toggle-on" : ""}"
+          >
+            🤖 Auto-Sell Treasures: ${this.gameState.business.autoSellTreasures ? "ON" : "OFF"}
+          </button>
+        </div>`
+      : "";
+
     let upgradeHtml = "";
     if (nextTier) {
       const canAfford = this.gameState.wealth.cashCents >= nextTier.upgradeCostCents;
@@ -1796,7 +1814,7 @@ class SquirrelWashApp {
             <span class="outlet-title">🏆 Max Treasure Outlet Reached!</span>
             <span class="outlet-rate">${currentTier.multiplier}× value</span>
           </div>
-          <p class="outlet-desc">The neighborhood jeweler pays top dollar for every shiny find!</p>
+          <p class="outlet-desc">The Squirrelville Auction House pays 2× top dollar for every shiny find!</p>
         </div>
       `;
     }
@@ -1816,6 +1834,7 @@ class SquirrelWashApp {
         >
           ${treasures.length > 0 ? `💰 Sell All Treasures (${treasures.length}) for ${formatCents(totalPreviewCents)}` : "No treasures to sell yet!"}
         </button>
+        ${autoSellHtml}
         ${listHtml}
       </div>
       ${upgradeHtml}
@@ -1866,6 +1885,21 @@ class SquirrelWashApp {
           );
           this._renderConvertModal();
         }
+      });
+    }
+
+    const autoTreasuresBtn = document.getElementById("btn-toggle-autosell-treasures");
+    if (autoTreasuresBtn) {
+      autoTreasuresBtn.addEventListener("click", () => {
+        this.sound.playClick();
+        const enabled = toggleAutoSellTreasures(this.gameState);
+        saveGame(this.gameState);
+        this._showConvertFeedback(
+          enabled
+            ? "🤖 Auto-Sell Treasures ON! Found trinkets & jewelry will automatically turn into cash at 2× value!"
+            : "Auto-Sell Treasures turned OFF. You can sell treasures manually anytime.",
+        );
+        this._renderConvertModal();
       });
     }
   }

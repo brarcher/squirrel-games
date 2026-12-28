@@ -18,6 +18,7 @@ import {
   getAffordableUpgradeCount,
   getAllTreasuresSalePreviewCents,
   getCurrentNutTier,
+  getCurrentTreasureTier,
   getNextNutTier,
   getNextTreasureTier,
   getNutSalePreviewCents,
@@ -27,6 +28,7 @@ import {
   hasStorefront,
   refillShampoo,
   sellAllNuts,
+  sellAllTreasures,
 } from "./state.js";
 
 export function createDefaultBranchState(branchConfig, unlocked = false) {
@@ -451,12 +453,24 @@ export function grantAutomatedWashPayout(
   gameState.stats.squirrelsWashed += 1;
   branch.washesCompleted = (branch.washesCompleted || 0) + 1;
 
-  // Auto-sell nuts if Bakery Wholesale Auto-Sell is ON (or if a Branch Manager handles a remote branch!)
+  // Auto-sell nuts if Bakery Wholesale Auto-Sell is ON
   let autoSoldCents = 0;
   const nutTier = getCurrentNutTier(gameState);
   if (nutTier.unlocksAutoSell && gameState.business.autoSellNuts) {
     const sold = sellAllNuts(gameState);
     autoSoldCents = sold.centsEarned;
+  }
+
+  // Auto-sell treasures if Auction House Auto-Sell is ON
+  let autoSoldTreasureCents = 0;
+  const treasureTier = getCurrentTreasureTier(gameState);
+  if (
+    treasureTier.unlocksAutoSell &&
+    gameState.business.autoSellTreasures &&
+    gameState.wealth.knickKnacks.length > 0
+  ) {
+    const soldTreasures = sellAllTreasures(gameState);
+    autoSoldTreasureCents = soldTreasures.centsEarned;
   }
 
   return {
@@ -465,6 +479,7 @@ export function grantAutomatedWashPayout(
     nutValueEarned: totalNuts,
     foundTreasure,
     autoSoldCents,
+    autoSoldTreasureCents,
   };
 }
 

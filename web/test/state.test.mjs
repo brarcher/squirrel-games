@@ -34,6 +34,7 @@ import {
   sellAllTreasures,
   sellTreasureAt,
   toggleAutoSellNuts,
+  toggleAutoSellTreasures,
   updateSessionStress,
   upgradeNutPipeline,
   upgradeTreasureOutlet,
@@ -337,9 +338,29 @@ test("treasure outlet sells knick-knacks & diamond jewelry individually or all a
   assert.equal(soldAll.centsEarned, 75);
   assert.equal(state.wealth.knickKnacks.length, 0);
 
-  // Persistence round-trip preserves business tiers
+  // Auto-sell treasures stays locked until Tier 4 (Squirrelville Auction House, $75.00, 2x)
+  assert.equal(toggleAutoSellTreasures(state), false);
+  state.wealth.cashCents = 10000;
+  assert.equal(upgradeTreasureOutlet(state).ok, true);
+  assert.equal(getCurrentTreasureTier(state).id, "auction_house");
+  assert.equal(toggleAutoSellTreasures(state), true);
+
+  // Washing Chez Cheeto Fingerz with Auto-Sell Treasures ON sells diamond jewelry automatically at 2x!
+  const chez = generateSquirrel(() => 0.0, new Set(), 10);
+  const session = createWashSession(chez);
+  session.chosenDry = chez.preferredDry;
+  session.chosenStyle = chez.preferredStyle;
+  session.completed = true;
+  const cashBefore = state.wealth.cashCents;
+  const reward = awardWashCompletion(state, session, makeDeterministicRng(9));
+  assert.equal(reward.autoSoldTreasureCents, reward.foundKnickKnack.cents * 2);
+  assert.equal(state.wealth.knickKnacks.length, 0);
+  assert.equal(state.wealth.cashCents, cashBefore + reward.autoSoldTreasureCents);
+
+  // Persistence round-trip preserves business tiers & autoSellTreasures
   const sanitized = sanitizeLoadedState(state);
-  assert.equal(sanitized.business.treasureTierIndex, 2);
+  assert.equal(sanitized.business.treasureTierIndex, 3);
+  assert.equal(sanitized.business.autoSellTreasures, true);
 });
 
 test("upgraded soap refills cost cash when affordable and fall back to free cheap soap when broke", () => {
