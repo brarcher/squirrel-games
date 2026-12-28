@@ -65,6 +65,7 @@ export function createInitialGameState() {
     },
     settings: {
       soundEnabled: true,
+      musicEnabled: true,
     },
     lastSavedAt: null,
   };
@@ -925,6 +926,7 @@ export function sanitizeLoadedState(raw) {
 
   if (raw.settings && typeof raw.settings === "object") {
     base.settings.soundEnabled = raw.settings.soundEnabled !== false;
+    base.settings.musicEnabled = raw.settings.musicEnabled !== false;
   }
 
   if (raw.lastSavedAt) {

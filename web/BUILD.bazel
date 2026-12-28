@@ -4,6 +4,7 @@ WEB_SRCS = [
     "src/audio.js",
     "src/constants.js",
     "src/main.js",
+    "src/music.js",
     "src/state.js",
     "src/storage.js",
     "src/titleScene.js",

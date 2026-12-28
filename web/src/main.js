@@ -7,6 +7,7 @@ import {
   WASH_STEPS,
 } from "./constants.js";
 import { SoundEffects } from "./audio.js";
+import { BackgroundMusic } from "./music.js";
 import {
   advancePendingStep,
   applyToolAt,
@@ -65,6 +66,7 @@ class SquirrelWashApp {
     this.lastFrameTime = performance.now();
 
     this.sound = new SoundEffects();
+    this.music = new BackgroundMusic();
     this._cacheDom();
     this.titleScene = new TitleScene(this.dom.titleCanvas);
     this.washScene = new WashScene(this.dom.washCanvas, {
@@ -74,6 +76,7 @@ class SquirrelWashApp {
     this._buildStepButtons();
     this._bindEvents();
     this._refreshTitleScreen();
+    this._syncMusicAndAudioUi();
 
     requestAnimationFrame((t) => this._loop(t));
   }
@@ -86,6 +89,7 @@ class SquirrelWashApp {
       washCanvas: document.getElementById("wash-canvas"),
       btnContinue: document.getElementById("btn-continue"),
       btnNewGame: document.getElementById("btn-new-game"),
+      btnTitleMusic: document.getElementById("btn-title-music"),
       saveSummary: document.getElementById("save-summary"),
       confirmModal: document.getElementById("confirm-modal"),
       btnConfirmReset: document.getElementById("btn-confirm-reset"),
@@ -103,6 +107,7 @@ class SquirrelWashApp {
       convertBadge: document.getElementById("convert-badge"),
       btnShop: document.getElementById("btn-shop"),
       shopBadge: document.getElementById("shop-badge"),
+      btnMusic: document.getElementById("btn-music"),
       btnSound: document.getElementById("btn-sound"),
       btnHome: document.getElementById("btn-home"),
       hudNutsBtn: document.getElementById("hud-nuts-btn"),
@@ -213,10 +218,24 @@ class SquirrelWashApp {
       this._showTitleScreen();
     });
 
+    // Browsers require a user gesture before starting Web Audio — unlock gently on first tap/click/key
+    const unlockMusic = () => {
+      this.music.unlockAndStart();
+    };
+    window.addEventListener("pointerdown", unlockMusic);
+    window.addEventListener("keydown", unlockMusic);
+
+    this.dom.btnTitleMusic.addEventListener("click", () => {
+      this._toggleMusic();
+    });
+
+    this.dom.btnMusic.addEventListener("click", () => {
+      this._toggleMusic();
+    });
+
     this.dom.btnSound.addEventListener("click", () => {
       this.gameState.settings.soundEnabled = !this.gameState.settings.soundEnabled;
-      this.sound.setEnabled(this.gameState.settings.soundEnabled);
-      this.dom.btnSound.textContent = this.gameState.settings.soundEnabled ? "🔊" : "🔇";
+      this._syncMusicAndAudioUi();
       saveGame(this.gameState);
       if (this.gameState.settings.soundEnabled) {
         this.sound.playClick();
@@ -329,9 +348,55 @@ class SquirrelWashApp {
     });
   }
 
+  _toggleMusic() {
+    this.gameState.settings.musicEnabled = !this.gameState.settings.musicEnabled;
+    this._syncMusicAndAudioUi();
+    if (this.gameState.settings.musicEnabled) {
+      this.music.unlockAndStart();
+    }
+    if (this.mode === "playing") {
+      saveGame(this.gameState);
+    } else if (hasSavedGame()) {
+      const saved = loadSavedGame();
+      if (saved) {
+        saved.settings.musicEnabled = this.gameState.settings.musicEnabled;
+        saveGame(saved);
+      }
+    }
+    this.sound.playClick();
+  }
+
+  _syncMusicAndAudioUi() {
+    const sfxOn = this.gameState.settings.soundEnabled !== false;
+    const musicOn = this.gameState.settings.musicEnabled !== false;
+
+    this.sound.setEnabled(sfxOn);
+    this.music.setEnabled(musicOn);
+
+    this.dom.btnSound.textContent = sfxOn ? "🔊" : "🔇";
+    this.dom.btnSound.classList.toggle("icon-btn--muted", !sfxOn);
+
+    this.dom.btnMusic.textContent = musicOn ? "🎵" : "🎵";
+    this.dom.btnMusic.classList.toggle("icon-btn--muted", !musicOn);
+    this.dom.btnTitleMusic.textContent = musicOn ? "🎵 Music: On" : "🔇 Music: Off";
+  }
+
+  _syncMusicTheme() {
+    if (this.mode === "title") {
+      this.music.setTheme("title");
+    } else if (hasStorefront(this.gameState)) {
+      this.music.setTheme("salon");
+    } else {
+      this.music.setTheme("backyard");
+    }
+  }
+
   _refreshTitleScreen() {
     const saved = loadSavedGame();
     if (saved) {
+      this.gameState.settings.musicEnabled = saved.settings.musicEnabled;
+      this.gameState.settings.soundEnabled = saved.settings.soundEnabled;
+      this._syncMusicAndAudioUi();
       this.dom.btnContinue.disabled = false;
       const nutVal = getTotalNutValue(saved.wealth.nuts);
       this.dom.saveSummary.textContent =
@@ -341,6 +406,7 @@ class SquirrelWashApp {
       this.dom.saveSummary.textContent =
         "Start your backyard squirrel wash and earn your first nuts!";
     }
+    this._syncMusicTheme();
   }
 
   _showTitleScreen() {
@@ -354,17 +420,22 @@ class SquirrelWashApp {
   }
 
   _startFreshGame() {
+    const musicPref = this.gameState.settings.musicEnabled;
+    const soundPref = this.gameState.settings.soundEnabled;
     const fresh = createInitialGameState();
+    fresh.settings.musicEnabled = musicPref;
+    fresh.settings.soundEnabled = soundPref;
     saveGame(fresh);
     this._startGameplay(fresh);
   }
 
   _startGameplay(state) {
     this.gameState = state;
-    this.sound.setEnabled(this.gameState.settings.soundEnabled);
-    this.dom.btnSound.textContent = this.gameState.settings.soundEnabled ? "🔊" : "🔇";
-
     this.mode = "playing";
+    this._syncMusicAndAudioUi();
+    this._syncMusicTheme();
+    this.music.unlockAndStart();
+
     this.dom.titleScreen.classList.remove("screen--active");
     this.dom.gameScreen.classList.add("screen--active");
     this._closeConvertModal();
@@ -734,6 +805,7 @@ class SquirrelWashApp {
         if (res.ok) {
           this.sound.playUpgradeFanfare();
           saveGame(this.gameState);
+          this._syncMusicTheme();
           this._updateHud();
           this._showShopFeedback(
             "🎉 Welcome to your brand-new Squirrel Wash Storefront Salon! Customers arrive faster and tip +1 bonus nut!",

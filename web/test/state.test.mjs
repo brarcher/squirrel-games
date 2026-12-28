@@ -243,6 +243,7 @@ test("single-slot local storage save/load round-trips safely", () => {
   state.wealth.cashCents = 125;
   state.stats.squirrelsWashed = 3;
   state.stats.totalSquirrelsSpawned = 12;
+  state.settings.musicEnabled = false;
 
   assert.equal(saveGame(state, mem), true);
   assert.equal(hasSavedGame(mem), true);
@@ -251,6 +252,7 @@ test("single-slot local storage save/load round-trips safely", () => {
   assert.equal(loaded.stats.squirrelsWashed, 3);
   assert.equal(loaded.stats.totalSquirrelsSpawned, 12);
   assert.equal(loaded.wealth.cashCents, 125);
+  assert.equal(loaded.settings.musicEnabled, false);
   assert.equal(getTotalNutValue(loaded.wealth.nuts), 11);
 
   const sanitizedBad = sanitizeLoadedState({ wealth: { cashCents: -50, nuts: { acorn: -3 } } });
