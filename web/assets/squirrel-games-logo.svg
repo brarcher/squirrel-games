@@ -1,3 +1,8 @@
+<!--
+  Copyright (c) 2026 Branden Archer. All rights reserved.
+  Licensed under the BSD 3-Clause License; see LICENSE in the project root.
+  SPDX-License-Identifier: BSD-3-Clause
+-->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 165" role="img" aria-label="Squirrel Games">
   <defs>
     <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">

@@ -1,2 +1,41 @@
-# squirrel-games
-A collection of web games inspired by squirrels
+# Squirrel Games
+
+A growing collection of local-first browser games starring squirrels. These games are vibecoded imagination explorations of games involving squirrels—built to be playful, cozy, kid-friendly, and playable completely locally with zero external network dependencies.
+
+## Games
+
+### Squirrel Wash Simulator (`/squirrel-wash-simulator/`)
+Start out as a broke backyard squirrel washer with worn-out gear and build a worldwide squirrel-washing business!
+
+- **Hands-on 6-step washing:** Wet, shampoo, scrub away mud (and Cheeto dust!), rinse, dry (towel or hair dryer—watch out for squirrel stress on High!), and style with a comb or hair gel.
+- **Squirrel personalities & wishes:** Each squirrel arrives with a punny name, fur color, personality, and 1–2 visual Wish Badges for bonus nut tips—plus rare VIP **Chez Cheeto Fingerz** tipping valuable diamond jewelry!
+- **Two-currency economy:** Convert squirrel nuts and found human treasures into cash through upgradeable outlets (from Sidewalk Acorn Flour up to Local Bakery Wholesale and the Squirrelville Auction House, with optional Auto-Sell).
+- **7-phase business development journey:** Upgrade your gear, unlock your indoor **Storefront Salon**, set prices & learn supply and demand, hire staff for Tub #2, build an **Automated Squirrel-Wash Tunnel**, open branches across the **Squirrelville Town Map**, build your own **Brand & Supply Chain Factories**, license **Regional Franchises**, and fund **Community Legacy** landmarks for the optional Golden Acorn Empire Trophy.
+- **100% local:** Synthesized 16-bit cartoon chiptune music & SFX via Web Audio API, single-slot `localStorage` auto-save, and strict local-only `Content-Security-Policy` headers (`connect-src 'none'`).
+
+## Building & Running
+
+This workspace uses **Bazel** (pinned in `.bazelversion`).
+
+- **Build the web bundle (default target):**
+  ```sh
+  bazel build //:default
+  ```
+- **Run the local development webserver** (defaults to `http://127.0.0.1:8000`):
+  ```sh
+  bazel run //:serve
+  ```
+  Then open http://127.0.0.1:8000 to view the **Squirrel Games** hub menu and launch **Squirrel Wash Simulator**.
+  *(Override the port with `PORT=9000 bazel run //:serve` or `bazel run //:serve -- --port 9000`.)*
+- **Run unit tests:**
+  ```sh
+  bazel test //...
+  ```
+  Or directly with Node.js:
+  ```sh
+  node --test web/squirrel-wash-simulator/test/state.test.mjs web/squirrel-wash-simulator/test/business.test.mjs
+  ```
+
+## License
+
+This project is licensed under the **BSD 3-Clause License**. See [LICENSE](LICENSE) for full details.

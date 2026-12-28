@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Branden Archer. All rights reserved.
+# Licensed under the BSD 3-Clause License; see LICENSE in the project root.
+# SPDX-License-Identifier: BSD-3-Clause
+
 """Minimal zero-dependency Bazel rules for building and serving static web bundles."""
 
 WebBundleInfo = provider(

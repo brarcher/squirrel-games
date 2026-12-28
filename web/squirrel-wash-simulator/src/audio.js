@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Branden Archer. All rights reserved.
+ * Licensed under the BSD 3-Clause License; see LICENSE in the project root.
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 /**
  * 100% local synthesized Web Audio API sound effects (zero external audio files).
  * Soft, playful cartoon sounds with gentle volume levels for younger players.

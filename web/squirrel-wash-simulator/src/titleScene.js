@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Branden Archer. All rights reserved.
+ * Licensed under the BSD 3-Clause License; see LICENSE in the project root.
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 /**
  * 2D cartoon renderer for the front screen, faithfully inspired by the user's sketch:
  * - Big playful "Squirrel" + "Wash [squirrel icon] Simulator" header

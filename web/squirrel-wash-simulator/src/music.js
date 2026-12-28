@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Branden Archer. All rights reserved.
+ * Licensed under the BSD 3-Clause License; see LICENSE in the project root.
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 /**
  * Playful 16-bit cartoon chiptune background music engine (Kirby / Mario Paint vibe).
  * 100% locally synthesized with the Web Audio API (zero external audio files).

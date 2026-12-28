@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Branden Archer. All rights reserved.
+ * Licensed under the BSD 3-Clause License; see LICENSE in the project root.
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 /**
  * Core game constants, squirrel archetypes, wash steps, and reward tables.
  * Designed to expand cleanly as future progression systems (shop, nut pipeline,
