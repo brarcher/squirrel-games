@@ -3,6 +3,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 module(
-    name = "squirrel_wash_simulator",
+    name = "squirrel_games",
     version = "0.0.1",
 )

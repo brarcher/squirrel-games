@@ -2,7 +2,12 @@
 # Licensed under the BSD 3-Clause License; see LICENSE in the project root.
 # SPDX-License-Identifier: BSD-3-Clause
 
-load("//tools:web.bzl", "node_test", "web_bundle")
+load("//tools:web.bzl", "web_bundle")
+
+exports_files(
+    ["package.json"],
+    visibility = ["//docs:__subpackages__"],
+)
 
 HUB_SRCS = [
     "index.html",
@@ -11,41 +16,12 @@ HUB_SRCS = [
     "assets/squirrel-wash-thumb.svg",
 ]
 
-SQUIRREL_WASH_JS_SRCS = [
-    "squirrel-wash-simulator/src/audio.js",
-    "squirrel-wash-simulator/src/business.js",
-    "squirrel-wash-simulator/src/constants.js",
-    "squirrel-wash-simulator/src/main.js",
-    "squirrel-wash-simulator/src/music.js",
-    "squirrel-wash-simulator/src/state.js",
-    "squirrel-wash-simulator/src/storage.js",
-    "squirrel-wash-simulator/src/titleScene.js",
-    "squirrel-wash-simulator/src/washScene.js",
+GAME_SRCS = [
+    "//docs/squirrel-wash-simulator:srcs",
 ]
-
-SQUIRREL_WASH_SRCS = [
-    "squirrel-wash-simulator/index.html",
-    "squirrel-wash-simulator/styles.css",
-] + SQUIRREL_WASH_JS_SRCS
 
 web_bundle(
     name = "docs",
-    srcs = HUB_SRCS + SQUIRREL_WASH_SRCS,
+    srcs = HUB_SRCS + GAME_SRCS,
     visibility = ["//visibility:public"],
-)
-
-node_test(
-    name = "state_test",
-    entry = "squirrel-wash-simulator/test/state.test.mjs",
-    data = [
-        "package.json",
-    ] + SQUIRREL_WASH_JS_SRCS,
-)
-
-node_test(
-    name = "business_test",
-    entry = "squirrel-wash-simulator/test/business.test.mjs",
-    data = [
-        "package.json",
-    ] + SQUIRREL_WASH_JS_SRCS,
 )
