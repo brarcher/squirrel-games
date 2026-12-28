@@ -518,6 +518,7 @@ export class WashScene {
   _drawStorefrontBackground(ctx, w, h, shopVisuals = {}) {
     const theme = shopVisuals.branchTheme || "oak_park";
     const decor = new Set(shopVisuals.decor || []);
+    const campaigns = new Set(shopVisuals.campaigns || []);
 
     const palettes = {
       oak_park: {
@@ -600,6 +601,75 @@ export class WashScene {
       ctx.beginPath();
       ctx.arc(808, 116, 18, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Phase 5: Dancing Squirrel Mascot waving outside the storefront window!
+    if (campaigns.has("dancing_mascot")) {
+      ctx.save();
+      const danceY = 196 - Math.abs(Math.sin(this.time * 5.5)) * 14;
+      const sway = Math.sin(this.time * 5.5) * 0.14;
+      ctx.translate(632, danceY);
+      ctx.rotate(sway);
+      // Giant goofy mascot squirrel suit
+      ctx.fillStyle = "#e07a3f";
+      ctx.strokeStyle = "#452815";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(-12, 8, 9, 14, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(2, 12, 13, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(4, -9, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-4, -20, 5, 0, Math.PI * 2);
+      ctx.arc(10, -20, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Smiling mascot eyes
+      ctx.fillStyle = "#2b1d17";
+      ctx.beginPath();
+      ctx.arc(0, -10, 2.2, 0, Math.PI * 2);
+      ctx.arc(9, -10, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Little waving foam sign!
+      ctx.save();
+      ctx.translate(28, -4);
+      ctx.rotate(Math.sin(this.time * 8) * 0.25);
+      ctx.fillStyle = "#ffd166";
+      this._roundRect(ctx, -18, -12, 36, 20, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#452815";
+      ctx.font = '900 9px "Comic Sans MS", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText("WASH!", 0, 1);
+      ctx.restore();
+      ctx.restore();
+    }
+
+    // Phase 5: Park Tree Flyers poster taped to window corner!
+    if (campaigns.has("tree_flyers")) {
+      ctx.save();
+      ctx.translate(808, 204);
+      ctx.rotate(-0.08);
+      ctx.fillStyle = "#fff3bf";
+      ctx.strokeStyle = "#5c3d22";
+      ctx.lineWidth = 2;
+      this._roundRect(ctx, -18, -22, 36, 44, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ff7b89";
+      ctx.fillRect(-13, -15, 26, 7);
+      ctx.fillStyle = "#52c4a8";
+      ctx.fillRect(-13, -4, 26, 4);
+      ctx.fillRect(-13, 4, 18, 4);
+      ctx.restore();
     }
 
     // Striped awning scallops across top of storefront window

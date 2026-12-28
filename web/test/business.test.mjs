@@ -2,16 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  buildSupplyFactory,
   buyBranchDecor,
   buyTunnelModule,
   getBranchAutomationSpeeds,
   getBranchDemandInfo,
   getBranchQualityStars,
+  getBrandPassiveCentsPer5s,
   getBusinessCoachHint,
+  getChezSpawnMultiplier,
   getNextPhaseStatus,
   getUnlockedPhase,
   hireBranchManager,
   hireStaff,
+  launchMarketingCampaign,
   openTownBranch,
   setBranchPrice,
   tickBusinessSimulation,
@@ -20,12 +24,14 @@ import {
   visitBranch,
 } from "../src/business.js";
 import {
+  applyToolAt,
   awardWashCompletion,
   buyEquipmentUpgrade,
   buyStorefront,
   createInitialGameState,
   createWashSession,
   generateSquirrel,
+  getNutSalePreviewCents,
   getTotalNutValue,
   sanitizeLoadedState,
 } from "../src/state.js";
@@ -176,4 +182,74 @@ test("Phase 4 (Town Map & Franchising) opens branches, visits them, and earns pa
   assert.equal(restored.empire.activeBranchId, "pecan_heights");
   assert.equal(restored.empire.branches.pecan_heights.unlocked, true);
   assert.equal(restored.empire.branches.oak_park.hasManager, true);
+});
+
+test("Phase 5 (Brand, Marketing & Supply Chain) boosts all shops, makes soap free, multiplies nuts 1.5x, and earns passive retail cash", () => {
+  const state = setupStorefrontState(500000);
+  unlockNextBusinessPhase(state); // Phase 1
+  state.empire.storefrontWashes = 2;
+  unlockNextBusinessPhase(state); // Phase 2
+  hireStaff(state, "barnaby_groomer");
+  unlockNextBusinessPhase(state); // Phase 3
+  buyTunnelModule(state);
+  unlockNextBusinessPhase(state); // Phase 4
+
+  // Phase 5 stays locked until at least 2 Town Map branches are open
+  assert.equal(getNextPhaseStatus(state).ready, false);
+  openTownBranch(state, "acorn_mall");
+  assert.equal(getNextPhaseStatus(state).ready, true);
+  assert.equal(unlockNextBusinessPhase(state).ok, true);
+  assert.equal(getUnlockedPhase(state), 5);
+
+  // Marketing Campaigns boost stars, traffic, price tolerance, and Chez spawn rate!
+  const starsBefore = getBranchQualityStars(state, "acorn_mall");
+  const demandBefore = getBranchDemandInfo(state, "oak_park");
+
+  assert.equal(launchMarketingCampaign(state, "tree_flyers").ok, true);
+  assert.equal(launchMarketingCampaign(state, "dancing_mascot").ok, true);
+  assert.equal(launchMarketingCampaign(state, "radio_jingle").ok, true);
+  assert.equal(launchMarketingCampaign(state, "chez_commercial").ok, true);
+
+  assert.ok(getBranchQualityStars(state, "acorn_mall") >= starsBefore + 0.5);
+  assert.ok(getBranchDemandInfo(state, "oak_park").fairPrice >= demandBefore.fairPrice + 1);
+  assert.equal(getChezSpawnMultiplier(state), 2.5);
+
+  // Supply Chain Factories: Soap Factory (unlimited free soap + $1.50/5s) & Snack Co. (1.5x nut sales + $2.50/5s)
+  state.wealth.nuts.acorn = 10; // 10 nut val -> $1.50 base
+  const nutSaleBefore = getNutSalePreviewCents(state);
+  assert.equal(buildSupplyFactory(state, "soap_factory").ok, true);
+  assert.equal(buildSupplyFactory(state, "snack_company").ok, true);
+
+  // Snack Co. boosts nut sale preview by 1.5x
+  assert.equal(getNutSalePreviewCents(state), Math.round(nutSaleBefore * 1.5));
+
+  // Soap Factory makes shampoo free & unlimited even if bottle starts at 0!
+  state.supplies.shampooUses = 0;
+  const sq = generateSquirrel(() => 0.5, new Set(), 0);
+  const session = createWashSession(sq);
+  session.stepIndex = 1; // shampoo
+  const washRes = applyToolAt(session, state, 0, 0, 0.2);
+  assert.equal(washRes.needsShampooRefill, false);
+  assert.equal(state.supplies.shampooUses, state.supplies.maxShampooUses);
+
+  // Both factories earn $4.00 passive retail cash every 5 seconds!
+  assert.equal(getBrandPassiveCentsPer5s(state), 400);
+  const cashBefore = state.wealth.cashCents;
+  const runtime = {
+    staffTimer: 0,
+    staffProgress: 0,
+    tunnelTimer: 0,
+    tunnelProgress: 0,
+    remoteTimers: {},
+    brandTimer: 0,
+  };
+  const events = tickBusinessSimulation(state, runtime, 5.1, () => 0.9);
+  assert.ok(events.some((e) => e.type === "brand_sales" && e.centsEarned === 400));
+  assert.ok(state.wealth.cashCents >= cashBefore + 400);
+
+  // Save/load preserves Phase 5 brand campaigns & factories
+  const restored = sanitizeLoadedState(state);
+  assert.equal(restored.empire.unlockedPhase, 5);
+  assert.equal(restored.empire.brand.campaigns.length, 4);
+  assert.equal(restored.empire.brand.factories.length, 2);
 });

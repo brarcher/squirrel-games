@@ -2,12 +2,14 @@ import {
   BUSINESS_PHASES,
   EQUIPMENT_UPGRADES,
   KNICK_KNACKS,
+  MARKETING_CAMPAIGNS,
   NUT_PIPELINE_TIERS,
   NUT_TYPES,
   SALON_DECOR_UPGRADES,
   STAFF_CATALOG,
   STAFF_TRAINING_CONFIG,
   STOREFRONT_CONFIG,
+  SUPPLY_CHAIN_FACTORIES,
   TOWN_BRANCHES,
   TREASURE_OUTLET_TIERS,
   TUNNEL_MODULES,
@@ -25,7 +27,9 @@ import {
   getShampooRefillInfo,
   getTotalEquipmentUpgradesOwned,
   getTotalNutValue,
+  hasBrandCampaign,
   hasStorefront,
+  hasSupplyFactory,
   refillShampoo,
   sellAllNuts,
   sellAllTreasures,
@@ -90,6 +94,22 @@ export function getTotalTunnelModules(gameState) {
   return branches.reduce((sum, b) => sum + (b.tunnelModules || 0), 0);
 }
 
+export function getOpenBranchCount(gameState) {
+  const branches = Object.values(gameState?.empire?.branches || {});
+  return branches.filter((b) => b.unlocked).length;
+}
+
+export function getBrandPassiveCentsPer5s(gameState) {
+  return SUPPLY_CHAIN_FACTORIES.reduce(
+    (sum, f) => sum + (hasSupplyFactory(gameState, f.id) ? f.passiveCentsPer5s : 0),
+    0,
+  );
+}
+
+export function getChezSpawnMultiplier(gameState) {
+  return hasBrandCampaign(gameState, "chez_commercial") ? 2.5 : 1.0;
+}
+
 /**
  * Checks if the player is eligible to choose to advance to the next Business Phase.
  * Transitioning is ALWAYS a user choice — never forced automatically!
@@ -137,6 +157,17 @@ export function getNextPhaseStatus(gameState) {
     requirements.push({
       label: `Build at least ${next.minTunnelModules} Automated Wash Tunnel module`,
       progress: `${Math.min(mods, next.minTunnelModules)} / ${next.minTunnelModules}`,
+      done: ok,
+    });
+  }
+
+  if (next.minBranchesOpen) {
+    const openCount = getOpenBranchCount(gameState);
+    const ok = openCount >= next.minBranchesOpen;
+    if (!ok) metAll = false;
+    requirements.push({
+      label: `Open at least ${next.minBranchesOpen} Squirrelville branches on the Town Map`,
+      progress: `${Math.min(openCount, next.minBranchesOpen)} / ${next.minBranchesOpen}`,
       done: ok,
     });
   }
@@ -199,6 +230,11 @@ export function getBranchQualityStars(gameState, branchId = null) {
   // Tunnel adds modern sparkle
   stars += Math.min(0.4, (branch.tunnelModules || 0) * 0.1);
 
+  // Phase 5 Dancing Mascot boosts Brand Appeal at EVERY shop!
+  if (hasBrandCampaign(gameState, "dancing_mascot")) {
+    stars += 0.5;
+  }
+
   return Math.min(5.0, Math.round(stars * 10) / 10);
 }
 
@@ -212,40 +248,46 @@ export function getBranchDemandInfo(gameState, branchId = null) {
   const branch = getBranchState(gameState, cfg.id);
   const stars = getBranchQualityStars(gameState, cfg.id);
 
-  // Fair price scales cleanly with Star Rating + neighborhood market tolerance
-  const fairPrice = Math.max(2, Math.round(1.5 + stars * 1.45 + cfg.priceToleranceOffset));
+  const radioBonus = hasBrandCampaign(gameState, "radio_jingle") ? 1 : 0;
+  const flyerTrafficBoost = hasBrandCampaign(gameState, "tree_flyers") ? 1.25 : 1.0;
+
+  // Fair price scales cleanly with Star Rating + neighborhood market tolerance + Radio Jingle!
+  const fairPrice = Math.max(
+    2,
+    Math.round(1.5 + stars * 1.45 + cfg.priceToleranceOffset + radioBonus),
+  );
   const price = branch ? branch.washPrice : cfg.defaultPrice;
   const diff = price - fairPrice;
 
   // Accept probability & arrival pace
   let acceptRate = 1.0;
-  let arrivalRateMultiplier = cfg.trafficMultiplier;
+  let arrivalRateMultiplier = cfg.trafficMultiplier * flyerTrafficBoost;
   let buzzLabel = "Steady & Happy";
   let buzzMood = "good"; // "great" | "good" | "slow" | "too_high"
 
   if (diff <= -1) {
     acceptRate = 1.0;
-    arrivalRateMultiplier = cfg.trafficMultiplier * 1.35;
+    arrivalRateMultiplier = cfg.trafficMultiplier * flyerTrafficBoost * 1.35;
     buzzLabel = "Packed Line! (Bargain Price)";
     buzzMood = "great";
   } else if (diff === 0) {
     acceptRate = 1.0;
-    arrivalRateMultiplier = cfg.trafficMultiplier * 1.08;
+    arrivalRateMultiplier = cfg.trafficMultiplier * flyerTrafficBoost * 1.08;
     buzzLabel = "Sweet Spot! Great Value";
     buzzMood = "great";
   } else if (diff === 1) {
     acceptRate = 0.82;
-    arrivalRateMultiplier = cfg.trafficMultiplier * 0.88;
+    arrivalRateMultiplier = cfg.trafficMultiplier * flyerTrafficBoost * 0.88;
     buzzLabel = "Premium Price (Some Walk Past)";
     buzzMood = "good";
   } else if (diff === 2) {
     acceptRate = 0.55;
-    arrivalRateMultiplier = cfg.trafficMultiplier * 0.65;
+    arrivalRateMultiplier = cfg.trafficMultiplier * flyerTrafficBoost * 0.65;
     buzzLabel = "Pricey! Only Fancy Squirrels Pay";
     buzzMood = "slow";
   } else {
     acceptRate = 0.22;
-    arrivalRateMultiplier = cfg.trafficMultiplier * 0.42;
+    arrivalRateMultiplier = cfg.trafficMultiplier * flyerTrafficBoost * 0.42;
     buzzLabel = "Way Too Pricey! Raise Stars or Lower Price";
     buzzMood = "too_high";
   }
@@ -386,6 +428,47 @@ export function visitBranch(gameState, branchId) {
   return true;
 }
 
+export function launchMarketingCampaign(gameState, campaignId) {
+  if (getUnlockedPhase(gameState) < 5) {
+    return { ok: false, reason: "phase_locked" };
+  }
+  const campaign = MARKETING_CAMPAIGNS.find((c) => c.id === campaignId);
+  if (!campaign) return { ok: false, reason: "invalid" };
+  if (hasBrandCampaign(gameState, campaign.id)) {
+    return { ok: false, reason: "already_launched" };
+  }
+  if (gameState.wealth.cashCents < campaign.costCents) {
+    return { ok: false, reason: "insufficient_cash" };
+  }
+  gameState.wealth.cashCents -= campaign.costCents;
+  gameState.empire.brand.campaigns.push(campaign.id);
+  return { ok: true, campaign };
+}
+
+export function buildSupplyFactory(gameState, factoryId) {
+  if (getUnlockedPhase(gameState) < 5) {
+    return { ok: false, reason: "phase_locked" };
+  }
+  const factory = SUPPLY_CHAIN_FACTORIES.find((f) => f.id === factoryId);
+  if (!factory) return { ok: false, reason: "invalid" };
+  if (hasSupplyFactory(gameState, factory.id)) {
+    return { ok: false, reason: "already_built" };
+  }
+  if (gameState.wealth.cashCents < factory.costCents) {
+    return { ok: false, reason: "insufficient_cash" };
+  }
+  gameState.wealth.cashCents -= factory.costCents;
+  gameState.empire.brand.factories.push(factory.id);
+
+  // Soap Factory immediately tops up deluxe soap for free forever!
+  if (factory.freeUnlimitedSoap) {
+    gameState.supplies.shampooUses = gameState.supplies.maxShampooUses;
+    gameState.supplies.usingCheapSoap = false;
+  }
+
+  return { ok: true, factory };
+}
+
 /**
  * Computes net nut payout for an automated or staff-completed wash at a branch.
  * Staff take a friendly 15% tip share (minimum 1 nut kept by owner),
@@ -402,7 +485,8 @@ export function grantAutomatedWashPayout(
   const phase = getUnlockedPhase(gameState);
 
   const baseNuts = phase >= 1 ? demand.price : 3;
-  let totalNuts = baseNuts + cfg.extraDirtNuts + STOREFRONT_CONFIG.bonusNuts;
+  const brandBonus = hasBrandCampaign(gameState, "chez_commercial") ? 1 : 0;
+  let totalNuts = baseNuts + cfg.extraDirtNuts + STOREFRONT_CONFIG.bonusNuts + brandBonus;
 
   if (source === "tunnel" && branch.tunnelModules > 0) {
     const mod = TUNNEL_MODULES[branch.tunnelModules - 1];
@@ -619,6 +703,21 @@ export function tickBusinessSimulation(gameState, runtime, dtSeconds, rng = Math
     }
   }
 
+  // 4. Phase 5 Supply Chain Factories: passive retail sales every 5 seconds!
+  if (getUnlockedPhase(gameState) >= 5) {
+    const passiveCents = getBrandPassiveCentsPer5s(gameState);
+    if (passiveCents > 0) {
+      runtime.brandTimer = (runtime.brandTimer || 0) + dtSeconds;
+      if (runtime.brandTimer >= 5.0) {
+        runtime.brandTimer -= 5.0;
+        gameState.wealth.cashCents += passiveCents;
+        gameState.stats.totalCashEarnedCents =
+          (gameState.stats.totalCashEarnedCents || 0) + passiveCents;
+        events.push({ type: "brand_sales", centsEarned: passiveCents });
+      }
+    }
+  }
+
   return events;
 }
 
@@ -732,6 +831,32 @@ export function getBusinessCoachHint(gameState) {
         text: `👔 Hire a Branch Manager for ${unmanaged.name} so it runs automatically while you work elsewhere!`,
         actionLabel: "Town Map",
         actionTarget: "map",
+      };
+    }
+  }
+
+  // 7b. Phase 5 unlocked: suggest affordable Marketing Campaign or Supply Chain Factory!
+  if (phase >= 5) {
+    const nextFactory = SUPPLY_CHAIN_FACTORIES.find(
+      (f) => !hasSupplyFactory(gameState, f.id) && cash >= f.costCents,
+    );
+    if (nextFactory) {
+      return {
+        kind: "tip",
+        text: `🏭 You can build ${nextFactory.icon} ${nextFactory.name} in Business → Brand & Factory for passive sales & bigger profits!`,
+        actionLabel: "Build Factory",
+        actionTarget: "business:brand",
+      };
+    }
+    const nextCampaign = MARKETING_CAMPAIGNS.find(
+      (c) => !hasBrandCampaign(gameState, c.id) && cash >= c.costCents,
+    );
+    if (nextCampaign) {
+      return {
+        kind: "tip",
+        text: `📣 Launch ${nextCampaign.icon} ${nextCampaign.name} in Business → Brand & Factory to boost EVERY shop at once!`,
+        actionLabel: "Launch Ad",
+        actionTarget: "business:brand",
       };
     }
   }

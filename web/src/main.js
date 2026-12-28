@@ -2,18 +2,21 @@ import {
   BUSINESS_PHASES,
   DRY_MODES,
   EQUIPMENT_UPGRADES,
+  MARKETING_CAMPAIGNS,
   NUT_TYPES,
   SALON_DECOR_UPGRADES,
   STAFF_CATALOG,
   STAFF_TRAINING_CONFIG,
   STOREFRONT_CONFIG,
   STYLE_MODES,
+  SUPPLY_CHAIN_FACTORIES,
   TOWN_BRANCHES,
   TUNNEL_MODULES,
   WASH_STEPS,
 } from "./constants.js";
 import { SoundEffects } from "./audio.js";
 import {
+  buildSupplyFactory,
   buyBranchDecor,
   buyTunnelModule,
   getActiveBranchConfig,
@@ -23,12 +26,15 @@ import {
   getBranchDemandInfo,
   getBranchQualityStars,
   getBranchState,
+  getBrandPassiveCentsPer5s,
   getBusinessCoachHint,
+  getChezSpawnMultiplier,
   getNextPhaseStatus,
   getStaffTrainingCostCents,
   getUnlockedPhase,
   hireBranchManager,
   hireStaff,
+  launchMarketingCampaign,
   openTownBranch,
   setBranchPrice,
   tickBusinessSimulation,
@@ -58,6 +64,7 @@ import {
   getNextNutTier,
   getNextStep,
   getNextTreasureTier,
+  getNutSaleMultiplier,
   getNutSalePreviewCents,
   getShampooRefillInfo,
   getStepProgress,
@@ -65,7 +72,9 @@ import {
   getTotalNutCount,
   getTotalNutValue,
   getTreasureSellCents,
+  hasBrandCampaign,
   hasStorefront,
+  hasSupplyFactory,
   refillShampoo,
   sellAllNuts,
   sellAllTreasures,
@@ -100,6 +109,7 @@ class SquirrelWashApp {
       tunnelTimer: 0,
       tunnelProgress: 0,
       remoteTimers: {},
+      brandTimer: 0,
     };
     this.lastWarningSoundAt = 0;
     this.lastFrameTime = performance.now();
@@ -211,6 +221,7 @@ class SquirrelWashApp {
       tabBizPricing: document.getElementById("tab-biz-pricing"),
       tabBizStaff: document.getElementById("tab-biz-staff"),
       tabBizAutomation: document.getElementById("tab-biz-automation"),
+      tabBizBrand: document.getElementById("tab-biz-brand"),
       bizFeedback: document.getElementById("biz-feedback"),
       bizBody: document.getElementById("biz-body"),
 
@@ -398,6 +409,11 @@ class SquirrelWashApp {
       this.bizTab = "automation";
       this._renderBusinessModal();
     });
+    this.dom.tabBizBrand.addEventListener("click", () => {
+      this.sound.playClick();
+      this.bizTab = "brand";
+      this._renderBusinessModal();
+    });
 
     this.dom.btnMap.addEventListener("click", () => {
       this.sound.playClick();
@@ -572,6 +588,7 @@ class SquirrelWashApp {
       tunnelTimer: 0,
       tunnelProgress: 0,
       remoteTimers: {},
+      brandTimer: 0,
     };
     this.washScene.enterAnim = null;
     this.washScene.exitAnim = null;
@@ -613,7 +630,12 @@ class SquirrelWashApp {
     }
 
     const spawnedBefore = this.gameState.stats.totalSquirrelsSpawned;
-    const squirrel = generateSquirrel(Math.random, this._usedNames(), spawnedBefore);
+    const squirrel = generateSquirrel(
+      Math.random,
+      this._usedNames(),
+      spawnedBefore,
+      getChezSpawnMultiplier(this.gameState),
+    );
     this.gameState.stats.totalSquirrelsSpawned = spawnedBefore + 1;
     this.queue.push(squirrel);
   }
@@ -716,6 +738,12 @@ class SquirrelWashApp {
       );
     }
 
+    if (reward.brandBonus > 0) {
+      chips.push(
+        `<span class="payment-chip payment-chip--bonus">⭐ Brand TV Ad (+${reward.brandBonus} Nut!)</span>`,
+      );
+    }
+
     if (reward.foundKnickKnack) {
       const k = reward.foundKnickKnack;
       if (reward.autoSoldTreasureCents > 0 && !k.directCash) {
@@ -803,7 +831,8 @@ class SquirrelWashApp {
     if (
       (tab === "pricing" && phase < 1) ||
       (tab === "staff" && phase < 2) ||
-      (tab === "automation" && phase < 3)
+      (tab === "automation" && phase < 3) ||
+      (tab === "brand" && phase < 5)
     ) {
       this.bizTab = "overview";
     } else {
@@ -851,6 +880,7 @@ class SquirrelWashApp {
     this.dom.tabBizPricing.classList.toggle("hidden", phase < 1);
     this.dom.tabBizStaff.classList.toggle("hidden", phase < 2);
     this.dom.tabBizAutomation.classList.toggle("hidden", phase < 3);
+    this.dom.tabBizBrand.classList.toggle("hidden", phase < 5);
 
     this.dom.tabBizOverview.classList.toggle("convert-tab--active", this.bizTab === "overview");
     this.dom.tabBizPricing.classList.toggle("convert-tab--active", this.bizTab === "pricing");
@@ -859,6 +889,7 @@ class SquirrelWashApp {
       "convert-tab--active",
       this.bizTab === "automation",
     );
+    this.dom.tabBizBrand.classList.toggle("convert-tab--active", this.bizTab === "brand");
 
     if (this.bizTab === "pricing" && phase >= 1) {
       this._renderBizPricingTab();
@@ -866,6 +897,8 @@ class SquirrelWashApp {
       this._renderBizStaffTab();
     } else if (this.bizTab === "automation" && phase >= 3) {
       this._renderBizAutomationTab();
+    } else if (this.bizTab === "brand" && phase >= 5) {
+      this._renderBizBrandTab();
     } else {
       this._renderBizOverviewTab();
     }
@@ -908,15 +941,15 @@ class SquirrelWashApp {
           </button>
         </div>
       `;
-    } else if (phase >= 4) {
+    } else if (phase >= 5) {
       nextHtml = `
         <div class="outlet-box outlet-box--max">
           <div class="outlet-header">
-            <span class="outlet-title">🏆 All 4 Business Phases Unlocked!</span>
-            <span class="outlet-rate">Squirrel Wash CEO</span>
+            <span class="outlet-title">🏆 All 5 Business Phases Unlocked!</span>
+            <span class="outlet-rate">Squirrel Wash Mogul</span>
           </div>
           <p class="outlet-desc">
-            You've grown from a backyard tub to a full multi-shop Squirrel Wash Empire! Open the Town Map to expand to every neighborhood.
+            You've grown from a backyard tub to a town-wide Squirrel Wash Brand with your own supply chain factories!
           </p>
         </div>
       `;
@@ -957,6 +990,8 @@ class SquirrelWashApp {
               `🎉 Welcome to the Squirrelville Town Map! ${res.phase.lesson}`,
             );
             return;
+          } else if (res.phase.phase === 5) {
+            this.bizTab = "brand";
           }
           this._renderBusinessModal();
         }
@@ -1250,6 +1285,125 @@ class SquirrelWashApp {
         this._renderBusinessModal();
       }
     });
+  }
+
+  _renderBizBrandTab() {
+    const phaseInfo = BUSINESS_PHASES[4];
+    const passiveCents = getBrandPassiveCentsPer5s(this.gameState);
+
+    const factoryCards = SUPPLY_CHAIN_FACTORIES.map((f) => {
+      const built = hasSupplyFactory(this.gameState, f.id);
+      if (built) {
+        return `
+          <div class="outlet-box outlet-box--max">
+            <div class="outlet-header">
+              <span class="outlet-title">✅ ${f.icon} ${f.name}</span>
+              <span class="outlet-rate">+${formatCents(f.passiveCentsPer5s)} / 5s</span>
+            </div>
+            <p class="outlet-desc">${f.description}</p>
+          </div>
+        `;
+      }
+      const canAfford = this.gameState.wealth.cashCents >= f.costCents;
+      return `
+        <div class="outlet-box outlet-box--upgrade">
+          <div class="outlet-header">
+            <span class="outlet-title">${f.icon} ${f.name}</span>
+            <span class="outlet-rate">Supply Chain Factory</span>
+          </div>
+          <p class="outlet-desc">${f.description}</p>
+          <div class="convert-action-row">
+            <span class="stash-note">${canAfford ? "Ready to build!" : `Need ${formatCents(f.costCents - this.gameState.wealth.cashCents)} more`}</span>
+            <button
+              type="button"
+              class="convert-action-btn convert-action-btn--sell"
+              data-factory-id="${f.id}"
+              ${canAfford ? "" : "disabled"}
+            >
+              🏭 Build Factory (${formatCents(f.costCents)})
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    const campaignCards = MARKETING_CAMPAIGNS.map((c) => {
+      const active = hasBrandCampaign(this.gameState, c.id);
+      if (active) {
+        return `
+          <div class="outlet-box outlet-box--max">
+            <div class="outlet-header">
+              <span class="outlet-title">✅ ${c.icon} ${c.name}</span>
+              <span class="outlet-rate">Active Everywhere!</span>
+            </div>
+            <p class="outlet-desc">${c.description}</p>
+          </div>
+        `;
+      }
+      const canAfford = this.gameState.wealth.cashCents >= c.costCents;
+      return `
+        <div class="outlet-box outlet-box--upgrade">
+          <div class="outlet-header">
+            <span class="outlet-title">${c.icon} ${c.name}</span>
+            <span class="outlet-rate">Brand Marketing</span>
+          </div>
+          <p class="outlet-desc">${c.description}</p>
+          <div class="convert-action-row">
+            <span class="stash-note">${canAfford ? "Ready to launch!" : `Need ${formatCents(c.costCents - this.gameState.wealth.cashCents)} more`}</span>
+            <button
+              type="button"
+              class="convert-action-btn convert-action-btn--upgrade"
+              data-campaign-id="${c.id}"
+              ${canAfford ? "" : "disabled"}
+            >
+              📣 Launch (${formatCents(c.costCents)})
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    const passiveSummary =
+      passiveCents > 0
+        ? `🏭 Active Supply Chain Retail Income: <strong>+${formatCents(passiveCents)} every 5 seconds</strong>!`
+        : "Build your own Soap Factory & Snack Co. to cut supply costs and earn steady retail cash!";
+
+    this.dom.bizBody.innerHTML = `
+      <div class="lesson-box">📘 ${phaseInfo.lesson}</div>
+      <p class="stash-note">${passiveSummary}</p>
+      ${factoryCards}
+      ${campaignCards}
+    `;
+
+    for (const btn of this.dom.bizBody.querySelectorAll("[data-factory-id]")) {
+      btn.addEventListener("click", () => {
+        const res = buildSupplyFactory(this.gameState, btn.dataset.factoryId);
+        if (res.ok) {
+          this.sound.playUpgradeFanfare();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showBizFeedback(
+            `🏭 Opened ${res.factory.icon} ${res.factory.name}! Retail profits are rolling in!`,
+          );
+          this._renderBusinessModal();
+        }
+      });
+    }
+
+    for (const btn of this.dom.bizBody.querySelectorAll("[data-campaign-id]")) {
+      btn.addEventListener("click", () => {
+        const res = launchMarketingCampaign(this.gameState, btn.dataset.campaignId);
+        if (res.ok) {
+          this.sound.playUpgradeFanfare();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showBizFeedback(
+            `📣 Launched ${res.campaign.icon} ${res.campaign.name}! Every Squirrelville shop just got a boost!`,
+          );
+          this._renderBusinessModal();
+        }
+      });
+    }
   }
 
   _renderMapModal() {
@@ -1667,11 +1821,18 @@ class SquirrelWashApp {
       `;
     }
 
+    const effectiveRateCents = Math.round(
+      currentTier.centsPerNutValue * getNutSaleMultiplier(this.gameState),
+    );
+    const snackTag = hasSupplyFactory(this.gameState, "snack_company")
+      ? " (1.5× Snack Co.!)"
+      : "";
+
     this.dom.convertBody.innerHTML = `
       <div class="outlet-box">
         <div class="outlet-header">
           <span class="outlet-title">${currentTier.icon} ${currentTier.name}</span>
-          <span class="outlet-rate">${formatCents(currentTier.centsPerNutValue)} / nut val</span>
+          <span class="outlet-rate">${formatCents(effectiveRateCents)} / nut val${snackTag}</span>
         </div>
         <p class="outlet-desc">${currentTier.description}</p>
         <div class="stash-grid">${stashRows}</div>
@@ -1974,24 +2135,28 @@ class SquirrelWashApp {
 
     const { shampooUses, maxShampooUses, usingCheapSoap } = this.gameState.supplies;
     const refillInfo = getShampooRefillInfo(this.gameState);
-    const soapLabel = usingCheapSoap ? "Cheap Soap" : "Shampoo";
-    this.dom.hudShampoo.textContent = `${soapLabel} ${shampooUses}/${maxShampooUses}`;
-    this.dom.hudWashed.textContent = `${this.gameState.stats.squirrelsWashed} washed`;
-
-    const needsRefillPrompt =
-      shampooUses <= 2 || (refillInfo.isUpgraded && usingCheapSoap && refillInfo.canAffordPaid);
-    if (needsRefillPrompt) {
-      if (!refillInfo.isUpgraded) {
-        this.dom.btnRefillShampoo.textContent = "Free Refill";
-      } else if (refillInfo.canAffordPaid) {
-        this.dom.btnRefillShampoo.textContent = `Refill (${formatCents(refillInfo.costCents)})`;
-      } else {
-        this.dom.btnRefillShampoo.textContent = "Free Cheap Soap";
-      }
-      this.dom.btnRefillShampoo.classList.remove("hidden");
-    } else {
+    if (refillInfo.freeFromFactory) {
+      this.dom.hudShampoo.textContent = "Shampoo ∞ (Factory!)";
       this.dom.btnRefillShampoo.classList.add("hidden");
+    } else {
+      const soapLabel = usingCheapSoap ? "Cheap Soap" : "Shampoo";
+      this.dom.hudShampoo.textContent = `${soapLabel} ${shampooUses}/${maxShampooUses}`;
+      const needsRefillPrompt =
+        shampooUses <= 2 || (refillInfo.isUpgraded && usingCheapSoap && refillInfo.canAffordPaid);
+      if (needsRefillPrompt) {
+        if (!refillInfo.isUpgraded) {
+          this.dom.btnRefillShampoo.textContent = "Free Refill";
+        } else if (refillInfo.canAffordPaid) {
+          this.dom.btnRefillShampoo.textContent = `Refill (${formatCents(refillInfo.costCents)})`;
+        } else {
+          this.dom.btnRefillShampoo.textContent = "Free Cheap Soap";
+        }
+        this.dom.btnRefillShampoo.classList.remove("hidden");
+      } else {
+        this.dom.btnRefillShampoo.classList.add("hidden");
+      }
     }
+    this.dom.hudWashed.textContent = `${this.gameState.stats.squirrelsWashed} washed`;
   }
 
   _updateSquirrelCard(squirrelOverride = null) {
@@ -2244,6 +2409,7 @@ class SquirrelWashApp {
         branchTheme: activeCfg.themeId,
         branchName: activeCfg.name,
         decor: activeBranch?.decor || [],
+        campaigns: this.gameState.empire?.brand?.campaigns || [],
         hasWasherHelper: Boolean(speeds.hasStaffWasher),
         staffProgress: this.bizRuntime.staffProgress,
         tunnelModules: activeBranch?.tunnelModules || 0,
@@ -2288,6 +2454,13 @@ class SquirrelWashApp {
           this.washScene.triggerFloatingNote(msg, 730, 245, "#1c7ed6");
         } else if (ev.type === "clerk_refill") {
           this._showToast("🧾 Hazel refilled the shampoo bottle automatically!", 2.2);
+        } else if (ev.type === "brand_sales") {
+          this.washScene.triggerFloatingNote(
+            `🏭 Brand Sales: +${formatCents(ev.centsEarned)}!`,
+            445,
+            155,
+            "#7f4f24",
+          );
         }
       }
       saveGame(this.gameState);

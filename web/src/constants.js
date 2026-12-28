@@ -461,6 +461,77 @@ export const BUSINESS_PHASES = [
     unlockSummary:
       "Unlock the Squirrelville Town Map, open branches in new neighborhoods, tune local prices, and hire Branch Managers!",
   },
+  {
+    phase: 5,
+    id: "brand",
+    title: "Phase 5: Brand, Marketing & Supply Chain",
+    icon: "📣",
+    unlockCostCents: 15000,
+    minBranchesOpen: 2,
+    lesson:
+      "Business Lesson — Brand & Vertical Integration: Marketing grows demand at EVERY shop at once, and owning your own soap & snack factories lowers costs while multiplying profits!",
+    unlockSummary:
+      "Launch Squirrelville Marketing Campaigns (even starring Chez Cheeto Fingerz!) and build your own Squirrel Suds Soap Factory & Snack Co.!",
+  },
+];
+
+export const MARKETING_CAMPAIGNS = [
+  {
+    id: "tree_flyers",
+    name: "Park Tree Flyers",
+    icon: "🌲",
+    costCents: 12000,
+    trafficBonus: 0.25,
+    description: "Colorful posters on every oak tree bring +25% faster customer traffic to ALL shops!",
+  },
+  {
+    id: "dancing_mascot",
+    name: "Dancing Squirrel Mascot",
+    icon: "🐿️",
+    costCents: 22000,
+    starBonus: 0.5,
+    description: "A cheerful waving mascot outside your window adds +0.5★ Brand Appeal to EVERY shop!",
+  },
+  {
+    id: "radio_jingle",
+    name: "Squirrelville Radio Jingle",
+    icon: "📻",
+    costCents: 36000,
+    priceToleranceBonus: 1,
+    description: "Everyone hums your catchy wash song! Squirrels gladly pay +1 higher nut price everywhere!",
+  },
+  {
+    id: "chez_commercial",
+    name: "Chez Cheeto Fingerz TV Ad",
+    icon: "⭐",
+    costCents: 55000,
+    chezChanceMultiplier: 2.5,
+    bonusNuts: 1,
+    description: "Star-studded commercial makes rare VIP Chez visit 2.5× more often + adds +1 bonus nut per wash!",
+  },
+];
+
+export const SUPPLY_CHAIN_FACTORIES = [
+  {
+    id: "soap_factory",
+    name: "Squirrel Suds Soap Factory",
+    icon: "🧴",
+    costCents: 30000,
+    passiveCentsPer5s: 150,
+    freeUnlimitedSoap: true,
+    description:
+      "Make your own deluxe shampoo! Refills become FREE & automatic forever + extra bottles sell to pet stores (+$1.50 every 5s)!",
+  },
+  {
+    id: "snack_company",
+    name: "Squirrel Wash Snack Co.",
+    icon: "🥜",
+    costCents: 48000,
+    passiveCentsPer5s: 250,
+    nutSaleMultiplier: 1.5,
+    description:
+      "Package your own Acorn Cookies & Nut Butter! Boosts ALL nut sales by 1.5× + earns +$2.50 every 5s from grocery shelves!",
+  },
 ];
 
 export const SALON_DECOR_UPGRADES = [

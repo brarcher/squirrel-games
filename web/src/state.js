@@ -7,6 +7,7 @@ import {
   EQUIPMENT_UPGRADES,
   FUR_PALETTES,
   KNICK_KNACKS,
+  MARKETING_CAMPAIGNS,
   NUT_PIPELINE_TIERS,
   NUT_TYPES,
   PERSONALITIES,
@@ -18,6 +19,7 @@ import {
   STAFF_TRAINING_CONFIG,
   STOREFRONT_CONFIG,
   STRESS_THRESHOLDS,
+  SUPPLY_CHAIN_FACTORIES,
   TOWN_BRANCHES,
   TREASURE_OUTLET_TIERS,
   TUNNEL_MODULES,
@@ -98,6 +100,10 @@ function _createDefaultEmpire() {
     activeBranchId: "oak_park",
     storefrontWashes: 0,
     branches,
+    brand: {
+      campaigns: [],
+      factories: [],
+    },
   };
 }
 
@@ -163,10 +169,22 @@ export function getNextTreasureTier(gameState) {
   return TREASURE_OUTLET_TIERS[idx] || null;
 }
 
+export function hasBrandCampaign(gameState, campaignId) {
+  return Boolean(gameState?.empire?.brand?.campaigns?.includes(campaignId));
+}
+
+export function hasSupplyFactory(gameState, factoryId) {
+  return Boolean(gameState?.empire?.brand?.factories?.includes(factoryId));
+}
+
+export function getNutSaleMultiplier(gameState) {
+  return hasSupplyFactory(gameState, "snack_company") ? 1.5 : 1.0;
+}
+
 export function getNutSalePreviewCents(gameState) {
   const nutValue = getTotalNutValue(gameState?.wealth?.nuts);
   const tier = getCurrentNutTier(gameState);
-  return nutValue * tier.centsPerNutValue;
+  return Math.round(nutValue * tier.centsPerNutValue * getNutSaleMultiplier(gameState));
 }
 
 export function sellAllNuts(gameState) {
@@ -176,7 +194,7 @@ export function sellAllNuts(gameState) {
     return { soldNutValue: 0, centsEarned: 0, tier };
   }
 
-  const centsEarned = nutValue * tier.centsPerNutValue;
+  const centsEarned = getNutSalePreviewCents(gameState);
   for (const key of Object.keys(gameState.wealth.nuts)) {
     gameState.wealth.nuts[key] = 0;
   }
@@ -369,12 +387,14 @@ export function getAffordableUpgradeCount(gameState) {
 
 export function getShampooRefillInfo(gameState) {
   const soapTier = getCurrentEquipment(gameState, "scrubSoap");
-  const costCents = soapTier ? soapTier.refillCostCents : 0;
+  const freeFromFactory = hasSupplyFactory(gameState, "soap_factory");
+  const costCents = freeFromFactory ? 0 : soapTier ? soapTier.refillCostCents : 0;
   const maxUses = soapTier ? soapTier.maxShampooUses : 12;
   const canAffordPaid = gameState.wealth.cashCents >= costCents;
   const isUpgraded = costCents > 0;
   return {
     isUpgraded,
+    freeFromFactory,
     costCents,
     maxUses,
     canAffordPaid,
@@ -485,12 +505,14 @@ export function generateSquirrel(
   rng = Math.random,
   usedNames = new Set(),
   totalSpawnedBefore = 0,
+  chezMultiplier = 1.0,
 ) {
   const eligibleForChez =
     totalSpawnedBefore >= CHEZ_CHEETO_CONFIG.minSquirrelsBeforeEligible &&
     !usedNames.has(CHEZ_CHEETO_CONFIG.name);
 
-  if (eligibleForChez && rng() < CHEZ_CHEETO_CONFIG.spawnChance) {
+  const chezChance = Math.min(0.45, CHEZ_CHEETO_CONFIG.spawnChance * chezMultiplier);
+  if (eligibleForChez && rng() < chezChance) {
     const { wishes, preferredDry, preferredStyle } = buildSquirrelWishes(rng, true);
     const { dirtSpots, leaves } = buildDirtSpotsAndLeaves(
       CHEZ_CHEETO_CONFIG.dirtLevel,
@@ -618,15 +640,21 @@ export function applyToolAt(session, gameState, nx, ny, dtSeconds) {
   const step = getCurrentStep(session);
   if (!step) return result;
 
-  // For shampoo step, require at least 1 shampoo use for this squirrel (soft-edge: refillable free in Slice 1)
+  // For shampoo step: free & unlimited once Squirrel Suds Soap Factory is built!
   if (step.id === "shampoo" && !session.shampooCharged) {
-    if (gameState.supplies.shampooUses <= 0) {
-      result.needsShampooRefill = true;
-      return result;
+    if (hasSupplyFactory(gameState, "soap_factory")) {
+      gameState.supplies.shampooUses = gameState.supplies.maxShampooUses;
+      gameState.supplies.usingCheapSoap = false;
+      session.shampooCharged = true;
+    } else {
+      if (gameState.supplies.shampooUses <= 0) {
+        result.needsShampooRefill = true;
+        return result;
+      }
+      gameState.supplies.shampooUses = Math.max(0, gameState.supplies.shampooUses - 1);
+      session.shampooCharged = true;
+      result.shampooUsed = true;
     }
-    gameState.supplies.shampooUses = Math.max(0, gameState.supplies.shampooUses - 1);
-    session.shampooCharged = true;
-    result.shampooUsed = true;
   }
 
   let speedMultiplier = 1.0;
@@ -815,8 +843,10 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
     ? activeBranch.washPrice + activeBranchCfg.extraDirtNuts
     : squirrel.dirtLevel.baseNuts;
 
+  const brandBonus = hasBrandCampaign(gameState, "chez_commercial") ? 1 : 0;
+
   const totalNutTarget =
-    baseWashNuts + matchedWishes.length + stylerBonus + storefrontBonus;
+    baseWashNuts + matchedWishes.length + stylerBonus + storefrontBonus + brandBonus;
 
   // Convert target nut value into fun assortment of nut types
   const nutsEarned = { acorn: 0, hazelnut: 0, walnut: 0, pecan: 0 };
@@ -899,6 +929,7 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
     matchedWishCount: matchedWishes.length,
     stylerBonus,
     storefrontBonus,
+    brandBonus,
     nutsEarned,
     nutValueEarned: getTotalNutValue(nutsEarned),
     foundKnickKnack,
@@ -1003,7 +1034,7 @@ export function sanitizeLoadedState(raw) {
   if (raw.empire && typeof raw.empire === "object") {
     base.empire.unlockedPhase = Math.max(
       0,
-      Math.min(4, Math.floor(Number(raw.empire.unlockedPhase) || 0)),
+      Math.min(5, Math.floor(Number(raw.empire.unlockedPhase) || 0)),
     );
     base.empire.storefrontWashes = Math.max(
       0,
@@ -1011,6 +1042,16 @@ export function sanitizeLoadedState(raw) {
     );
     const validDecorIds = new Set(SALON_DECOR_UPGRADES.map((d) => d.id));
     const validStaffIds = new Set(STAFF_CATALOG.map((s) => s.id));
+    const validCampaignIds = new Set(MARKETING_CAMPAIGNS.map((c) => c.id));
+    const validFactoryIds = new Set(SUPPLY_CHAIN_FACTORIES.map((f) => f.id));
+    if (raw.empire.brand && typeof raw.empire.brand === "object") {
+      base.empire.brand.campaigns = Array.isArray(raw.empire.brand.campaigns)
+        ? [...new Set(raw.empire.brand.campaigns.filter((id) => validCampaignIds.has(id)))]
+        : [];
+      base.empire.brand.factories = Array.isArray(raw.empire.brand.factories)
+        ? [...new Set(raw.empire.brand.factories.filter((id) => validFactoryIds.has(id)))]
+        : [];
+    }
     if (raw.empire.branches && typeof raw.empire.branches === "object") {
       for (const cfg of TOWN_BRANCHES) {
         const rb = raw.empire.branches[cfg.id];
