@@ -10,12 +10,17 @@ import {
   NUT_PIPELINE_TIERS,
   NUT_TYPES,
   PERSONALITIES,
+  SALON_DECOR_UPGRADES,
   SAVE_VERSION,
   SQUIRREL_NAMES,
   SQUIRREL_ZONES,
+  STAFF_CATALOG,
+  STAFF_TRAINING_CONFIG,
   STOREFRONT_CONFIG,
   STRESS_THRESHOLDS,
+  TOWN_BRANCHES,
   TREASURE_OUTLET_TIERS,
+  TUNNEL_MODULES,
   WASH_STEPS,
   WISH_CATALOG,
 } from "./constants.js";
@@ -63,11 +68,35 @@ export function createInitialGameState() {
       dryerLevel: 0,
       stylerLevel: 0,
     },
+    empire: _createDefaultEmpire(),
     settings: {
       soundEnabled: true,
       musicEnabled: true,
     },
     lastSavedAt: null,
+  };
+}
+
+function _createDefaultEmpire() {
+  const branches = {};
+  for (const cfg of TOWN_BRANCHES) {
+    branches[cfg.id] = {
+      id: cfg.id,
+      unlocked: cfg.id === "oak_park",
+      washPrice: cfg.defaultPrice,
+      decor: [],
+      staffIds: [],
+      trainingLevel: 0,
+      tunnelModules: 0,
+      hasManager: false,
+      washesCompleted: 0,
+    };
+  }
+  return {
+    unlockedPhase: 0,
+    activeBranchId: "oak_park",
+    storefrontWashes: 0,
+    branches,
   };
 }
 
@@ -762,9 +791,21 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
   }
 
   const stylerBonus = getCurrentEquipment(gameState, "styler").bonusNuts || 0;
-  const storefrontBonus = hasStorefront(gameState) ? STOREFRONT_CONFIG.bonusNuts : 0;
+  const isSalon = hasStorefront(gameState);
+  const storefrontBonus = isSalon ? STOREFRONT_CONFIG.bonusNuts : 0;
+
+  // Once Phase 1 (Wash Menu & Pricing) is unlocked, customers pay your set Wash Price!
+  const activeBranchId = gameState?.empire?.activeBranchId || "oak_park";
+  const activeBranch = gameState?.empire?.branches?.[activeBranchId];
+  const activeBranchCfg = TOWN_BRANCHES.find((b) => b.id === activeBranchId) || TOWN_BRANCHES[0];
+  const usesMenuPricing = isSalon && (gameState?.empire?.unlockedPhase || 0) >= 1 && activeBranch;
+
+  const baseWashNuts = usesMenuPricing
+    ? activeBranch.washPrice + activeBranchCfg.extraDirtNuts
+    : squirrel.dirtLevel.baseNuts;
+
   const totalNutTarget =
-    squirrel.dirtLevel.baseNuts + matchedWishes.length + stylerBonus + storefrontBonus;
+    baseWashNuts + matchedWishes.length + stylerBonus + storefrontBonus;
 
   // Convert target nut value into fun assortment of nut types
   const nutsEarned = { acorn: 0, hazelnut: 0, walnut: 0, pecan: 0 };
@@ -791,13 +832,14 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
   }
 
   let foundKnickKnack = null;
+  const treasureChance = isSalon ? activeBranchCfg.treasureChance : 0.38;
   if (squirrel.specialId === CHEZ_CHEETO_CONFIG.specialId) {
     const ownedIds = new Set(gameState.wealth.knickKnacks.map((k) => k.id));
     const freshChoices = DIAMOND_JEWELRY.filter((d) => !ownedIds.has(d.id));
     const pool = freshChoices.length > 0 ? freshChoices : DIAMOND_JEWELRY;
     foundKnickKnack = { ...pick(pool, rng) };
     gameState.wealth.knickKnacks.push(foundKnickKnack);
-  } else if (rng() < 0.38) {
+  } else if (rng() < treasureChance) {
     foundKnickKnack = { ...pick(KNICK_KNACKS, rng) };
     if (foundKnickKnack.directCash) {
       gameState.wealth.cashCents += foundKnickKnack.cents;
@@ -812,6 +854,12 @@ export function awardWashCompletion(gameState, session, rng = Math.random) {
   }
 
   gameState.stats.squirrelsWashed += 1;
+  if (isSalon && gameState.empire) {
+    gameState.empire.storefrontWashes = (gameState.empire.storefrontWashes || 0) + 1;
+    if (activeBranch) {
+      activeBranch.washesCompleted = (activeBranch.washesCompleted || 0) + 1;
+    }
+  }
 
   // If the player unlocked & enabled Auto-Sell Nuts (Bakery Wholesale tier), convert nuts automatically!
   let autoSoldCents = 0;
@@ -922,6 +970,54 @@ export function sanitizeLoadedState(raw) {
     base.supplies.usingCheapSoap = Boolean(raw.supplies.usingCheapSoap);
   } else {
     base.supplies.shampooUses = base.supplies.maxShampooUses;
+  }
+
+  if (raw.empire && typeof raw.empire === "object") {
+    base.empire.unlockedPhase = Math.max(
+      0,
+      Math.min(4, Math.floor(Number(raw.empire.unlockedPhase) || 0)),
+    );
+    base.empire.storefrontWashes = Math.max(
+      0,
+      Math.floor(Number(raw.empire.storefrontWashes) || 0),
+    );
+    const validDecorIds = new Set(SALON_DECOR_UPGRADES.map((d) => d.id));
+    const validStaffIds = new Set(STAFF_CATALOG.map((s) => s.id));
+    if (raw.empire.branches && typeof raw.empire.branches === "object") {
+      for (const cfg of TOWN_BRANCHES) {
+        const rb = raw.empire.branches[cfg.id];
+        if (!rb || typeof rb !== "object") continue;
+        const target = base.empire.branches[cfg.id];
+        target.unlocked = cfg.id === "oak_park" ? true : Boolean(rb.unlocked);
+        target.washPrice = Math.max(
+          2,
+          Math.min(12, Math.round(Number(rb.washPrice) || cfg.defaultPrice)),
+        );
+        target.decor = Array.isArray(rb.decor)
+          ? [...new Set(rb.decor.filter((id) => validDecorIds.has(id)))]
+          : [];
+        target.staffIds = Array.isArray(rb.staffIds)
+          ? [...new Set(rb.staffIds.filter((id) => validStaffIds.has(id)))]
+          : [];
+        target.trainingLevel = Math.max(
+          0,
+          Math.min(
+            STAFF_TRAINING_CONFIG.maxLevel,
+            Math.floor(Number(rb.trainingLevel) || 0),
+          ),
+        );
+        target.tunnelModules = Math.max(
+          0,
+          Math.min(TUNNEL_MODULES.length, Math.floor(Number(rb.tunnelModules) || 0)),
+        );
+        target.hasManager = Boolean(rb.hasManager);
+        target.washesCompleted = Math.max(0, Math.floor(Number(rb.washesCompleted) || 0));
+      }
+    }
+    const reqActive = raw.empire.activeBranchId;
+    if (reqActive && base.empire.branches[reqActive]?.unlocked) {
+      base.empire.activeBranchId = reqActive;
+    }
   }
 
   if (raw.settings && typeof raw.settings === "object") {

@@ -103,6 +103,13 @@
             <span>🛒 Upgrades</span>
             <span id="shop-badge" class="shop-badge hidden">0</span>
           </button>
+          <button id="btn-business" class="biz-btn hidden" type="button">
+            <span>📈 Business</span>
+            <span id="biz-badge" class="biz-badge hidden">NEW!</span>
+          </button>
+          <button id="btn-map" class="map-btn hidden" type="button">
+            <span>🗺️ Town Map</span>
+          </button>
           <button id="btn-music" class="icon-btn" type="button" aria-label="Toggle background music" title="Toggle music">
             🎵
           </button>
@@ -114,6 +121,16 @@
           </button>
         </div>
       </header>
+
+      <!-- Live Instructional Business Coach Hint Bar -->
+      <div id="coach-bar" class="coach-bar" aria-live="polite">
+        <span id="coach-text" class="coach-bar__text">
+          💡 Tip: Drag over the squirrel to wash all 6 steps and earn nuts!
+        </span>
+        <button id="coach-action" class="mini-btn coach-bar__btn hidden" type="button">
+          Go
+        </button>
+      </div>
 
       <!-- Main Interactive Stage -->
       <main class="stage-wrap">
@@ -234,6 +251,57 @@
 
           <div id="shop-feedback" class="convert-feedback hidden" aria-live="polite"></div>
           <div id="shop-body" class="convert-body"></div>
+        </div>
+      </div>
+
+      <!-- Business Development Hub Modal (Phases 1-4: Plan, Pricing, Staff, Tunnel) -->
+      <div id="business-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="business-modal-title">
+        <div class="convert-card convert-card--wide">
+          <div class="convert-card__head">
+            <h2 id="business-modal-title">📈 Business Hub</h2>
+            <div class="convert-card__head-right">
+              <span id="biz-branch-pill" class="outlet-rate">🌳 Oak Park Original</span>
+              <span id="biz-cash-pill" class="convert-cash-pill">Cash: $0.00</span>
+              <button id="btn-close-business" class="icon-btn icon-btn--text" type="button">
+                Close
+              </button>
+            </div>
+          </div>
+
+          <div id="biz-tabs" class="biz-tabs" role="tablist">
+            <button id="tab-biz-overview" class="convert-tab convert-tab--active" type="button" role="tab">
+              📋 Growth Plan
+            </button>
+            <button id="tab-biz-pricing" class="convert-tab hidden" type="button" role="tab">
+              🏷️ Pricing &amp; Decor
+            </button>
+            <button id="tab-biz-staff" class="convert-tab hidden" type="button" role="tab">
+              🤝 Staff
+            </button>
+            <button id="tab-biz-automation" class="convert-tab hidden" type="button" role="tab">
+              ⚙️ Wash Tunnel
+            </button>
+          </div>
+
+          <div id="biz-feedback" class="convert-feedback hidden" aria-live="polite"></div>
+          <div id="biz-body" class="convert-body"></div>
+        </div>
+      </div>
+
+      <!-- Phase 4: Squirrelville Town Map Modal -->
+      <div id="map-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
+        <div class="convert-card convert-card--wide">
+          <div class="convert-card__head">
+            <h2 id="map-modal-title">🗺️ Squirrelville Town Map</h2>
+            <div class="convert-card__head-right">
+              <span id="map-cash-pill" class="convert-cash-pill">Cash: $0.00</span>
+              <button id="btn-close-map" class="icon-btn icon-btn--text" type="button">
+                Close
+              </button>
+            </div>
+          </div>
+          <div id="map-feedback" class="convert-feedback hidden" aria-live="polite"></div>
+          <div id="map-body" class="convert-body"></div>
         </div>
       </div>
 

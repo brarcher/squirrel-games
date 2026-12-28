@@ -1,12 +1,41 @@
 import {
+  BUSINESS_PHASES,
   DRY_MODES,
   EQUIPMENT_UPGRADES,
   NUT_TYPES,
+  SALON_DECOR_UPGRADES,
+  STAFF_CATALOG,
+  STAFF_TRAINING_CONFIG,
   STOREFRONT_CONFIG,
   STYLE_MODES,
+  TOWN_BRANCHES,
+  TUNNEL_MODULES,
   WASH_STEPS,
 } from "./constants.js";
 import { SoundEffects } from "./audio.js";
+import {
+  buyBranchDecor,
+  buyTunnelModule,
+  getActiveBranchConfig,
+  getActiveBranchState,
+  getBranchAutomationSpeeds,
+  getBranchConfig,
+  getBranchDemandInfo,
+  getBranchQualityStars,
+  getBranchState,
+  getBusinessCoachHint,
+  getNextPhaseStatus,
+  getStaffTrainingCostCents,
+  getUnlockedPhase,
+  hireBranchManager,
+  hireStaff,
+  openTownBranch,
+  setBranchPrice,
+  tickBusinessSimulation,
+  trainBranchStaff,
+  unlockNextBusinessPhase,
+  visitBranch,
+} from "./business.js";
 import { BackgroundMusic } from "./music.js";
 import {
   advancePendingStep,
@@ -62,6 +91,15 @@ class SquirrelWashApp {
     this.paymentTimer = 0;
     this.convertTab = "nuts";
     this.shopTab = "equipment";
+    this.bizTab = "overview";
+    this.currentCoachAction = null;
+    this.bizRuntime = {
+      staffTimer: 0,
+      staffProgress: 0,
+      tunnelTimer: 0,
+      tunnelProgress: 0,
+      remoteTimers: {},
+    };
     this.lastWarningSoundAt = 0;
     this.lastFrameTime = performance.now();
 
@@ -107,11 +145,18 @@ class SquirrelWashApp {
       convertBadge: document.getElementById("convert-badge"),
       btnShop: document.getElementById("btn-shop"),
       shopBadge: document.getElementById("shop-badge"),
+      btnBusiness: document.getElementById("btn-business"),
+      bizBadge: document.getElementById("biz-badge"),
+      btnMap: document.getElementById("btn-map"),
       btnMusic: document.getElementById("btn-music"),
       btnSound: document.getElementById("btn-sound"),
       btnHome: document.getElementById("btn-home"),
       hudNutsBtn: document.getElementById("hud-nuts-btn"),
       hudCashBtn: document.getElementById("hud-cash-btn"),
+
+      coachBar: document.getElementById("coach-bar"),
+      coachText: document.getElementById("coach-text"),
+      coachAction: document.getElementById("coach-action"),
 
       squirrelCard: document.getElementById("squirrel-card"),
       sqName: document.getElementById("sq-name"),
@@ -156,6 +201,23 @@ class SquirrelWashApp {
       tabLocation: document.getElementById("tab-location"),
       shopFeedback: document.getElementById("shop-feedback"),
       shopBody: document.getElementById("shop-body"),
+
+      businessModal: document.getElementById("business-modal"),
+      bizBranchPill: document.getElementById("biz-branch-pill"),
+      bizCashPill: document.getElementById("biz-cash-pill"),
+      btnCloseBusiness: document.getElementById("btn-close-business"),
+      tabBizOverview: document.getElementById("tab-biz-overview"),
+      tabBizPricing: document.getElementById("tab-biz-pricing"),
+      tabBizStaff: document.getElementById("tab-biz-staff"),
+      tabBizAutomation: document.getElementById("tab-biz-automation"),
+      bizFeedback: document.getElementById("biz-feedback"),
+      bizBody: document.getElementById("biz-body"),
+
+      mapModal: document.getElementById("map-modal"),
+      mapCashPill: document.getElementById("map-cash-pill"),
+      btnCloseMap: document.getElementById("btn-close-map"),
+      mapFeedback: document.getElementById("map-feedback"),
+      mapBody: document.getElementById("map-body"),
 
       subtoolBar: document.getElementById("subtool-bar"),
       stepButtons: document.getElementById("step-buttons"),
@@ -293,6 +355,68 @@ class SquirrelWashApp {
       this._renderShopModal();
     });
 
+    this.dom.btnBusiness.addEventListener("click", () => {
+      this.sound.playClick();
+      const next = getNextPhaseStatus(this.gameState);
+      const tab = next.ready
+        ? "overview"
+        : getUnlockedPhase(this.gameState) >= 1
+          ? this.bizTab
+          : "overview";
+      this._openBusinessModal(tab);
+    });
+
+    this.dom.btnCloseBusiness.addEventListener("click", () => {
+      this.sound.playClick();
+      this._closeBusinessModal();
+    });
+
+    this.dom.businessModal.addEventListener("click", (e) => {
+      if (e.target === this.dom.businessModal) {
+        this._closeBusinessModal();
+      }
+    });
+
+    this.dom.tabBizOverview.addEventListener("click", () => {
+      this.sound.playClick();
+      this.bizTab = "overview";
+      this._renderBusinessModal();
+    });
+    this.dom.tabBizPricing.addEventListener("click", () => {
+      this.sound.playClick();
+      this.bizTab = "pricing";
+      this._renderBusinessModal();
+    });
+    this.dom.tabBizStaff.addEventListener("click", () => {
+      this.sound.playClick();
+      this.bizTab = "staff";
+      this._renderBusinessModal();
+    });
+    this.dom.tabBizAutomation.addEventListener("click", () => {
+      this.sound.playClick();
+      this.bizTab = "automation";
+      this._renderBusinessModal();
+    });
+
+    this.dom.btnMap.addEventListener("click", () => {
+      this.sound.playClick();
+      this._openMapModal();
+    });
+    this.dom.btnCloseMap.addEventListener("click", () => {
+      this.sound.playClick();
+      this._closeMapModal();
+    });
+    this.dom.mapModal.addEventListener("click", (e) => {
+      if (e.target === this.dom.mapModal) {
+        this._closeMapModal();
+      }
+    });
+
+    this.dom.coachAction.addEventListener("click", () => {
+      this.sound.playClick();
+      this._handleCoachAction(this.currentCoachAction);
+    });
+
     this.dom.btnConvert.addEventListener("click", () => {
       this.sound.playClick();
       const defaultTab =
@@ -338,12 +462,7 @@ class SquirrelWashApp {
 
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        if (!this.dom.convertModal.classList.contains("hidden")) {
-          this._closeConvertModal();
-        }
-        if (!this.dom.shopModal.classList.contains("hidden")) {
-          this._closeShopModal();
-        }
+        this._closeAllModals();
       }
     });
   }
@@ -411,8 +530,7 @@ class SquirrelWashApp {
 
   _showTitleScreen() {
     this.mode = "title";
-    this._closeConvertModal();
-    this._closeShopModal();
+    this._closeAllModals();
     this.dom.paymentCard.classList.add("hidden");
     this.dom.gameScreen.classList.remove("screen--active");
     this.dom.titleScreen.classList.add("screen--active");
@@ -438,8 +556,7 @@ class SquirrelWashApp {
 
     this.dom.titleScreen.classList.remove("screen--active");
     this.dom.gameScreen.classList.add("screen--active");
-    this._closeConvertModal();
-    this._closeShopModal();
+    this._closeAllModals();
     this.dom.paymentCard.classList.add("hidden");
 
     // Seed initial waiting line and let the first squirrel walk right into the tub!
@@ -448,6 +565,13 @@ class SquirrelWashApp {
     this.enteringSquirrel = null;
     this.arrivalTimer = 0;
     this.paymentTimer = 0;
+    this.bizRuntime = {
+      staffTimer: 0,
+      staffProgress: 0,
+      tunnelTimer: 0,
+      tunnelProgress: 0,
+      remoteTimers: {},
+    };
     this.washScene.enterAnim = null;
     this.washScene.exitAnim = null;
     this.washScene.spookAnim = null;
@@ -469,9 +593,24 @@ class SquirrelWashApp {
     return used;
   }
 
-  _enqueueNewSquirrel() {
+  _enqueueNewSquirrel({ checkDemand = false } = {}) {
     const maxQueue = hasStorefront(this.gameState) ? STOREFRONT_CONFIG.maxQueueSize : 4;
     if (this.queue.length >= maxQueue) return;
+
+    // Phase 1 Supply & Demand: if Wash Price is too high for Shop Stars, some squirrels walk past!
+    if (checkDemand && hasStorefront(this.gameState) && getUnlockedPhase(this.gameState) >= 1) {
+      const demand = getBranchDemandInfo(this.gameState);
+      if (Math.random() > demand.acceptRate) {
+        this.washScene.triggerFloatingNote(
+          `"${demand.price} Nuts? Too pricey!" 🌰`,
+          705,
+          155,
+          "#c1121f",
+        );
+        return;
+      }
+    }
+
     const spawnedBefore = this.gameState.stats.totalSquirrelsSpawned;
     const squirrel = generateSquirrel(Math.random, this._usedNames(), spawnedBefore);
     this.gameState.stats.totalSquirrelsSpawned = spawnedBefore + 1;
@@ -604,8 +743,31 @@ class SquirrelWashApp {
     this.paymentTimer = isDiamond ? 7.5 : 5.5;
   }
 
+  _closeAllModals() {
+    this.dom.convertModal.classList.add("hidden");
+    this.dom.shopModal.classList.add("hidden");
+    this.dom.businessModal.classList.add("hidden");
+    this.dom.mapModal.classList.add("hidden");
+  }
+
+  _handleCoachAction(target) {
+    if (!target) return;
+    if (target === "map") {
+      this._openMapModal();
+      return;
+    }
+    const [modal, tab] = target.split(":");
+    if (modal === "convert") {
+      this._openConvertModal(tab || "nuts");
+    } else if (modal === "shop") {
+      this._openShopModal(tab || "equipment");
+    } else if (modal === "business") {
+      this._openBusinessModal(tab || "overview");
+    }
+  }
+
   _openConvertModal(tab = "nuts") {
-    this._closeShopModal();
+    this._closeAllModals();
     this.convertTab = tab;
     this.washScene.pointer.down = false;
     this.dom.convertFeedback.classList.add("hidden");
@@ -618,7 +780,7 @@ class SquirrelWashApp {
   }
 
   _openShopModal(tab = "equipment") {
-    this._closeConvertModal();
+    this._closeAllModals();
     this.shopTab = tab;
     this.washScene.pointer.down = false;
     this.dom.shopFeedback.classList.add("hidden");
@@ -628,6 +790,583 @@ class SquirrelWashApp {
 
   _closeShopModal() {
     this.dom.shopModal.classList.add("hidden");
+  }
+
+  _openBusinessModal(tab = "overview") {
+    this._closeAllModals();
+    const phase = getUnlockedPhase(this.gameState);
+    if (
+      (tab === "pricing" && phase < 1) ||
+      (tab === "staff" && phase < 2) ||
+      (tab === "automation" && phase < 3)
+    ) {
+      this.bizTab = "overview";
+    } else {
+      this.bizTab = tab;
+    }
+    this.washScene.pointer.down = false;
+    this.dom.bizFeedback.classList.add("hidden");
+    this.dom.businessModal.classList.remove("hidden");
+    this._renderBusinessModal();
+  }
+
+  _closeBusinessModal() {
+    this.dom.businessModal.classList.add("hidden");
+  }
+
+  _showBizFeedback(message) {
+    this.dom.bizFeedback.textContent = message;
+    this.dom.bizFeedback.classList.remove("hidden");
+  }
+
+  _openMapModal() {
+    this._closeAllModals();
+    this.washScene.pointer.down = false;
+    this.dom.mapFeedback.classList.add("hidden");
+    this.dom.mapModal.classList.remove("hidden");
+    this._renderMapModal();
+  }
+
+  _closeMapModal() {
+    this.dom.mapModal.classList.add("hidden");
+  }
+
+  _showMapFeedback(message) {
+    this.dom.mapFeedback.textContent = message;
+    this.dom.mapFeedback.classList.remove("hidden");
+  }
+
+  _renderBusinessModal() {
+    const phase = getUnlockedPhase(this.gameState);
+    const branchCfg = getActiveBranchConfig(this.gameState);
+    this.dom.bizBranchPill.textContent = `${branchCfg.icon} ${branchCfg.name}`;
+    this.dom.bizCashPill.textContent = `Cash: ${formatCents(this.gameState.wealth.cashCents)}`;
+
+    // Progressively reveal tabs only after the user chooses to unlock each phase!
+    this.dom.tabBizPricing.classList.toggle("hidden", phase < 1);
+    this.dom.tabBizStaff.classList.toggle("hidden", phase < 2);
+    this.dom.tabBizAutomation.classList.toggle("hidden", phase < 3);
+
+    this.dom.tabBizOverview.classList.toggle("convert-tab--active", this.bizTab === "overview");
+    this.dom.tabBizPricing.classList.toggle("convert-tab--active", this.bizTab === "pricing");
+    this.dom.tabBizStaff.classList.toggle("convert-tab--active", this.bizTab === "staff");
+    this.dom.tabBizAutomation.classList.toggle(
+      "convert-tab--active",
+      this.bizTab === "automation",
+    );
+
+    if (this.bizTab === "pricing" && phase >= 1) {
+      this._renderBizPricingTab();
+    } else if (this.bizTab === "staff" && phase >= 2) {
+      this._renderBizStaffTab();
+    } else if (this.bizTab === "automation" && phase >= 3) {
+      this._renderBizAutomationTab();
+    } else {
+      this._renderBizOverviewTab();
+    }
+  }
+
+  _renderBizOverviewTab() {
+    const phase = getUnlockedPhase(this.gameState);
+    const nextStatus = getNextPhaseStatus(this.gameState);
+
+    let nextHtml = "";
+    if (nextStatus.available && nextStatus.nextPhase) {
+      const np = nextStatus.nextPhase;
+      const reqRows = nextStatus.requirements
+        .map(
+          (r) => `
+          <div class="check-row ${r.done ? "check-row--done" : ""}">
+            <span>${r.done ? "✅" : "⬜"} ${r.label}</span>
+            <span>${r.progress}</span>
+          </div>`,
+        )
+        .join("");
+
+      const costText =
+        np.unlockCostCents > 0 ? ` (${formatCents(np.unlockCostCents)})` : " (Free!)";
+      nextHtml = `
+        <div class="outlet-box outlet-box--upgrade">
+          <div class="outlet-header">
+            <span class="outlet-title">🚀 Next Step: ${np.icon} ${np.title}</span>
+            <span class="outlet-rate">${nextStatus.ready ? "READY!" : "In Progress"}</span>
+          </div>
+          <p class="outlet-desc">${np.unlockSummary}</p>
+          ${reqRows ? `<div class="upgrade-checklist">${reqRows}</div>` : ""}
+          <button
+            id="btn-unlock-next-phase"
+            type="button"
+            class="convert-action-btn convert-action-btn--sell"
+            ${nextStatus.ready ? "" : "disabled"}
+          >
+            ${nextStatus.ready ? `🎉 Unlock ${np.title}${costText}` : "Complete goals above to unlock!"}
+          </button>
+        </div>
+      `;
+    } else if (phase >= 4) {
+      nextHtml = `
+        <div class="outlet-box outlet-box--max">
+          <div class="outlet-header">
+            <span class="outlet-title">🏆 All 4 Business Phases Unlocked!</span>
+            <span class="outlet-rate">Squirrel Wash CEO</span>
+          </div>
+          <p class="outlet-desc">
+            You've grown from a backyard tub to a full multi-shop Squirrel Wash Empire! Open the Town Map to expand to every neighborhood.
+          </p>
+        </div>
+      `;
+    }
+
+    const lessonsHtml = BUSINESS_PHASES.map((p) => {
+      const unlocked = phase >= p.phase;
+      return `
+        <div class="outlet-box ${unlocked ? "outlet-box--max" : ""}">
+          <div class="outlet-header">
+            <span class="outlet-title">${unlocked ? "✅" : "🔒"} ${p.icon} ${p.title}</span>
+            <span class="outlet-rate">${unlocked ? "Unlocked" : "Upcoming"}</span>
+          </div>
+          ${unlocked ? `<div class="lesson-box">📘 ${p.lesson}</div>` : `<p class="outlet-desc">${p.unlockSummary}</p>`}
+        </div>
+      `;
+    }).join("");
+
+    this.dom.bizBody.innerHTML = `${nextHtml}${lessonsHtml}`;
+
+    const unlockBtn = document.getElementById("btn-unlock-next-phase");
+    if (unlockBtn) {
+      unlockBtn.addEventListener("click", () => {
+        const res = unlockNextBusinessPhase(this.gameState);
+        if (res.ok) {
+          this.sound.playUpgradeFanfare();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showBizFeedback(
+            `🎉 Unlocked ${res.phase.icon} ${res.phase.title}! ${res.phase.lesson}`,
+          );
+          if (res.phase.phase === 1) this.bizTab = "pricing";
+          else if (res.phase.phase === 2) this.bizTab = "staff";
+          else if (res.phase.phase === 3) this.bizTab = "automation";
+          else if (res.phase.phase === 4) {
+            this._openMapModal();
+            this._showMapFeedback(
+              `🎉 Welcome to the Squirrelville Town Map! ${res.phase.lesson}`,
+            );
+            return;
+          }
+          this._renderBusinessModal();
+        }
+      });
+    }
+  }
+
+  _renderBizPricingTab() {
+    const branchCfg = getActiveBranchConfig(this.gameState);
+    const branch = getActiveBranchState(this.gameState);
+    const demand = getBranchDemandInfo(this.gameState);
+    const phaseInfo = BUSINESS_PHASES[0];
+
+    const decorCards = SALON_DECOR_UPGRADES.map((d) => {
+      const owned = branch.decor.includes(d.id);
+      if (owned) {
+        return `
+          <div class="outlet-box outlet-box--max">
+            <div class="outlet-header">
+              <span class="outlet-title">✅ ${d.icon} ${d.name}</span>
+              <span class="outlet-rate">+${d.starBonus}★ Owned</span>
+            </div>
+            <p class="outlet-desc">${d.description}</p>
+          </div>
+        `;
+      }
+      const canAfford = this.gameState.wealth.cashCents >= d.costCents;
+      return `
+        <div class="outlet-box outlet-box--upgrade">
+          <div class="outlet-header">
+            <span class="outlet-title">${d.icon} ${d.name}</span>
+            <span class="outlet-rate">+${d.starBonus}★ Quality</span>
+          </div>
+          <p class="outlet-desc">${d.description}</p>
+          <div class="convert-action-row">
+            <span class="stash-note">${canAfford ? "Ready to decorate!" : `Need ${formatCents(d.costCents - this.gameState.wealth.cashCents)} more`}</span>
+            <button
+              type="button"
+              class="convert-action-btn convert-action-btn--upgrade"
+              data-decor-id="${d.id}"
+              ${canAfford ? "" : "disabled"}
+            >
+              Buy (${formatCents(d.costCents)})
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    this.dom.bizBody.innerHTML = `
+      <div class="lesson-box">📘 ${phaseInfo.lesson}</div>
+      <div class="outlet-box">
+        <div class="outlet-header">
+          <span class="outlet-title">🏷️ ${branchCfg.name} Menu Price</span>
+          <span class="outlet-rate">⭐ ${demand.stars} / 5.0 Stars · Fair: ~${demand.fairPrice} Nuts</span>
+        </div>
+        <div class="price-controls">
+          <div class="price-stepper">
+            <button id="btn-price-down" class="icon-btn" type="button" ${demand.price <= 2 ? "disabled" : ""}>➖</button>
+            <span class="price-value">${demand.price} 🌰</span>
+            <button id="btn-price-up" class="icon-btn" type="button" ${demand.price >= 12 ? "disabled" : ""}>➕</button>
+          </div>
+          <span class="buzz-pill buzz-pill--${demand.buzzMood}">${demand.buzzLabel}</span>
+        </div>
+        <p class="outlet-desc">
+          Market type: <strong>${branchCfg.marketType}</strong>. Raise Stars with salon decor so squirrels gladly pay higher nut prices!
+        </p>
+      </div>
+      ${decorCards}
+    `;
+
+    document.getElementById("btn-price-down")?.addEventListener("click", () => {
+      if (setBranchPrice(this.gameState, demand.price - 1)) {
+        this.sound.playClick();
+        saveGame(this.gameState);
+        this._updateHud();
+        this._renderBusinessModal();
+      }
+    });
+    document.getElementById("btn-price-up")?.addEventListener("click", () => {
+      if (setBranchPrice(this.gameState, demand.price + 1)) {
+        this.sound.playClick();
+        saveGame(this.gameState);
+        this._updateHud();
+        this._renderBusinessModal();
+      }
+    });
+
+    for (const btn of this.dom.bizBody.querySelectorAll("[data-decor-id]")) {
+      btn.addEventListener("click", () => {
+        const res = buyBranchDecor(this.gameState, btn.dataset.decorId);
+        if (res.ok) {
+          this.sound.playUpgradeFanfare();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showBizFeedback(
+            `Decorated ${branchCfg.name} with ${res.decor.icon} ${res.decor.name}! Shop quality is now ${getBranchQualityStars(this.gameState)}★!`,
+          );
+          this._renderBusinessModal();
+        }
+      });
+    }
+  }
+
+  _renderBizStaffTab() {
+    const branchCfg = getActiveBranchConfig(this.gameState);
+    const branch = getActiveBranchState(this.gameState);
+    const speeds = getBranchAutomationSpeeds(this.gameState);
+    const phaseInfo = BUSINESS_PHASES[1];
+
+    const staffCards = STAFF_CATALOG.map((st) => {
+      const hired = branch.staffIds.includes(st.id);
+      if (hired) {
+        return `
+          <div class="outlet-box outlet-box--max">
+            <div class="outlet-header">
+              <span class="outlet-title">✅ ${st.icon} ${st.name}</span>
+              <span class="outlet-rate">Working at ${branchCfg.name}!</span>
+            </div>
+            <p class="outlet-desc">${st.description}</p>
+          </div>
+        `;
+      }
+      const canAfford = this.gameState.wealth.cashCents >= st.costCents;
+      return `
+        <div class="outlet-box outlet-box--upgrade">
+          <div class="outlet-header">
+            <span class="outlet-title">${st.icon} ${st.name}</span>
+            <span class="outlet-rate">${st.role === "washer" ? "Works Tub #2" : "Front Desk"}</span>
+          </div>
+          <p class="outlet-desc">${st.description}</p>
+          <div class="convert-action-row">
+            <span class="stash-note">${canAfford ? "Ready to hire!" : `Need ${formatCents(st.costCents - this.gameState.wealth.cashCents)} more`}</span>
+            <button
+              type="button"
+              class="convert-action-btn convert-action-btn--upgrade"
+              data-staff-id="${st.id}"
+              ${canAfford ? "" : "disabled"}
+            >
+              Hire (${formatCents(st.costCents)})
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    const trainCost = getStaffTrainingCostCents(branch);
+    let trainingHtml = "";
+    if (trainCost !== null) {
+      const canTrain = this.gameState.wealth.cashCents >= trainCost;
+      trainingHtml = `
+        <div class="outlet-box outlet-box--upgrade">
+          <div class="outlet-header">
+            <span class="outlet-title">🎓 Staff Training (Lv.${branch.trainingLevel} → Lv.${branch.trainingLevel + 1})</span>
+            <span class="outlet-rate">+20% Speed &amp; Better Wishes</span>
+          </div>
+          <p class="outlet-desc">Teach your helpers faster scrubbing &amp; wish-matching tricks!</p>
+          <div class="convert-action-row">
+            <span class="stash-note">
+              ${speeds.staffCycleSeconds ? `Current Tub #2 pace: ~${speeds.staffCycleSeconds.toFixed(1)}s/wash` : "Hire a Wash Helper to activate Tub #2!"}
+            </span>
+            <button
+              id="btn-train-staff"
+              type="button"
+              class="convert-action-btn convert-action-btn--upgrade"
+              ${canTrain ? "" : "disabled"}
+            >
+              Train (${formatCents(trainCost)})
+            </button>
+          </div>
+        </div>
+      `;
+    } else {
+      trainingHtml = `
+        <div class="outlet-box outlet-box--max">
+          <div class="outlet-header">
+            <span class="outlet-title">🎓 Master-Trained Team (Max Lv.${STAFF_TRAINING_CONFIG.maxLevel})</span>
+            <span class="outlet-rate">~${(speeds.staffCycleSeconds || 0).toFixed(1)}s/wash</span>
+          </div>
+          <p class="outlet-desc">Your staff are top-notch squirrel groomers!</p>
+        </div>
+      `;
+    }
+
+    this.dom.bizBody.innerHTML = `
+      <div class="lesson-box">📘 ${phaseInfo.lesson}</div>
+      ${staffCards}
+      ${trainingHtml}
+    `;
+
+    for (const btn of this.dom.bizBody.querySelectorAll("[data-staff-id]")) {
+      btn.addEventListener("click", () => {
+        const res = hireStaff(this.gameState, btn.dataset.staffId);
+        if (res.ok) {
+          this.sound.playUpgradeFanfare();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showBizFeedback(
+            `Hired ${res.staff.icon} ${res.staff.name}! Watch Tub #2 come to life!`,
+          );
+          this._renderBusinessModal();
+        }
+      });
+    }
+
+    document.getElementById("btn-train-staff")?.addEventListener("click", () => {
+      const res = trainBranchStaff(this.gameState);
+      if (res.ok) {
+        this.sound.playUpgradeFanfare();
+        saveGame(this.gameState);
+        this._updateHud();
+        this._showBizFeedback(`🎓 Staff trained to Level ${res.level}! Faster washes & more wish bonuses!`);
+        this._renderBusinessModal();
+      }
+    });
+  }
+
+  _renderBizAutomationTab() {
+    const branchCfg = getActiveBranchConfig(this.gameState);
+    const branch = getActiveBranchState(this.gameState);
+    const speeds = getBranchAutomationSpeeds(this.gameState);
+    const phaseInfo = BUSINESS_PHASES[2];
+
+    const modulesHtml = TUNNEL_MODULES.map((mod, idx) => {
+      const owned = branch.tunnelModules > idx;
+      const isNext = branch.tunnelModules === idx;
+      if (owned) {
+        return `
+          <div class="outlet-box outlet-box--max">
+            <div class="outlet-header">
+              <span class="outlet-title">✅ Module ${idx + 1}: ${mod.icon} ${mod.name}</span>
+              <span class="outlet-rate">Installed!</span>
+            </div>
+            <p class="outlet-desc">${mod.description}</p>
+          </div>
+        `;
+      }
+      if (isNext) {
+        const canAfford = this.gameState.wealth.cashCents >= mod.costCents;
+        return `
+          <div class="outlet-box outlet-box--upgrade">
+            <div class="outlet-header">
+              <span class="outlet-title">Module ${idx + 1}: ${mod.icon} ${mod.name}</span>
+              <span class="outlet-rate">${mod.cycleSeconds}s cycle</span>
+            </div>
+            <p class="outlet-desc">${mod.description}</p>
+            <div class="convert-action-row">
+              <span class="stash-note">${canAfford ? "Ready to build!" : `Need ${formatCents(mod.costCents - this.gameState.wealth.cashCents)} more`}</span>
+              <button
+                id="btn-buy-tunnel"
+                type="button"
+                class="convert-action-btn convert-action-btn--sell"
+                ${canAfford ? "" : "disabled"}
+              >
+                ⚙️ Build Module (${formatCents(mod.costCents)})
+              </button>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="outlet-box">
+          <div class="outlet-header">
+            <span class="outlet-title">🔒 Module ${idx + 1}: ${mod.icon} ${mod.name}</span>
+            <span class="outlet-rate">${formatCents(mod.costCents)}</span>
+          </div>
+          <p class="outlet-desc">${mod.description}</p>
+        </div>
+      `;
+    }).join("");
+
+    const statusLine = speeds.hasTunnel
+      ? `⚙️ Active Tunnel at ${branchCfg.name}: Lv.${branch.tunnelModules}/4 (~${speeds.tunnelCycleSeconds.toFixed(1)}s per squirrel). You can still hand-wash VIPs like Chez in Tub #1 anytime!`
+      : `Build Module 1 to install your drive-through Automated Squirrel-Wash Tunnel at ${branchCfg.name}!`;
+
+    this.dom.bizBody.innerHTML = `
+      <div class="lesson-box">📘 ${phaseInfo.lesson}</div>
+      <p class="stash-note">${statusLine}</p>
+      ${modulesHtml}
+    `;
+
+    document.getElementById("btn-buy-tunnel")?.addEventListener("click", () => {
+      const res = buyTunnelModule(this.gameState);
+      if (res.ok) {
+        this.sound.playUpgradeFanfare();
+        saveGame(this.gameState);
+        this._updateHud();
+        this._showBizFeedback(
+          `⚙️ Built ${res.module.icon} ${res.module.name}! Squirrels are zooming through your Automated Wash Tunnel!`,
+        );
+        this._renderBusinessModal();
+      }
+    });
+  }
+
+  _renderMapModal() {
+    this.dom.mapCashPill.textContent = `Cash: ${formatCents(this.gameState.wealth.cashCents)}`;
+    const activeId = this.gameState.empire.activeBranchId;
+    const phaseInfo = BUSINESS_PHASES[3];
+
+    const cards = TOWN_BRANCHES.map((cfg) => {
+      const st = getBranchState(this.gameState, cfg.id);
+      const isActive = cfg.id === activeId;
+
+      if (!st.unlocked) {
+        const canAfford = this.gameState.wealth.cashCents >= cfg.openCostCents;
+        return `
+          <div class="branch-card branch-card--locked">
+            <div class="outlet-header">
+              <span class="outlet-title">${cfg.icon} ${cfg.name}</span>
+              <span class="outlet-rate">${cfg.marketType}</span>
+            </div>
+            <p class="outlet-desc">${cfg.description}</p>
+            <div class="branch-card__actions">
+              <button
+                type="button"
+                class="convert-action-btn convert-action-btn--upgrade"
+                data-open-branch="${cfg.id}"
+                ${canAfford ? "" : "disabled"}
+              >
+                🏪 Open Branch (${formatCents(cfg.openCostCents)})
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      const demand = getBranchDemandInfo(this.gameState, cfg.id);
+      const canHireMgr = !st.hasManager && this.gameState.wealth.cashCents >= cfg.managerCostCents;
+      return `
+        <div class="branch-card ${isActive ? "branch-card--active" : ""}">
+          <div class="outlet-header">
+            <span class="outlet-title">${cfg.icon} ${cfg.name}</span>
+            <span class="outlet-rate">${isActive ? "📍 Visiting" : st.hasManager ? "👔 Managed" : "Open"}</span>
+          </div>
+          <p class="outlet-desc">
+            ${cfg.marketType} · ⭐ ${demand.stars}★ · Price: <strong>${demand.price} 🌰</strong> (${demand.buzzLabel})
+          </p>
+          <p class="stash-note">
+            Staff: ${st.staffIds.length} · Tunnel: Lv.${st.tunnelModules}/4 · Washes: ${st.washesCompleted}
+          </p>
+          <div class="branch-card__actions">
+            ${
+              isActive
+                ? `<button type="button" class="mini-btn" data-manage-branch="${cfg.id}">⚙️ Manage Shop</button>`
+                : `<button type="button" class="mini-btn" data-visit-branch="${cfg.id}">🚶 Visit Shop</button>`
+            }
+            ${
+              st.hasManager
+                ? `<span class="outlet-rate">✅ Auto-Running</span>`
+                : `<button type="button" class="mini-btn" data-hire-mgr="${cfg.id}" ${canHireMgr ? "" : "disabled"}>👔 Hire Manager (${formatCents(cfg.managerCostCents)})</button>`
+            }
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    this.dom.mapBody.innerHTML = `
+      <div class="lesson-box">📘 ${phaseInfo.lesson}</div>
+      <div class="branch-grid">${cards}</div>
+    `;
+
+    for (const btn of this.dom.mapBody.querySelectorAll("[data-open-branch]")) {
+      btn.addEventListener("click", () => {
+        const res = openTownBranch(this.gameState, btn.dataset.openBranch);
+        if (res.ok) {
+          this.sound.playUpgradeFanfare();
+          visitBranch(this.gameState, res.branchConfig.id);
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showMapFeedback(
+            `🎉 Grand Opening! ${res.branchConfig.icon} ${res.branchConfig.name} is open and you're visiting it now!`,
+          );
+          this._renderMapModal();
+        }
+      });
+    }
+
+    for (const btn of this.dom.mapBody.querySelectorAll("[data-visit-branch]")) {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.visitBranch;
+        if (visitBranch(this.gameState, id)) {
+          this.sound.playClick();
+          this.bizRuntime.staffTimer = 0;
+          this.bizRuntime.tunnelTimer = 0;
+          saveGame(this.gameState);
+          this._updateHud();
+          const cfg = getBranchConfig(id);
+          this._closeMapModal();
+          this._showToast(`Now visiting ${cfg.icon} ${cfg.name}!`, 2.5);
+        }
+      });
+    }
+
+    for (const btn of this.dom.mapBody.querySelectorAll("[data-manage-branch]")) {
+      btn.addEventListener("click", () => {
+        this.sound.playClick();
+        this._openBusinessModal("pricing");
+      });
+    }
+
+    for (const btn of this.dom.mapBody.querySelectorAll("[data-hire-mgr]")) {
+      btn.addEventListener("click", () => {
+        const res = hireBranchManager(this.gameState, btn.dataset.hireMgr);
+        if (res.ok) {
+          this.sound.playUpgradeFanfare();
+          saveGame(this.gameState);
+          this._updateHud();
+          this._showMapFeedback(
+            `👔 Hired a Branch Manager for ${res.branchConfig.name}! It will earn nuts automatically even when you visit other shops!`,
+          );
+          this._renderMapModal();
+        }
+      });
+    }
   }
 
   _showShopFeedback(message) {
@@ -733,7 +1472,7 @@ class SquirrelWashApp {
           </div>
           <p class="outlet-desc">${STOREFRONT_CONFIG.description}</p>
           <p class="stash-note">
-            You moved out of the backyard into your very own Squirrel Wash Salon! Coming soon: hire wash staff, set wash prices, and buy automated squirrel wash machines!
+            You moved out of the backyard into your very own Squirrel Wash Salon! Open the <strong>📈 Business</strong> menu anytime you're ready to unlock Pricing, Staff, Automated Wash Tunnels, and the Town Map!
           </p>
         </div>
       `;
@@ -1134,12 +1873,41 @@ class SquirrelWashApp {
   _updateHud() {
     const isSalon = hasStorefront(this.gameState);
     const upgradesOwned = getTotalEquipmentUpgradesOwned(this.gameState);
+    const phase = getUnlockedPhase(this.gameState);
+    const activeBranchCfg = getActiveBranchConfig(this.gameState);
     this.dom.hudLocationBadge.classList.toggle("hud-badge--salon", isSalon);
-    this.dom.hudLocationBadge.textContent = isSalon
-      ? "🏠 Squirrel Wash Salon"
-      : upgradesOwned > 0
-        ? `Backyard Tub · ${upgradesOwned} Upgrade${upgradesOwned === 1 ? "" : "s"}`
-        : "Backyard Tub · Worn Gear";
+    if (isSalon) {
+      const starText = phase >= 1 ? ` · ${getBranchQualityStars(this.gameState)}★` : "";
+      this.dom.hudLocationBadge.textContent = `${activeBranchCfg.icon} ${activeBranchCfg.name}${starText}`;
+    } else {
+      this.dom.hudLocationBadge.textContent =
+        upgradesOwned > 0
+          ? `Backyard Tub · ${upgradesOwned} Upgrade${upgradesOwned === 1 ? "" : "s"}`
+          : "Backyard Tub · Worn Gear";
+    }
+
+    // Progressively reveal Business Hub once Storefront is owned, and Town Map once Phase 4 is unlocked!
+    this.dom.btnBusiness.classList.toggle("hidden", !isSalon);
+    this.dom.btnMap.classList.toggle("hidden", phase < 4);
+    const nextPhaseStatus = getNextPhaseStatus(this.gameState);
+    if (nextPhaseStatus.available && nextPhaseStatus.ready) {
+      this.dom.bizBadge.textContent = `Phase ${nextPhaseStatus.nextPhase.phase}!`;
+      this.dom.bizBadge.classList.remove("hidden");
+    } else {
+      this.dom.bizBadge.classList.add("hidden");
+    }
+
+    // Update Business Coach Hint Bar
+    const hint = getBusinessCoachHint(this.gameState);
+    this.dom.coachText.textContent = hint.text;
+    this.dom.coachBar.classList.toggle("coach-bar--milestone", hint.kind === "milestone");
+    this.currentCoachAction = hint.actionTarget;
+    if (hint.actionLabel && hint.actionTarget) {
+      this.dom.coachAction.textContent = hint.actionLabel;
+      this.dom.coachAction.classList.remove("hidden");
+    } else {
+      this.dom.coachAction.classList.add("hidden");
+    }
 
     const nuts = this.gameState.wealth.nuts;
     const nutVal = getTotalNutValue(nuts);
@@ -1433,21 +2201,63 @@ class SquirrelWashApp {
     } else {
       this._updatePlaying(dt);
       this.washScene.update(dt);
-      this.washScene.render(this.session, this.queue, this.gameState.equipment);
+      const isSalon = hasStorefront(this.gameState);
+      const activeBranch = getActiveBranchState(this.gameState);
+      const activeCfg = getActiveBranchConfig(this.gameState);
+      const phase = getUnlockedPhase(this.gameState);
+      const speeds = isSalon ? getBranchAutomationSpeeds(this.gameState) : {};
+      this.washScene.render(this.session, this.queue, this.gameState.equipment, {
+        branchTheme: activeCfg.themeId,
+        branchName: activeCfg.name,
+        decor: activeBranch?.decor || [],
+        hasWasherHelper: Boolean(speeds.hasStaffWasher),
+        staffProgress: this.bizRuntime.staffProgress,
+        tunnelModules: activeBranch?.tunnelModules || 0,
+        tunnelProgress: this.bizRuntime.tunnelProgress,
+        priceTag: phase >= 1 ? activeBranch?.washPrice : null,
+        stars: getBranchQualityStars(this.gameState),
+      });
     }
 
     requestAnimationFrame((t) => this._loop(t));
   }
 
   _updatePlaying(dt) {
-    // Continuous real-time squirrel arrivals (faster once Storefront Salon is open!)
-    const arrivalInterval = hasStorefront(this.gameState)
-      ? STOREFRONT_CONFIG.arrivalIntervalSeconds
-      : 11;
+    // Continuous real-time squirrel arrivals (scales with Storefront & Phase 1 Demand!)
+    let arrivalInterval = 11;
+    if (hasStorefront(this.gameState)) {
+      const demand = getBranchDemandInfo(this.gameState);
+      const pace = getUnlockedPhase(this.gameState) >= 1 ? demand.arrivalRateMultiplier : 1.0;
+      arrivalInterval = Math.max(3.5, STOREFRONT_CONFIG.arrivalIntervalSeconds / pace);
+    }
     this.arrivalTimer += dt;
     if (this.arrivalTimer >= arrivalInterval) {
       this.arrivalTimer = 0;
-      this._enqueueNewSquirrel();
+      this._enqueueNewSquirrel({ checkDemand: true });
+    }
+
+    // Real-time Business Simulation: Staff Tub #2, Automated Wash Tunnel, Clerk refills, & Remote Branches!
+    const bizEvents = tickBusinessSimulation(this.gameState, this.bizRuntime, dt);
+    if (bizEvents.length > 0) {
+      for (const ev of bizEvents) {
+        if (ev.type === "staff_wash") {
+          const msg =
+            ev.payout.autoSoldCents > 0
+              ? `Tub #2: +${formatCents(ev.payout.autoSoldCents)}!`
+              : `Tub #2: +${ev.payout.nutValueEarned} 🌰`;
+          this.washScene.triggerFloatingNote(msg, 775, 360, "#2e9b80");
+        } else if (ev.type === "tunnel_wash") {
+          const msg =
+            ev.payout.autoSoldCents > 0
+              ? `Tunnel: +${formatCents(ev.payout.autoSoldCents)}!`
+              : `Tunnel: +${ev.payout.nutValueEarned} 🌰`;
+          this.washScene.triggerFloatingNote(msg, 730, 245, "#1c7ed6");
+        } else if (ev.type === "clerk_refill") {
+          this._showToast("🧾 Hazel refilled the shampoo bottle automatically!", 2.2);
+        }
+      }
+      saveGame(this.gameState);
+      this._updateHud();
     }
 
     // Toast timer

@@ -400,6 +400,227 @@ export const STOREFRONT_CONFIG = {
 
 export const CHEAP_SOAP_FREE_USES = 6;
 
+export const BUSINESS_PHASES = [
+  {
+    phase: 1,
+    id: "pricing",
+    title: "Phase 1: Wash Menu & Pricing",
+    icon: "🏷️",
+    unlockCostCents: 0,
+    minStorefrontWashes: 0,
+    lesson:
+      "Business Lesson — Supply & Demand: Better shop quality (Stars) lets you charge higher nut prices, while pricing too high makes squirrels walk past!",
+    unlockSummary:
+      "Set your own Wash Price, track Squirrel Demand, and decorate your salon to earn up to 5 Stars!",
+  },
+  {
+    phase: 2,
+    id: "staff",
+    title: "Phase 2: Delegation & Hiring Staff",
+    icon: "🤝",
+    unlockCostCents: 2000,
+    minStorefrontWashes: 2,
+    lesson:
+      "Business Lesson — Delegation & Profit Margin: You only have two hands! Hiring helpers lets your shop wash multiple squirrels at once while sharing a small slice of each wash.",
+    unlockSummary:
+      "Install a 2nd Wash Tub, hire friendly Wash Helpers & a Shop Clerk, and train your team!",
+  },
+  {
+    phase: 3,
+    id: "automation",
+    title: "Phase 3: Automated Squirrel-Wash Tunnel",
+    icon: "⚙️",
+    unlockCostCents: 3500,
+    minHelpersHired: 1,
+    lesson:
+      "Business Lesson — Automation & Systems: Turning a craft into a repeatable machine costs more upfront, but washes way more customers automatically!",
+    unlockSummary:
+      "Build a drive-through Automated Squirrel-Wash Tunnel module-by-module while keeping VIP hand-washing for rare stars like Chez!",
+  },
+  {
+    phase: 4,
+    id: "franchising",
+    title: "Phase 4: Town Map & Multi-Shop Franchising",
+    icon: "🗺️",
+    unlockCostCents: 5000,
+    minTunnelModules: 1,
+    lesson:
+      "Business Lesson — Market Expansion & Franchising: Different neighborhoods want different prices and styles. Hire Branch Managers so shops run themselves while you grow your empire!",
+    unlockSummary:
+      "Unlock the Squirrelville Town Map, open branches in new neighborhoods, tune local prices, and hire Branch Managers!",
+  },
+];
+
+export const SALON_DECOR_UPGRADES = [
+  {
+    id: "cozy_plants",
+    name: "Cozy Rug & Potted Plants",
+    icon: "🪴",
+    costCents: 1500,
+    starBonus: 0.7,
+    description: "Makes the salon welcoming (+0.7★ Shop Quality).",
+  },
+  {
+    id: "treat_bar",
+    name: "Acorn Cookie Treat Bar",
+    icon: "🍪",
+    costCents: 3500,
+    starBonus: 0.8,
+    description: "Waiting squirrels snack happily (+0.8★ Shop Quality).",
+  },
+  {
+    id: "sparkle_chandelier",
+    name: "Sparkling Bubble Chandelier",
+    icon: "✨",
+    costCents: 7500,
+    starBonus: 1.0,
+    description: "Pure luxury glow (+1.0★ Shop Quality — fancy squirrels love it!).",
+  },
+];
+
+export const STAFF_CATALOG = [
+  {
+    id: "barnaby_groomer",
+    role: "washer",
+    name: "Barnaby the Gentle Groomer",
+    icon: "🧑‍🔧",
+    costCents: 2500,
+    washSeconds: 9.5,
+    tipShareRatio: 0.15,
+    wishMatchChance: 0.35,
+    description: "Works Tub #2 automatically every ~9.5s (keeps a 15% helper share).",
+  },
+  {
+    id: "pip_stylist",
+    role: "washer",
+    name: "Pip the Speedy Stylist",
+    icon: "💇",
+    costCents: 5500,
+    washSeconds: 6.5,
+    tipShareRatio: 0.15,
+    wishMatchChance: 0.7,
+    description: "Speedy 2nd helper who matches squirrel Wish Badges often!",
+  },
+  {
+    id: "hazel_clerk",
+    role: "clerk",
+    name: "Hazel the Front-Desk Clerk",
+    icon: "🧾",
+    costCents: 3500,
+    description: "Automatically refills your shampoo bottle when low (if you have cash) and boosts customer charm (+0.3★)!",
+  },
+];
+
+export const STAFF_TRAINING_CONFIG = {
+  maxLevel: 3,
+  baseCostCents: 4000,
+  costStepCents: 3500,
+  speedBonusPerLevel: 0.2,
+  wishBonusPerLevel: 0.12,
+};
+
+export const TUNNEL_MODULES = [
+  {
+    id: "waterfall_arch",
+    name: "Warm Waterfall Arch",
+    icon: "🌊",
+    costCents: 5500,
+    cycleSeconds: 8.5,
+    bonusNuts: 0,
+    description: "Launches the Automated Squirrel-Wash Tunnel! Auto-washes a squirrel every 8.5s.",
+  },
+  {
+    id: "foam_brushes",
+    name: "Spinning Soft Foam Brushes",
+    icon: "🫧",
+    costCents: 8500,
+    cycleSeconds: 6.0,
+    bonusNuts: 0,
+    description: "Fluffy rotating brushes speed up the wash tunnel to every 6.0s!",
+  },
+  {
+    id: "air_curtain",
+    name: "Whisper-Quiet Air Curtain",
+    icon: "🌬️",
+    costCents: 12000,
+    cycleSeconds: 4.4,
+    bonusNuts: 1,
+    description: "Zero-stress speed drying! Every 4.4s + 1 bonus nut per tunnel wash.",
+  },
+  {
+    id: "fluff_puffers",
+    name: "Fluff-O-Matic Style Puffers",
+    icon: "✨",
+    costCents: 16500,
+    cycleSeconds: 3.2,
+    bonusNuts: 2,
+    description: "Auto-fluffs tails to perfection! Every 3.2s + 2 bonus nuts per wash!",
+  },
+];
+
+export const TOWN_BRANCHES = [
+  {
+    id: "oak_park",
+    name: "Oak Park Original",
+    icon: "🌳",
+    openCostCents: 0,
+    managerCostCents: 8000,
+    marketType: "Balanced Neighborhood",
+    themeId: "oak_park",
+    trafficMultiplier: 1.0,
+    priceToleranceOffset: 0,
+    extraDirtNuts: 0,
+    treasureChance: 0.38,
+    defaultPrice: 4,
+    description: "Your cozy original salon! Friendly neighborhood squirrels who appreciate fair prices.",
+  },
+  {
+    id: "acorn_mall",
+    name: "Acorn Mall Express",
+    icon: "🛍️",
+    openCostCents: 14000,
+    managerCostCents: 11000,
+    marketType: "High-Traffic Budget",
+    themeId: "acorn_mall",
+    trafficMultiplier: 1.55,
+    priceToleranceOffset: -1.0,
+    extraDirtNuts: 0,
+    treasureChance: 0.35,
+    defaultPrice: 3,
+    description: "Huge mall foot traffic! Shoppers love low prices and fast Automated Wash Tunnels.",
+  },
+  {
+    id: "pecan_heights",
+    name: "Pecan Heights Luxury Spa",
+    icon: "🏰",
+    openCostCents: 28000,
+    managerCostCents: 16000,
+    marketType: "Wealthy Luxury Market",
+    themeId: "pecan_heights",
+    trafficMultiplier: 0.9,
+    priceToleranceOffset: 2.5,
+    extraDirtNuts: 1,
+    treasureChance: 0.52,
+    defaultPrice: 7,
+    description: "Fancy uptown squirrels gladly pay premium nut prices for high-star salon luxury!",
+  },
+  {
+    id: "pinecone_beach",
+    name: "Pinecone Beach Boardwalk",
+    icon: "🏖️",
+    openCostCents: 45000,
+    managerCostCents: 22000,
+    marketType: "Sandy High-Reward Crowd",
+    themeId: "pinecone_beach",
+    trafficMultiplier: 1.3,
+    priceToleranceOffset: 1.0,
+    extraDirtNuts: 2,
+    treasureChance: 0.6,
+    defaultPrice: 6,
+    description: "Extra-sandy beach squirrels bring huge nut payouts and tons of shiny lost boardwalk treasures!",
+  },
+];
+
 export const CHEZ_CHEETO_CONFIG = {
   specialId: "chez_cheeto_fingerz",
   name: "Chez Cheeto Fingerz",

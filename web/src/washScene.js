@@ -275,6 +275,18 @@ export class WashScene {
     });
   }
 
+  triggerFloatingNote(text, x, y, color = "#2e9b80") {
+    this.floatingTexts.push({
+      text,
+      x,
+      y,
+      vy: -34,
+      life: 1.5,
+      maxLife: 1.5,
+      color,
+    });
+  }
+
   _spawnTubSplash() {
     const cx = this.squirrelCenter.x;
     const cy = 350;
@@ -372,18 +384,30 @@ export class WashScene {
     }
   }
 
-  render(session, queue, equipment = {}) {
+  render(session, queue, equipment = {}, shopVisuals = {}) {
     const ctx = this.ctx;
     const w = this.canvas.width;
     const h = this.canvas.height;
     const isStorefront = equipment.location === "storefront_salon";
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Backyard Tub OR sparkling indoor Storefront Salon!
+    // 1. Backyard Tub OR themed indoor Storefront Salon!
     if (isStorefront) {
-      this._drawStorefrontBackground(ctx, w, h);
+      this._drawStorefrontBackground(ctx, w, h, shopVisuals);
     } else {
       this._drawBackyardBackground(ctx, w, h);
+    }
+
+    // 1b. Automated Squirrel-Wash Tunnel (Phase 3) & Helper Tub #2 (Phase 2) inside the Salon!
+    if (isStorefront && shopVisuals.tunnelModules > 0) {
+      this._drawAutomatedTunnel(
+        ctx,
+        shopVisuals.tunnelModules,
+        shopVisuals.tunnelProgress || 0,
+      );
+    }
+    if (isStorefront && shopVisuals.hasWasherHelper) {
+      this._drawHelperStation(ctx, shopVisuals.staffProgress || 0);
     }
 
     // 2. Waiting squirrels on backyard log (4) or plush salon bench (6)
@@ -491,16 +515,63 @@ export class WashScene {
     }
   }
 
-  _drawStorefrontBackground(ctx, w, h) {
+  _drawStorefrontBackground(ctx, w, h, shopVisuals = {}) {
+    const theme = shopVisuals.branchTheme || "oak_park";
+    const decor = new Set(shopVisuals.decor || []);
+
+    const palettes = {
+      oak_park: {
+        wallTop: "#fff8e8",
+        wallBot: "#e8f6ff",
+        dot: "rgba(114, 214, 201, 0.2)",
+        awningA: "#ff7b89",
+        awningB: "#ffffff",
+        floorTop: "#d8f0fc",
+        floorBot: "#b1dcf2",
+        signSub: "OAK PARK SALON",
+      },
+      acorn_mall: {
+        wallTop: "#f1ffe7",
+        wallBot: "#d9f7ef",
+        dot: "rgba(255, 209, 102, 0.26)",
+        awningA: "#2ec4b6",
+        awningB: "#ffe66d",
+        floorTop: "#fff1d0",
+        floorBot: "#f5d79b",
+        signSub: "ACORN MALL EXPRESS",
+      },
+      pecan_heights: {
+        wallTop: "#f7edff",
+        wallBot: "#e8ddff",
+        dot: "rgba(244, 196, 85, 0.22)",
+        awningA: "#7b2cbf",
+        awningB: "#ffd166",
+        floorTop: "#f5ebff",
+        floorBot: "#d8c2f0",
+        signSub: "PECAN HEIGHTS LUXURY SPA",
+      },
+      pinecone_beach: {
+        wallTop: "#fff2df",
+        wallBot: "#d8f8ff",
+        dot: "rgba(72, 202, 228, 0.22)",
+        awningA: "#ff9f1c",
+        awningB: "#ffffff",
+        floorTop: "#ffe9be",
+        floorBot: "#f4d399",
+        signSub: "PINECONE BEACH WASH",
+      },
+    };
+    const pal = palettes[theme] || palettes.oak_park;
+
     // Warm cozy indoor salon pastel wall
     const wallGrad = ctx.createLinearGradient(0, 0, 0, 326);
-    wallGrad.addColorStop(0, "#fff8e8");
-    wallGrad.addColorStop(1, "#e8f6ff");
+    wallGrad.addColorStop(0, pal.wallTop);
+    wallGrad.addColorStop(1, pal.wallBot);
     ctx.fillStyle = wallGrad;
     ctx.fillRect(0, 0, w, 326);
 
     // Soft polka-dot wallpaper
-    ctx.fillStyle = "rgba(114, 214, 201, 0.2)";
+    ctx.fillStyle = pal.dot;
     for (let x = 34; x < w; x += 68) {
       for (let y = 34; y < 310; y += 68) {
         ctx.beginPath();
@@ -509,7 +580,7 @@ export class WashScene {
       }
     }
 
-    // Sunny Storefront Display Window (center-right) looking out to the street!
+    // Sunny Storefront Display Window (center-right) looking out to the neighborhood!
     ctx.save();
     ctx.fillStyle = "#bce8ff";
     ctx.strokeStyle = "#4c6273";
@@ -518,15 +589,24 @@ export class WashScene {
     ctx.fill();
     ctx.stroke();
 
-    // Window sky clouds + cute striped storefront awning visible outside
+    // Window scenery
     this._drawCloud(ctx, 645, 118, 0.55);
     this._drawCloud(ctx, 775, 102, 0.48);
+    if (theme === "pinecone_beach") {
+      // Sunny ocean strip & cute palm fronds out the boardwalk window!
+      ctx.fillStyle = "#48cae4";
+      ctx.fillRect(567, 188, 276, 46);
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.arc(808, 116, 18, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Striped awning scallops across top of storefront window
     const stripeCount = 7;
     const stripeW = 280 / stripeCount;
     for (let i = 0; i < stripeCount; i++) {
-      ctx.fillStyle = i % 2 === 0 ? "#ff7b89" : "#ffffff";
+      ctx.fillStyle = i % 2 === 0 ? pal.awningA : pal.awningB;
       ctx.beginPath();
       ctx.rect(565 + i * stripeW, 58, stripeW, 28);
       ctx.fill();
@@ -537,7 +617,6 @@ export class WashScene {
     ctx.strokeStyle = "#4c6273";
     ctx.lineWidth = 3;
     ctx.strokeRect(565, 58, 280, 178);
-    // Window mullion bars
     ctx.beginPath();
     ctx.moveTo(705, 86);
     ctx.lineTo(705, 236);
@@ -546,46 +625,78 @@ export class WashScene {
     ctx.stroke();
     ctx.restore();
 
-    // Framed "SQUIRREL WASH SALON" sign on wall
+    // Framed Storefront Salon Sign (plus Price Sign if Phase 1 is active!)
     ctx.save();
-    ctx.translate(445, 115);
+    ctx.translate(445, 118);
     ctx.fillStyle = "#fff3bf";
     ctx.strokeStyle = "#5c3d22";
     ctx.lineWidth = 3.5;
-    this._roundRect(ctx, -108, -28, 216, 56, 12);
+    this._roundRect(ctx, -114, -28, 228, 56, 12);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = "#452815";
     ctx.textAlign = "center";
-    ctx.font = '900 16px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
-    ctx.fillText("✨ SQUIRREL WASH ✨", 0, -4);
+    ctx.font = '900 15px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+    ctx.fillText(`✨ ${pal.signSub} ✨`, 0, -4);
     ctx.fillStyle = "#2e9b80";
     ctx.font = '800 13px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
-    ctx.fillText("GRAND SALON", 0, 16);
+    const subLine =
+      shopVisuals.priceTag != null
+        ? `Wash: ${shopVisuals.priceTag} Nuts · ${shopVisuals.stars || 2.0}★`
+        : "GRAND SALON";
+    ctx.fillText(subLine, 0, 16);
     ctx.restore();
 
-    // Hanging fluffy spa towel on right wall (echoing the title sketch!)
-    ctx.save();
-    ctx.translate(782, 260);
-    ctx.fillStyle = "#d9e4ee";
-    ctx.strokeStyle = "#3a4552";
-    ctx.lineWidth = 2.5;
-    this._roundRect(ctx, -40, -4, 80, 8, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#72d6c9";
-    this._roundRect(ctx, -28, -2, 56, 64, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#ffd166";
-    ctx.fillRect(-26, 46, 52, 7);
-    ctx.restore();
+    // Decor: Sparkling Bubble Chandelier hanging from ceiling!
+    if (decor.has("sparkle_chandelier")) {
+      ctx.save();
+      ctx.translate(290, 56);
+      ctx.strokeStyle = "#d4a017";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -56);
+      ctx.lineTo(0, 8);
+      ctx.moveTo(-34, 18);
+      ctx.quadraticCurveTo(0, 2, 34, 18);
+      ctx.stroke();
+      for (const bx of [-34, 0, 34]) {
+        ctx.fillStyle = "#fff3bf";
+        ctx.strokeStyle = "#d4a017";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(bx, 18, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#ffd166";
+      this._drawFourPointStar(ctx, 0, 35, 7 + Math.sin(this.time * 4) * 2);
+      ctx.restore();
+    }
+
+    // Hanging fluffy spa towel on right wall (hidden if tunnel occupies that wall)
+    if (!shopVisuals.tunnelModules) {
+      ctx.save();
+      ctx.translate(782, 260);
+      ctx.fillStyle = "#d9e4ee";
+      ctx.strokeStyle = "#3a4552";
+      ctx.lineWidth = 2.5;
+      this._roundRect(ctx, -40, -4, 80, 8, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#72d6c9";
+      this._roundRect(ctx, -28, -2, 56, 64, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(-26, 46, 52, 7);
+      ctx.restore();
+    }
 
     // Glossy ceramic tiled salon floor
     const floorY = 326;
     const floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
-    floorGrad.addColorStop(0, "#d8f0fc");
-    floorGrad.addColorStop(1, "#b1dcf2");
+    floorGrad.addColorStop(0, pal.floorTop);
+    floorGrad.addColorStop(1, pal.floorBot);
     ctx.fillStyle = floorGrad;
     ctx.fillRect(0, floorY, w, h - floorY);
 
@@ -602,7 +713,7 @@ export class WashScene {
     ctx.stroke();
 
     // Tile grid
-    ctx.strokeStyle = "rgba(75, 114, 140, 0.36)";
+    ctx.strokeStyle = "rgba(75, 114, 140, 0.32)";
     ctx.lineWidth = 2;
     for (const ty of [360, 400, 446, 494]) {
       ctx.beginPath();
@@ -619,6 +730,282 @@ export class WashScene {
       ctx.lineTo(spread, h);
       ctx.stroke();
     }
+
+    // Decor: Cozy Bath Rug & Potted Plant
+    if (decor.has("cozy_plants")) {
+      ctx.save();
+      // Woven bath rug under main tub
+      ctx.fillStyle = "#ffcad4";
+      ctx.strokeStyle = "#c96f82";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(455, 470, 224, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cute potted plant on left wall corner
+      ctx.translate(58, 322);
+      ctx.fillStyle = "#52b788";
+      ctx.strokeStyle = "#2d6a4f";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(-12, -26, 12, 20, -0.4, 0, Math.PI * 2);
+      ctx.ellipse(12, -26, 12, 20, 0.4, 0, Math.PI * 2);
+      ctx.ellipse(0, -34, 11, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#e07a5f";
+      ctx.strokeStyle = "#5c3d22";
+      ctx.beginPath();
+      ctx.moveTo(-18, -8);
+      ctx.lineTo(18, -8);
+      ctx.lineTo(13, 18);
+      ctx.lineTo(-13, 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Decor: Acorn Cookie Treat Bar next to waiting bench
+    if (decor.has("treat_bar")) {
+      ctx.save();
+      ctx.translate(254, 342);
+      ctx.fillStyle = "#ddb892";
+      ctx.strokeStyle = "#5c3d22";
+      ctx.lineWidth = 2.5;
+      this._roundRect(ctx, -20, -6, 40, 28, 5);
+      ctx.fill();
+      ctx.stroke();
+      // Cookie jar on top
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      this._roundRect(ctx, -12, -28, 24, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#b07d4f";
+      ctx.beginPath();
+      ctx.arc(-4, -14, 4, 0, Math.PI * 2);
+      ctx.arc(5, -13, 4, 0, Math.PI * 2);
+      ctx.arc(0, -20, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _drawAutomatedTunnel(ctx, moduleCount, progress) {
+    ctx.save();
+    const x0 = 595;
+    const y0 = 264;
+    const w = 272;
+
+    // Conveyor belt base
+    ctx.fillStyle = "#485460";
+    ctx.strokeStyle = "#242c33";
+    ctx.lineWidth = 3;
+    this._roundRect(ctx, x0, y0 + 48, w, 16, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Animated conveyor rollers
+    const offset = (this.time * 42) % 24;
+    ctx.fillStyle = "#b8c2cc";
+    for (let rx = x0 + 10 + offset; rx < x0 + w - 8; rx += 24) {
+      ctx.beginPath();
+      ctx.arc(rx, y0 + 56, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Little squirrel riding through the Automated Squirrel-Wash Tunnel!
+    const sqX = x0 + 22 + progress * (w - 44);
+    const sqY = y0 + 34;
+    ctx.save();
+    ctx.translate(sqX, sqY);
+    ctx.fillStyle = "#c86d3b";
+    ctx.strokeStyle = "#452815";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(-10, 0, 7, 11, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(4, -5, 8, 0, Math.PI * 2);
+    ctx.ellipse(2, 6, 8, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Mud fades away halfway through the tunnel, replaced by clean sparkle!
+    if (progress < 0.45) {
+      ctx.fillStyle = "#6b4423";
+      ctx.beginPath();
+      ctx.arc(2, 5, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = "#ffd166";
+      this._drawFourPointStar(ctx, 10, -14, 5);
+    }
+    ctx.restore();
+
+    // Module 1: Warm Waterfall Arch
+    ctx.fillStyle = "#54b2eb";
+    ctx.strokeStyle = "#264653";
+    ctx.lineWidth = 3;
+    this._roundRect(ctx, x0 + 18, y0, 44, 48, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(180, 238, 255, 0.72)";
+    ctx.fillRect(x0 + 26, y0 + 12, 28, 36);
+
+    // Module 2: Spinning Soft Foam Brushes
+    if (moduleCount >= 2) {
+      ctx.fillStyle = "#ff8fab";
+      this._roundRect(ctx, x0 + 78, y0, 50, 48, 12);
+      ctx.fill();
+      ctx.stroke();
+      const spin = this.time * 6;
+      for (const bx of [x0 + 93, x0 + 113]) {
+        ctx.save();
+        ctx.translate(bx, y0 + 26);
+        ctx.rotate(spin);
+        ctx.fillStyle = "#ffe169";
+        this._roundRect(ctx, -7, -14, 14, 28, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Module 3: Whisper-Quiet Air Curtain
+    if (moduleCount >= 3) {
+      ctx.fillStyle = "#72efdd";
+      this._roundRect(ctx, x0 + 144, y0, 50, 48, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 3; i++) {
+        const wy = y0 + 14 + i * 10;
+        ctx.beginPath();
+        ctx.moveTo(x0 + 154, wy);
+        ctx.lineTo(x0 + 184, wy + Math.sin(this.time * 10 + i) * 3);
+        ctx.stroke();
+      }
+    }
+
+    // Module 4: Fluff-O-Matic Style Puffers
+    if (moduleCount >= 4) {
+      ctx.fillStyle = "#ffd166";
+      ctx.strokeStyle = "#5c3d22";
+      ctx.lineWidth = 3;
+      this._roundRect(ctx, x0 + 210, y0, 46, 48, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      this._drawFourPointStar(ctx, x0 + 233, y0 + 24, 9 + Math.sin(this.time * 6) * 2);
+    }
+
+    // Tunnel status label
+    ctx.fillStyle = "#1d3557";
+    ctx.font = '800 11px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.fillText(`AUTO WASH TUNNEL (Lv.${moduleCount})`, x0 + w / 2, y0 - 6);
+    ctx.restore();
+  }
+
+  _drawHelperStation(ctx, progress) {
+    ctx.save();
+    const hx = 775;
+    const hy = 412;
+    const scrubWobble = Math.sin(this.time * 10) * 6;
+
+    // Cute Cartoon Wash Helper standing beside Tub #2!
+    ctx.save();
+    ctx.translate(hx + 52, hy - 14);
+    // Helper torso (mint salon apron!)
+    ctx.fillStyle = "#52c4a8";
+    ctx.strokeStyle = "#2b3a42";
+    ctx.lineWidth = 2.8;
+    this._roundRect(ctx, -16, -2, 32, 36, 10);
+    ctx.fill();
+    ctx.stroke();
+    // Helper head
+    ctx.fillStyle = "#ffd6a5";
+    ctx.beginPath();
+    ctx.arc(0, -18, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Cute cap
+    ctx.fillStyle = "#ff8fab";
+    ctx.beginPath();
+    ctx.arc(0, -24, 15, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Smiling eyes
+    ctx.fillStyle = "#2b1d17";
+    ctx.beginPath();
+    ctx.arc(-5, -18, 2.2, 0, Math.PI * 2);
+    ctx.arc(4, -18, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    // Scrubbing arm + little yellow sponge moving back and forth!
+    ctx.fillStyle = "#ffe169";
+    this._roundRect(ctx, -38 + scrubWobble, 2, 18, 12, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Mini Tub #2
+    ctx.fillStyle = "#8fe0ff";
+    ctx.beginPath();
+    ctx.ellipse(hx, hy - 6, 56, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Little squirrel being washed in Tub #2
+    ctx.fillStyle = "#8c929c";
+    ctx.strokeStyle = "#3b3f47";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(hx - 14, hy - 18, 10, 15, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(hx + 4, hy - 26, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Suds bubbles on Tub #2
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.beginPath();
+    ctx.arc(hx - 2 + scrubWobble * 0.4, hy - 16, 7, 0, Math.PI * 2);
+    ctx.arc(hx + 10, hy - 18, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mini tub front bowl
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#485460";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(hx - 60, hy - 6);
+    ctx.quadraticCurveTo(hx, hy + 8, hx + 60, hy - 6);
+    ctx.bezierCurveTo(hx + 52, hy + 28, hx + 30, hy + 34, hx, hy + 34);
+    ctx.bezierCurveTo(hx - 30, hy + 34, hx - 52, hy + 28, hx - 60, hy - 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Helper wash progress bar underneath Tub #2
+    ctx.fillStyle = "#e9eef2";
+    ctx.strokeStyle = "#35251a";
+    ctx.lineWidth = 2;
+    this._roundRect(ctx, hx - 44, hy + 40, 88, 9, 4);
+    ctx.fill();
+    ctx.fillStyle = "#52c4a8";
+    this._roundRect(ctx, hx - 44, hy + 40, Math.max(4, 88 * progress), 9, 4);
+    ctx.fill();
+    ctx.strokeRect(hx - 44, hy + 40, 88, 9);
+
+    ctx.fillStyle = "#1d4e73";
+    ctx.font = '800 11px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.fillText("TUB #2 · HELPER", hx, hy + 62);
+    ctx.restore();
   }
 
   _drawBackyardBackground(ctx, w, h) {

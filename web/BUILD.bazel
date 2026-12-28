@@ -2,6 +2,7 @@ load("//tools:web.bzl", "node_test", "web_bundle")
 
 WEB_SRCS = [
     "src/audio.js",
+    "src/business.js",
     "src/constants.js",
     "src/main.js",
     "src/music.js",
@@ -23,6 +24,14 @@ web_bundle(
 node_test(
     name = "state_test",
     entry = "test/state.test.mjs",
+    data = [
+        "package.json",
+    ] + WEB_SRCS,
+)
+
+node_test(
+    name = "business_test",
+    entry = "test/business.test.mjs",
     data = [
         "package.json",
     ] + WEB_SRCS,

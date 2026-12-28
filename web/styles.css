@@ -383,6 +383,80 @@ button.hud-pill:hover {
   font-weight: 900;
 }
 
+.biz-btn,
+.map-btn {
+  font-family: var(--font-cartoon);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 900;
+  font-size: 0.86rem;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 6px 12px;
+  box-shadow: 0 3px 0 rgba(53, 37, 26, 0.22);
+  transition: transform 0.08s ease;
+}
+
+.biz-btn {
+  background: linear-gradient(180deg, #b8e1ff 0%, #72c4f5 100%);
+}
+
+.map-btn {
+  background: linear-gradient(180deg, #e0c3fc 0%, #c49bf7 100%);
+}
+
+.biz-btn:hover,
+.map-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.biz-badge {
+  background: #ffd166;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+/* Business Coach Hint Bar */
+.coach-bar {
+  width: 100%;
+  background: rgba(255, 250, 232, 0.96);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: 0 3px 0 rgba(53, 37, 26, 0.16);
+}
+
+.coach-bar--milestone {
+  background: linear-gradient(90deg, #fff3bf 0%, #d8f8ee 100%);
+  border-color: var(--mint-deep);
+}
+
+.coach-bar__text {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.coach-bar__btn {
+  flex-shrink: 0;
+  background: #ffe285;
+  font-size: 0.8rem;
+  padding: 4px 12px;
+}
+
 .icon-btn,
 .mini-btn {
   font-family: var(--font-cartoon);
@@ -1080,6 +1154,126 @@ button.hud-pill:hover {
 .storefront-bar__fill {
   height: 100%;
   background: linear-gradient(90deg, #ffd166, #52c4a8);
+}
+
+/* Business Hub & Town Map Extensions */
+.convert-card--wide {
+  width: min(680px, 96vw);
+}
+
+.biz-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.biz-tabs .convert-tab {
+  flex: 1 1 120px;
+  font-size: 0.86rem;
+  padding: 7px 10px;
+}
+
+.lesson-box {
+  background: #edf7ff;
+  border: 2.5px solid #4ea8de;
+  border-radius: 12px;
+  padding: 8px 11px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #164466;
+  line-height: 1.35;
+}
+
+.price-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #fffaf0;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.price-stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.price-value {
+  font-size: 1.25rem;
+  font-weight: 900;
+  min-width: 84px;
+  text-align: center;
+}
+
+.buzz-pill {
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.82rem;
+  font-weight: 900;
+  border: 2px solid var(--ink);
+}
+
+.buzz-pill--great {
+  background: #d8f8ee;
+  color: #145c47;
+}
+
+.buzz-pill--good {
+  background: #e3f5ff;
+  color: #1d4e73;
+}
+
+.buzz-pill--slow {
+  background: #fff1cc;
+  color: #8a5300;
+}
+
+.buzz-pill--too_high {
+  background: #ffe3e6;
+  color: #a61c2b;
+}
+
+.branch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.branch-card {
+  background: #ffffff;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.branch-card--active {
+  background: #e8fff6;
+  border-color: var(--mint-deep);
+}
+
+.branch-card--locked {
+  background: #f9f5eb;
+  border-style: dashed;
+}
+
+.branch-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+@media (max-width: 640px) {
+  .branch-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ---------- BOTTOM CONTROLS DOCK ---------- */
