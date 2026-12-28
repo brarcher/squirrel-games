@@ -33,8 +33,16 @@ This workspace uses **Bazel** (pinned in `.bazelversion`).
   ```
   Or directly with Node.js:
   ```sh
-  node --test web/squirrel-wash-simulator/test/state.test.mjs web/squirrel-wash-simulator/test/business.test.mjs
+  node --test docs/squirrel-wash-simulator/test/state.test.mjs docs/squirrel-wash-simulator/test/business.test.mjs
   ```
+
+## Hosting on GitHub Pages
+
+All site files live directly in `docs/` using pure static HTML, CSS, SVG, and ES Modules with relative paths (no build step required):
+
+1. Push this repository to GitHub.
+2. Open **Settings → Pages → Build and deployment**.
+3. Set **Source** to **Deploy from a branch**, choose **`main`** and **`/docs`**, and click **Save**.
 
 ## License
 

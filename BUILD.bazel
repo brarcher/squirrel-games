@@ -6,7 +6,7 @@ load("//tools:web.bzl", "web_server")
 
 alias(
     name = "default",
-    actual = "//web",
+    actual = "//docs",
     visibility = ["//visibility:public"],
 )
 

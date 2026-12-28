@@ -29,7 +29,7 @@ SQUIRREL_WASH_SRCS = [
 ] + SQUIRREL_WASH_JS_SRCS
 
 web_bundle(
-    name = "web",
+    name = "docs",
     srcs = HUB_SRCS + SQUIRREL_WASH_SRCS,
     visibility = ["//visibility:public"],
 )
