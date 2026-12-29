@@ -114,9 +114,11 @@ class SquirrelQuestApp {
       this.questState = saved;
       this.dom.btnContinue.classList.remove("hidden");
       this.dom.saveSummary.textContent = formatSaveSummary(saved);
+      this.dom.saveSummary.classList.remove("hidden");
     } else {
       this.dom.btnContinue.classList.add("hidden");
-      this.dom.saveSummary.textContent = formatSaveSummary(null);
+      this.dom.saveSummary.textContent = "";
+      this.dom.saveSummary.classList.add("hidden");
     }
     this.music.setEnabled(this.questState.musicEnabled);
     this._syncMusicUi();

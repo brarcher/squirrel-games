@@ -42,7 +42,7 @@ test("creates clean initial quest state and formats fresh summary", () => {
   assert.equal(initial.location, "The Sunlit Grotto");
   assert.equal(initial.acorns, 0);
   assert.equal(initial.musicEnabled, true);
-  assert.match(formatSaveSummary(null), /Pull the sword from the stone/i);
+  assert.equal(formatSaveSummary(null), "");
   assert.match(formatSaveSummary(initial), /Pip.*Chapter 1.*The Sunlit Grotto.*0 Acorns/);
 });
 

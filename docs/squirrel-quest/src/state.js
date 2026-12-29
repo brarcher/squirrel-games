@@ -59,7 +59,7 @@ export function sanitizeQuestState(raw) {
 
 export function formatSaveSummary(state) {
   if (!state) {
-    return "Pull the sword from the stone to begin your quest!";
+    return "";
   }
   const safe = sanitizeQuestState(state);
   const acornLabel = safe.acorns === 1 ? "1 Acorn" : `${safe.acorns} Acorns`;
