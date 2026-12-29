@@ -12,15 +12,18 @@ export const WORLD_CONFIG = {
   pixelHeight: 125,
   scale: 4, // 225x125 -> 900x500 crisp HD-2D display
   groundY: 106,
-  stageLength: 920, // logical pixels (~3680 display pixels of procedural grassland)
+  worldMinY: -36,
+  worldMaxY: 184, // room underneath surface for the underground secret chamber!
+  stageLength: 2680, // ~3x-4x expanded stage with modular chunks + Temple + Secret Room + Boss Arena
   gravity: 340,
-  heroSpeed: 64,
-  jumpVelocity: -146,
-  springVelocity: -215,
+  heroSpeed: 68,
+  jumpVelocity: -148,
+  springVelocity: -218,
   swordCooldown: 0.34,
   bowCooldown: 0.52,
   potionHealBase: 16,
-  invulnDuration: 0.85,
+  invulnDuration: 0.9,
+  spikeDamage: 5,
 };
 
 export const STAGE_THEMES = [

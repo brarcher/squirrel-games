@@ -9,37 +9,62 @@ import assert from "node:assert/strict";
 
 import { generateGrasslandStage } from "../src/levelGen.js";
 
-test("procedurally generates deterministic Grassland stages for a given seed and varies across seeds", () => {
+test("procedurally generates deterministic ~4x Grassland stages with distinct modular layouts across seeds", () => {
   const a1 = generateGrasslandStage(42);
   const a2 = generateGrasslandStage(42);
   const b = generateGrasslandStage(9001);
 
+  assert.ok(a1.length > 2000, `Expected expanded stage length > 2000, got ${a1.length}`);
   assert.deepEqual(a1.platforms, a2.platforms);
   assert.deepEqual(
     a1.enemies.map((e) => [e.type, e.x, e.y]),
     a2.enemies.map((e) => [e.type, e.x, e.y]),
   );
 
-  // Different seeds yield genuinely different procedural layouts
-  const platSigA = JSON.stringify(a1.platforms);
-  const platSigB = JSON.stringify(b.platforms);
-  assert.notEqual(platSigA, platSigB);
+  assert.notEqual(JSON.stringify(a1.platforms), JSON.stringify(b.platforms));
 });
 
-test("Stage 1 Grassland always includes Lost Robot miniboss, 4-form Grassland Boss, locked exit portal, and chests", () => {
+test("Stage 1 blueprint includes Stone Temple (miniboss only), Ghost Block Secret Room, Spikes, and Boss Arena", () => {
   const stage = generateGrasslandStage(2026);
-  assert.equal(stage.stage, 1);
-  assert.equal(stage.name, "The Grassland");
-  assert.ok(stage.platforms.length >= 4);
-  assert.ok(stage.chests.length >= 1);
 
-  const miniboss = stage.enemies.find((e) => e.type === "lost_robot");
-  const boss = stage.enemies.find((e) => e.type === "grassland_boss");
-  assert.ok(miniboss, "Expected Lost Robot miniboss");
-  assert.ok(boss, "Expected Grassland Boss");
-  assert.equal(miniboss.state, "hover");
-  assert.equal(boss.state, "normal");
-  assert.ok(miniboss.x < boss.x);
-  assert.ok(boss.x < stage.portal.x);
+  // 1. Stone Temple invariants: one-way entrance, closed exit door, ONLY miniboss spawns inside!
+  assert.ok(stage.templeZone);
+  const templeWall = stage.oneWayWalls.find((w) => w.id === "temple_entrance");
+  assert.ok(templeWall && templeWall.allowDir === 1);
+
+  const templeDoor = stage.doors.find((d) => d.id === "temple_exit_door");
+  assert.ok(templeDoor && templeDoor.open === false && templeDoor.unlockOnEnemyId === "temple_miniboss");
+
+  const enemiesInTemple = stage.enemies.filter(
+    (e) => e.x >= stage.templeZone.x && e.x <= stage.templeZone.x + stage.templeZone.w,
+  );
+  assert.equal(enemiesInTemple.length, 1);
+  assert.equal(enemiesInTemple[0].type, "lost_robot");
+  assert.equal(enemiesInTemple[0].active, false);
+
+  // 2. Ghost Block underground Secret Room right past the Temple!
+  assert.ok(stage.secretRoom);
+  assert.ok(stage.secretRoom.x > stage.templeZone.x + stage.templeZone.w);
+  assert.ok(stage.ghostBlocks.length >= 1);
+
+  const secretChest = stage.chests.find((c) => c.id === "secret_potion_chest");
+  assert.ok(secretChest && secretChest.reward === "potion_bundle");
+  assert.ok(secretChest.y > stage.groundY);
+
+  const undergroundSpring = stage.springs.find(
+    (s) => s.x >= stage.secretRoom.x && s.x <= stage.secretRoom.x + stage.secretRoom.w && s.y > stage.groundY,
+  );
+  assert.ok(undergroundSpring, "Expected underground Spring Shroom to bounce hero back to surface");
+
+  // 3. Boss Arena, hidden Portal until defeated, and bounce-back boundary Spikes!
+  assert.ok(stage.bossZone);
+  const boss = stage.enemies.find((e) => e.id === "stage_boss");
+  assert.ok(boss && boss.type === "grassland_boss" && boss.active === false);
+  assert.equal(stage.portal.visible, false);
   assert.equal(stage.portal.unlocked, false);
+
+  const boundarySpikes = stage.spikes.filter((s) => s.x > stage.portal.x);
+  assert.ok(boundarySpikes.length >= 1);
+  assert.ok(boundarySpikes.every((s) => s.safeDir === -1));
+  assert.ok(stage.maxHeroX < stage.length);
 });

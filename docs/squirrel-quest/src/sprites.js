@@ -979,3 +979,230 @@ export function drawSceneryProp(ctx, prop, sx, sy) {
     px(ctx, sx + 3, y - 10, 2, 1, C.ink);
   }
 }
+
+/* ==================== TEMPLE, SECRET ROOM, GHOST BLOCKS & SPIKES ==================== */
+
+export function drawTempleBackdrop(ctx, zone, camX, camY, time, blooms) {
+  const sx = Math.round(zone.x - camX);
+  const sy = Math.round(zone.y - camY);
+  const w = zone.w;
+  const h = zone.h;
+
+  // Deep atmospheric ancient stone interior
+  px(ctx, sx + 6, sy + 14, w - 12, h - 14, "#242a38");
+  px(ctx, sx + 12, sy + 18, w - 24, h - 18, "#2c3445");
+
+  // Subtle carved background temple brick mortar grid
+  ctx.fillStyle = "#1c222e";
+  for (let row = 0; row < h - 18; row += 10) {
+    ctx.fillRect(sx + 12, sy + 18 + row, w - 24, 1);
+    const offset = (row / 10) % 2 === 0 ? 0 : 8;
+    for (let col = offset; col < w - 24; col += 16) {
+      ctx.fillRect(sx + 12 + col, sy + 18 + row, 1, 10);
+    }
+  }
+
+  // Two cozy flickering ancient wall torches inside the temple!
+  const flicker = Math.floor(time * 9) % 2;
+  for (const txOff of [68, w - 58]) {
+    const tx = sx + txOff;
+    const ty = sy + 44;
+    px(ctx, tx - 1, ty, 3, 7, C.wood);
+    px(ctx, tx - 2, ty - 3 - flicker, 5, 4 + flicker, "#ff8c38");
+    px(ctx, tx - 1, ty - 2 - flicker, 3, 3, "#fff49e");
+    blooms.push({
+      x: tx,
+      y: ty - 2,
+      r: 30,
+      inner: "rgba(255, 200, 105, 0.52)",
+      outer: "rgba(255, 160, 60, 0)",
+    });
+  }
+}
+
+export function drawSecretRoomBackdrop(ctx, room, camX, camY, time, blooms) {
+  const sx = Math.round(room.x - camX);
+  const sy = Math.round(room.y - camY);
+  // Warm carved underground hideout cavity
+  px(ctx, sx, sy, room.w, room.h, "#2b1d15");
+  px(ctx, sx + 3, sy + 3, room.w - 6, room.h - 4, "#3b281d");
+  // Subtle hanging roots along ceiling
+  for (let rx = 8; rx < room.w - 8; rx += 14) {
+    px(ctx, sx + rx, sy + 2, 1, 5 + (rx % 4), "#6e472c");
+  }
+  // Twinkling subterranean lantern glow near the potion chest
+  const pulse = 0.8 + Math.sin(time * 3) * 0.2;
+  blooms.push({
+    x: sx + 28,
+    y: sy + room.h - 14,
+    r: 32,
+    inner: `rgba(255, 232, 140, ${0.42 * pulse})`,
+    outer: "rgba(255, 232, 140, 0)",
+  });
+}
+
+export function drawSolidBlock(ctx, block, sx, sy) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(block.w);
+  const h = Math.round(block.h);
+
+  if (block.style === "temple_brick") {
+    px(ctx, x, y, w, h, "#6b7380");
+    // Sunlit top rim + mossy highlights
+    px(ctx, x, y, w, 2, "#9ca6b5");
+    px(ctx, x, y + h - 2, w, 2, "#454c57");
+    // Ancient stone brick mortar pattern
+    ctx.fillStyle = "#363c47";
+    for (let row = 0; row < h; row += 8) {
+      ctx.fillRect(x, y + row, w, 1);
+      const off = (row / 8) % 2 === 0 ? 0 : 7;
+      for (let col = off; col < w; col += 14) {
+        ctx.fillRect(x + col, y + row, 1, Math.min(8, h - row));
+      }
+    }
+    // Weathered moss tufts along top edge
+    for (let mx = 4; mx < w - 8; mx += 22) {
+      px(ctx, x + mx, y, 7, 2, C.moss);
+      px(ctx, x + mx + 1, y, 4, 1, C.mossHi);
+    }
+    // Crisp dark outline
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  } else if (block.style === "underground_earth") {
+    px(ctx, x, y, w, h, "#4d3322");
+    px(ctx, x, y, w, 2, "#6b4831");
+    for (let py = 4; py < h - 3; py += 9) {
+      for (let px2 = (py % 18 === 4 ? 3 : 8); px2 < w - 4; px2 += 12) {
+        px(ctx, x + px2, y + py, 3, 2, "#382417");
+      }
+    }
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  } else if (block.style === "boss_stone") {
+    px(ctx, x, y, w, h, "#5b6573");
+    px(ctx, x, y, w, 3, "#8f9dad");
+    px(ctx, x, y, w, 1, "#b8c7d6");
+    ctx.fillStyle = "#3a424d";
+    for (let col = 0; col < w; col += 18) {
+      ctx.fillRect(x + col, y, 1, h);
+    }
+    px(ctx, x, y + 8, w, 1, "#3a424d");
+    px(ctx, x, y, w, 1, C.ink);
+  } else {
+    // "grass_hill": stepped sunlit grassland earth with mossy grass cap
+    px(ctx, x, y, w, h, "#69452d");
+    px(ctx, x, y, w, 4, "#52c25e");
+    px(ctx, x, y, w, 1, "#90f088");
+    px(ctx, x, y + 4, w, 1, "#2f6b3a");
+    for (let px2 = 4; px2 < w - 4; px2 += 10) {
+      if (h > 8) px(ctx, x + px2, y + 7, 3, 2, "#4a2f1d");
+    }
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  }
+}
+
+export function drawGhostBlock(ctx, gb, sx, sy, time, blooms) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(gb.w);
+  const h = Math.round(gb.h);
+  const pulse = 0.42 + Math.sin(time * 3.8) * 0.14;
+
+  // Distinct partly see-through shimmering grass/spirit block!
+  ctx.save();
+  ctx.globalAlpha = pulse;
+  px(ctx, x, y, w, 3, "#7cf5cb");
+  px(ctx, x, y + 3, w, h - 3, "#4e8a7d");
+  // Subtle translucent checker gaps so players notice it's see-through!
+  ctx.fillStyle = "#d9fff4";
+  for (let i = 2; i < w - 2; i += 4) {
+    ctx.fillRect(x + i, y + 1, 2, 1);
+    ctx.fillRect(x + i + 1, y + 4, 1, 2);
+  }
+  ctx.restore();
+
+  blooms.push({
+    x: x + w / 2,
+    y: y + 3,
+    r: 16,
+    inner: "rgba(124, 245, 203, 0.34)",
+    outer: "rgba(124, 245, 203, 0)",
+  });
+}
+
+export function drawOneWayWall(ctx, wall, sx, sy, time, blooms) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const pulse = 0.65 + Math.sin(time * 4.5) * 0.2;
+
+  // Ancient glowing one-way seal gate (lets hero enter left->right, seals behind!)
+  px(ctx, x, y, wall.w, wall.h, "#2c465c");
+  ctx.save();
+  ctx.globalAlpha = pulse;
+  px(ctx, x + 2, y + 1, wall.w - 4, wall.h - 2, "#6ee8ff");
+  ctx.restore();
+  // Little right-pointing chevron pixels showing one-way direction
+  for (let cy = y + 5; cy < y + wall.h - 5; cy += 8) {
+    px(ctx, x + 2, cy, 2, 1, "#fff6b0");
+    px(ctx, x + 4, cy + 1, 2, 1, "#fff6b0");
+    px(ctx, x + 2, cy + 2, 2, 1, "#fff6b0");
+  }
+  blooms.push({
+    x: x + wall.w / 2,
+    y: y + wall.h / 2,
+    r: 18,
+    inner: "rgba(110, 232, 255, 0.42)",
+    outer: "rgba(110, 232, 255, 0)",
+  });
+}
+
+export function drawTempleDoor(ctx, door, sx, sy, time, blooms) {
+  const slideOffset = Math.round((door.openProgress || 0) * door.h);
+  const drawH = Math.max(0, door.h - slideOffset);
+  if (drawH <= 0) return;
+
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  px(ctx, x, y, door.w, drawH, "#4f4a45");
+  px(ctx, x + 1, y + 1, door.w - 2, Math.max(0, drawH - 2), "#7a6f64");
+  px(ctx, x + 3, y + 2, door.w - 6, Math.max(0, drawH - 4), "#595048");
+  // Glowing golden lock seal in center while closed
+  if (!door.open && drawH > 12) {
+    const cy = y + Math.floor(drawH / 2) - 2;
+    px(ctx, x + 5, cy, 6, 5, C.ink);
+    px(ctx, x + 6, cy + 1, 4, 3, C.gold);
+    blooms.push({
+      x: x + door.w / 2,
+      y: cy + 2,
+      r: 14,
+      inner: "rgba(255, 215, 100, 0.42)",
+      outer: "rgba(255, 215, 100, 0)",
+    });
+  }
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, door.w - 1, drawH - 1);
+}
+
+export function drawSpikes(ctx, sp, sx, sy) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const toothW = 6;
+  const count = Math.max(1, Math.floor(sp.w / toothW));
+  for (let i = 0; i < count; i += 1) {
+    const tx = x + i * toothW;
+    // Crisp metallic-stone pixel spike tooth
+    px(ctx, tx, y - 2, 6, 2, C.ink);
+    px(ctx, tx + 1, y - 4, 4, 2, C.ink);
+    px(ctx, tx + 2, y - 6, 2, 2, C.ink);
+    px(ctx, tx + 1, y - 2, 4, 2, "#8f9dad");
+    px(ctx, tx + 2, y - 4, 2, 2, "#dcebf5");
+    px(ctx, tx + 2, y - 5, 1, 1, C.white);
+  }
+}
+

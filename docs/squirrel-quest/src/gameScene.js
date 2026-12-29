@@ -16,12 +16,19 @@ import {
 import {
   drawChest,
   drawEnemySprite,
+  drawGhostBlock,
   drawHeroSprite,
+  drawOneWayWall,
   drawPickup,
   drawProjectile,
   drawSceneryProp,
+  drawSecretRoomBackdrop,
+  drawSolidBlock,
+  drawSpikes,
   drawSpringShroom,
   drawStagePortal,
+  drawTempleBackdrop,
+  drawTempleDoor,
 } from "./sprites.js";
 
 const PW = WORLD_CONFIG.pixelWidth;
@@ -48,6 +55,7 @@ export class GrasslandGameScene {
     this.finished = false;
     this.time = 0;
     this.cameraX = 0;
+    this.cameraY = 0;
     this.shakeTimer = 0;
 
     this.input = {
@@ -72,19 +80,21 @@ export class GrasslandGameScene {
 
   _createHeroRuntime() {
     return {
-      x: 26,
+      x: 28,
       y: WORLD_CONFIG.groundY,
       vx: 0,
       vy: 0,
-      w: 11,
-      h: 18,
+      knockbackVx: 0,
+      knockbackTimer: 0,
+      w: 10,
+      h: 17,
       facing: 1,
       onGround: true,
       coyoteTimer: 0,
       invulnTimer: 0,
       swordCooldown: 0,
       bowCooldown: 0,
-      action: "idle", // "idle" | "walk" | "jump" | "attack" | "bow" | "potion"
+      action: "idle",
       actionTimer: 0,
       actionDuration: 0.25,
       swordHitIds: new Set(),
@@ -99,6 +109,7 @@ export class GrasslandGameScene {
     this.finished = false;
     this.time = 0;
     this.cameraX = 0;
+    this.cameraY = 0;
     this.shakeTimer = 0;
     this.hero = this._createHeroRuntime();
     this.hero.y = stageData.groundY;
@@ -148,7 +159,28 @@ export class GrasslandGameScene {
   }
 
   _addPopup(x, y, text, color = "#fff6b0") {
-    this.popups.push({ x, y, text, color, life: 0.95, maxLife: 0.95 });
+    this.popups.push({ x, y, text, color, life: 1.05, maxLife: 1.05 });
+  }
+
+  _isOverFloorGap(x) {
+    for (const gap of this.stage.floorGaps || []) {
+      if (x >= gap.x && x <= gap.x + gap.w) return true;
+    }
+    return false;
+  }
+
+  /** Returns all currently solid rectangles (terrain + closed doors). */
+  _getActiveSolids() {
+    const list = [...(this.stage.solids || [])];
+    for (const door of this.stage.doors || []) {
+      if (!door.open || door.openProgress < 0.85) {
+        const curH = Math.max(0, door.h * (1 - (door.openProgress || 0)));
+        if (curH > 1) {
+          list.push({ x: door.x, y: door.y, w: door.w, h: curH });
+        }
+      }
+    }
+    return list;
   }
 
   _emitHud() {
@@ -160,14 +192,21 @@ export class GrasslandGameScene {
     const miniboss = this.stage.enemies.find((e) => e.isMiniboss);
     const boss = this.stage.enemies.find((e) => e.isBoss);
     let activeBoss = null;
-    if (boss && !boss.defeated && Math.abs(this.hero.x - boss.x) < 165) {
+    if (boss && boss.active && !boss.defeated) {
       activeBoss = {
         name: boss.name,
         hp: boss.hp,
         maxHp: boss.maxHp,
-        tag: boss.state === "final" ? "FINAL FORM" : boss.state === "defense" ? "DEFENSE" : boss.state === "attack" ? "ATTACK" : "BOSS",
+        tag:
+          boss.state === "final"
+            ? "FINAL FORM"
+            : boss.state === "defense"
+              ? "DEFENSE"
+              : boss.state === "attack"
+                ? "ATTACK"
+                : "BOSS",
       };
-    } else if (miniboss && !miniboss.defeated && Math.abs(this.hero.x - miniboss.x) < 150) {
+    } else if (miniboss && miniboss.active && !miniboss.defeated) {
       activeBoss = {
         name: miniboss.name,
         hp: miniboss.hp,
@@ -197,22 +236,39 @@ export class GrasslandGameScene {
     this.time += dt;
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
 
+    this._updateDoors(dt);
     this._updateHero(dt);
+    this._checkZoneTriggers();
     this._updateEnemies(dt);
     this._updateProjectiles(dt);
-    this._updatePickupsAndChests(dt);
+    this._updatePickupsAndChests();
     this._updatePopups(dt);
 
-    // Smooth camera tracking ahead of hero
-    const targetCam = Math.max(
+    // Smooth 2D camera tracking (pans horizontally + vertically into underground secret room & high ledges!)
+    const targetCamX = Math.max(
       0,
-      Math.min(this.stage.length - PW, this.hero.x - PW * 0.34),
+      Math.min(this.stage.length - PW, this.hero.x - PW * 0.36),
     );
-    this.cameraX += (targetCam - this.cameraX) * Math.min(1, dt * 7.5);
+    let targetCamY = 0;
+    if (this.hero.y > this.stage.groundY + 12) {
+      // Smoothly pan down into the underground secret chamber!
+      targetCamY = Math.min(WORLD_CONFIG.worldMaxY - PH, this.hero.y - PH * 0.72);
+    } else if (this.hero.y < this.stage.groundY - 46) {
+      // Gently pan up when bouncing onto high sky platforms or climbing temple roof
+      targetCamY = Math.max(WORLD_CONFIG.worldMinY, this.hero.y - PH * 0.52);
+    }
 
-    // Check Stage Exit Portal!
+    this.cameraX += (targetCamX - this.cameraX) * Math.min(1, dt * 8.0);
+    this.cameraY += (targetCamY - this.cameraY) * Math.min(1, dt * 6.5);
+
+    // Check Stage Exit Portal (appears & unlocks after Grassland Boss falls over!)
     const portal = this.stage.portal;
-    if (portal.unlocked && Math.abs(this.hero.x - portal.x) < 12 && Math.abs(this.hero.y - portal.y) < 22) {
+    if (
+      portal.unlocked &&
+      portal.visible !== false &&
+      Math.abs(this.hero.x - portal.x) < 12 &&
+      Math.abs(this.hero.y - portal.y) < 22
+    ) {
       this.finished = true;
       this.sfx.playPortal();
       this._emitHud();
@@ -225,30 +281,79 @@ export class GrasslandGameScene {
     this._emitHud();
   }
 
+  _updateDoors(dt) {
+    for (const door of this.stage.doors || []) {
+      if (!door.open && door.unlockOnEnemyId) {
+        const target = this.stage.enemies.find((e) => e.id === door.unlockOnEnemyId);
+        if (target && target.defeated) {
+          door.open = true;
+          this.shakeTimer = 0.25;
+          this.sfx.playPortal();
+          this._addPopup(door.x, door.y - 8, "DOOR OPEN!", "#fff1a8");
+        }
+      }
+      if (door.open && door.openProgress < 1) {
+        door.openProgress = Math.min(1, door.openProgress + dt * 1.4);
+      }
+    }
+  }
+
+  _checkZoneTriggers() {
+    const h = this.hero;
+
+    // 1. Stone Temple entry trigger -> Lost Robot Miniboss spawns!
+    const tz = this.stage.templeZone;
+    if (tz && !tz.entered && h.x > tz.x + 20 && h.x < tz.x + tz.w && h.y <= this.stage.groundY + 2) {
+      tz.entered = true;
+      const bot = this.stage.enemies.find((e) => e.id === "temple_miniboss");
+      if (bot && !bot.defeated) {
+        bot.active = true;
+        this.shakeTimer = 0.22;
+        this._addPopup(bot.x, bot.y - 30, "LOST ROBOT!", "#7ceeff");
+      }
+    }
+
+    // 2. Boss Arena entry trigger -> 4-Form Grassland Boss spawns!
+    const bz = this.stage.bossZone;
+    if (bz && !bz.entered && h.x > bz.x + 14 && h.x < bz.x + bz.w) {
+      bz.entered = true;
+      const boss = this.stage.enemies.find((e) => e.id === "stage_boss");
+      if (boss && !boss.defeated) {
+        boss.active = true;
+        this.shakeTimer = 0.3;
+        this._addPopup(boss.x, boss.y - 34, "MEADOW GUARDIAN!", "#ff9eb0");
+      }
+    }
+  }
+
   _updateHero(dt) {
     const h = this.hero;
     const qs = this.questState;
+    const prevX = h.x;
     const prevY = h.y;
+    const halfW = h.w / 2;
 
     if (h.invulnTimer > 0) h.invulnTimer = Math.max(0, h.invulnTimer - dt);
     if (h.swordCooldown > 0) h.swordCooldown = Math.max(0, h.swordCooldown - dt);
     if (h.bowCooldown > 0) h.bowCooldown = Math.max(0, h.bowCooldown - dt);
+    if (h.knockbackTimer > 0) {
+      h.knockbackTimer = Math.max(0, h.knockbackTimer - dt);
+    } else {
+      h.knockbackVx = 0;
+    }
 
-    // Horizontal movement
+    // Horizontal movement (blends knockback impulse cleanly!)
     const moveDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
     const speed = WORLD_CONFIG.heroSpeed * (qs.speedMul || 1);
     const slowForPotion = h.action === "potion" ? 0.35 : 1;
-    h.vx = moveDir * speed * slowForPotion;
-    if (moveDir !== 0 && h.action !== "attack") {
+    h.vx = h.knockbackTimer > 0 ? h.knockbackVx : moveDir * speed * slowForPotion;
+    if (moveDir !== 0 && h.action !== "attack" && h.knockbackTimer <= 0) {
       h.facing = moveDir;
     }
 
     // Coyote-time jump
-    if (h.onGround) {
-      h.coyoteTimer = 0.1;
-    } else {
-      h.coyoteTimer = Math.max(0, h.coyoteTimer - dt);
-    }
+    if (h.onGround) h.coyoteTimer = 0.1;
+    else h.coyoteTimer = Math.max(0, h.coyoteTimer - dt);
 
     if (this.input.jumpPressed) {
       this.input.jumpPressed = false;
@@ -260,7 +365,7 @@ export class GrasslandGameScene {
       }
     }
 
-    // Combat & potion actions
+    // Potion, Sword, Bow actions
     if (this.input.potionPressed) {
       this.input.potionPressed = false;
       if (h.action !== "potion") {
@@ -304,11 +409,9 @@ export class GrasslandGameScene {
       }
     }
 
-    // Advance active action
     if (h.action === "attack" || h.action === "bow" || h.action === "potion") {
       h.actionTimer += dt;
       const prog = h.actionTimer / h.actionDuration;
-
       if (h.action === "attack" && prog >= 0.2 && prog <= 0.78) {
         this._checkHeroSwordHits();
       }
@@ -319,32 +422,73 @@ export class GrasslandGameScene {
           kind: "arrow",
           x: h.x + h.facing * 9,
           y: h.y - 9,
-          vx: h.facing * 175,
+          vx: h.facing * 180,
           vy: 0,
           damage: getHeroBowDamage(qs),
           life: 1.5,
         });
       }
-
       if (h.actionTimer >= h.actionDuration) {
         h.action = "idle";
         h.actionTimer = 0;
       }
     }
 
-    // Physics integration
-    h.x = Math.max(12, Math.min(this.stage.length - 14, h.x + h.vx * dt));
+    const activeSolids = this._getActiveSolids();
+
+    // --- HORIZONTAL PHYSICS + SOLID & ONE-WAY WALL COLLISION ---
+    const maxHeroX = this.stage.maxHeroX || this.stage.length - 14;
+    h.x = Math.max(12, Math.min(maxHeroX, h.x + h.vx * dt));
+
+    for (const s of activeSolids) {
+      if (h.y > s.y + 2 && h.y - h.h < s.y + s.h - 2) {
+        if (h.x + halfW > s.x && h.x - halfW < s.x + s.w) {
+          if (prevX + halfW <= s.x + 2) {
+            h.x = s.x - halfW;
+          } else if (prevX - halfW >= s.x + s.w - 2) {
+            h.x = s.x + s.w + halfW;
+          }
+        }
+      }
+    }
+
+    // One-way walls (e.g., Temple entrance & Boss Arena seal: pass left->right, blocked right->left!)
+    for (const wall of this.stage.oneWayWalls || []) {
+      if (h.y > wall.y + 1 && h.y - h.h < wall.y + wall.h - 1) {
+        if (wall.allowDir === 1 && h.x < prevX) {
+          const rightEdge = wall.x + wall.w;
+          if (prevX - halfW >= rightEdge - 2 && h.x - halfW < rightEdge) {
+            h.x = rightEdge + halfW;
+          }
+        }
+      }
+    }
+
+    // --- VERTICAL PHYSICS + SOLID, PLATFORM & GROUND COLLISION ---
     h.vy += WORLD_CONFIG.gravity * dt;
     h.y += h.vy * dt;
     h.onGround = false;
 
-    // One-way elevated mossy platforms (land cleanly from above!)
+    for (const s of activeSolids) {
+      if (h.x + halfW > s.x + 1 && h.x - halfW < s.x + s.w - 1) {
+        if (h.vy >= 0 && prevY <= s.y + 3 && h.y >= s.y) {
+          h.y = s.y;
+          h.vy = 0;
+          h.onGround = true;
+        } else if (h.vy < 0 && prevY - h.h >= s.y + s.h - 3 && h.y - h.h < s.y + s.h) {
+          h.y = s.y + s.h + h.h;
+          h.vy = 0;
+        }
+      }
+    }
+
+    // One-way jump-through platforms (also covers Secret Room spring bounce-out exit!)
     if (h.vy >= 0) {
       for (const plat of this.stage.platforms) {
         if (
-          h.x + 4 >= plat.x &&
-          h.x - 4 <= plat.x + plat.w &&
-          prevY <= plat.y + 2 &&
+          h.x + halfW >= plat.x &&
+          h.x - halfW <= plat.x + plat.w &&
+          prevY <= plat.y + 3 &&
           h.y >= plat.y
         ) {
           h.y = plat.y;
@@ -355,31 +499,61 @@ export class GrasslandGameScene {
       }
     }
 
-    // Safe continuous mossy ground
-    if (h.y >= this.stage.groundY) {
+    // Surface mossy ground (solid everywhere except over floorGaps like Ghost Blocks / Boss Arena!)
+    if (!this._isOverFloorGap(h.x) && h.vy >= 0 && prevY <= this.stage.groundY + 4 && h.y >= this.stage.groundY) {
       h.y = this.stage.groundY;
       h.vy = 0;
       h.onGround = true;
     }
 
-    // Bouncy Spring Shrooms!
+    // Safety floor clamp in case anything ever drops deep
+    if (h.y > WORLD_CONFIG.worldMaxY) {
+      h.y = this.stage.groundY;
+      h.vy = 0;
+      h.onGround = true;
+    }
+
+    // Bouncy Spring Shrooms! (hero bounces high; enemies walk right past them!)
     for (const sp of this.stage.springs) {
       if (sp.bounceTimer > 0) sp.bounceTimer = Math.max(0, sp.bounceTimer - dt);
       if (
-        h.vy >= -10 &&
+        h.vy >= -12 &&
         Math.abs(h.x - sp.x) < 10 &&
         h.y >= sp.y - 12 &&
-        h.y <= sp.y + 2
+        h.y <= sp.y + 3
       ) {
-        h.vy = WORLD_CONFIG.springVelocity;
+        h.vy = sp.velocity || WORLD_CONFIG.springVelocity;
         h.onGround = false;
-        sp.bounceTimer = 0.22;
+        sp.bounceTimer = 0.24;
         this.sfx.playSpring();
         this._addPopup(sp.x, sp.y - 18, "BOING!", "#fff59e");
       }
     }
 
-    // Passive locomotion animation state when not attacking/drinking
+    // Spikes Hazard: deals damage (when not invulnerable) AND ALWAYS bounces hero up & back toward safety!
+    for (const sp of this.stage.spikes || []) {
+      if (
+        h.x + halfW > sp.x + 1 &&
+        h.x - halfW < sp.x + sp.w - 1 &&
+        h.y > sp.y - sp.h &&
+        h.y - h.h < sp.y
+      ) {
+        const safeDir = sp.safeDir || -1;
+        // Always bounce back toward safety so hero can NEVER damage-boost past boundary spikes!
+        h.vy = -124;
+        h.knockbackVx = safeDir * 86;
+        h.knockbackTimer = 0.26;
+        h.onGround = false;
+        h.x = Math.max(12, Math.min(maxHeroX, h.x + safeDir * 6));
+        if (h.invulnTimer <= 0) {
+          this._damageHero(WORLD_CONFIG.spikeDamage, safeDir, true);
+        } else {
+          this.sfx.playJump();
+        }
+        break;
+      }
+    }
+
     if (h.action !== "attack" && h.action !== "bow" && h.action !== "potion") {
       if (!h.onGround) h.action = "jump";
       else if (Math.abs(h.vx) > 2) h.action = "walk";
@@ -394,7 +568,6 @@ export class GrasslandGameScene {
     const hitY1 = h.y - 18;
     const hitY2 = h.y + 2;
 
-    // Also allow sword slash to pop open Treasure Chests!
     for (const ch of this.stage.chests) {
       if (!ch.opened && ch.x >= hitX1 - 6 && ch.x <= hitX2 + 6 && Math.abs(ch.y - h.y) < 18) {
         this._openChest(ch);
@@ -402,7 +575,7 @@ export class GrasslandGameScene {
     }
 
     for (const enemy of this.stage.enemies) {
-      if (enemy.defeated || enemy.dying || h.swordHitIds.has(enemy.id)) continue;
+      if (!enemy.active || enemy.defeated || enemy.dying || h.swordHitIds.has(enemy.id)) continue;
       const ex1 = enemy.x - enemy.w / 2;
       const ex2 = enemy.x + enemy.w / 2;
       const ey1 = enemy.y - enemy.h;
@@ -415,9 +588,8 @@ export class GrasslandGameScene {
   }
 
   _damageEnemy(enemy, rawAttack, knockbackX) {
-    if (enemy.defeated || enemy.dying) return;
+    if (!enemy.active || enemy.defeated || enemy.dying) return;
 
-    // Grassland Boss Defense Form heavily mitigates hits with metallic clang feedback!
     if (enemy.isBoss && enemy.state === "defense") {
       enemy.hp = Math.max(1, enemy.hp - 1);
       enemy.hurtTimer = 0.16;
@@ -432,12 +604,10 @@ export class GrasslandGameScene {
     this.sfx.playHit();
     this._addPopup(enemy.x, enemy.y - enemy.h - 4, `-${dmg}`, "#fff6b0");
 
-    // Knockback for normal mobs
     if (!enemy.isBoss && !enemy.isMiniboss) {
-      enemy.x = Math.max(16, Math.min(this.stage.length - 20, enemy.x + knockbackX * 0.18));
+      enemy.x = Math.max(16, Math.min(this.stage.length - 20, enemy.x + knockbackX * 0.16));
     }
 
-    // Grassland Boss enters dramatic Final Form once low on HP!
     if (enemy.isBoss && enemy.state !== "final" && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.32) {
       enemy.state = "final";
       enemy.stateTimer = 0;
@@ -471,15 +641,18 @@ export class GrasslandGameScene {
     }
   }
 
-  _damageHero(rawAttack, pushDir) {
+  _damageHero(rawAttack, pushDir, skipImpulse = false) {
     const h = this.hero;
     if (h.invulnTimer > 0 || this.finished) return;
 
     const dmg = calculateDamage(rawAttack, this.questState.defense);
     this.questState.hp = Math.max(0, this.questState.hp - dmg);
     h.invulnTimer = WORLD_CONFIG.invulnDuration;
-    h.vy = -72;
-    h.x = Math.max(12, Math.min(this.stage.length - 14, h.x + pushDir * 12));
+    if (!skipImpulse) {
+      h.vy = -78;
+      h.knockbackVx = pushDir * 68;
+      h.knockbackTimer = 0.18;
+    }
     this.shakeTimer = 0.2;
     this.sfx.playHeroHurt();
     this._addPopup(h.x, h.y - 22, `-${dmg}`, "#ff7b89");
@@ -493,23 +666,52 @@ export class GrasslandGameScene {
     }
   }
 
+  /** Finds supporting surface Y under a ground enemy at x (grass hill or surface ground). */
+  _getSupportYForEnemy(x, currentY) {
+    let bestY = this._isOverFloorGap(x) ? currentY : this.stage.groundY;
+    for (const s of this.stage.solids || []) {
+      if (s.style === "grass_hill" && x >= s.x + 2 && x <= s.x + s.w - 2) {
+        if (s.y <= bestY && Math.abs(s.y - currentY) <= 16) {
+          bestY = s.y;
+        }
+      }
+    }
+    return bestY;
+  }
+
+  _isBlockedForNormalMob(x) {
+    if (x < 16 || x > this.stage.portal.x - 36) return true;
+    if (this._isOverFloorGap(x)) return true;
+    // Keep normal mobs out of the Stone Temple and Boss Arena!
+    const tz = this.stage.templeZone;
+    if (tz && x >= tz.x - 10 && x <= tz.x + tz.w + 10) return true;
+    const bz = this.stage.bossZone;
+    if (bz && x >= bz.x - 10) return true;
+    // Don't walk straight onto spikes
+    for (const sp of this.stage.spikes || []) {
+      if (x >= sp.x - 4 && x <= sp.x + sp.w + 4) return true;
+    }
+    return false;
+  }
+
   _updateEnemies(dt) {
     const h = this.hero;
     const groundY = this.stage.groundY;
 
     for (const e of this.stage.enemies) {
-      if (e.defeated) continue;
+      if (e.defeated || !e.active) continue;
       if (e.hurtTimer > 0) e.hurtTimer = Math.max(0, e.hurtTimer - dt);
 
       if (e.dying) {
         e.deathTimer += dt;
         if (e.isBoss) {
-          // Dramatic Final Form fall-over animation!
           e.fallProgress = Math.min(1, e.deathTimer / 1.15);
           if (e.deathTimer >= 1.6) {
             e.defeated = true;
+            this.stage.portal.visible = true;
             this.stage.portal.unlocked = true;
-            this._addPopup(this.stage.portal.x, groundY - 30, "PORTAL OPEN!", "#7ceeff");
+            this.sfx.playPortal();
+            this._addPopup(this.stage.portal.x, this.stage.portal.y - 30, "PORTAL APPEARED!", "#7ceeff");
           }
         } else if (e.deathTimer >= 0.35) {
           e.defeated = true;
@@ -520,39 +722,40 @@ export class GrasslandGameScene {
       const distToHero = h.x - e.x;
       const absDist = Math.abs(distToHero);
 
-      // Only awaken enemies within active screen range
-      if (absDist > 185) continue;
+      if (!e.isBoss && !e.isMiniboss && absDist > 195) continue;
 
       if (e.isMiniboss) {
         this._updateLostRobot(e, dt, distToHero, absDist, groundY);
       } else if (e.isBoss) {
-        this._updateGrasslandBoss(e, dt, distToHero, absDist, groundY);
+        this._updateGrasslandBoss(e, dt, distToHero, absDist, e.homeY);
       } else if (e.kind === "flying") {
-        // Acorn Bee figure-8 buzz!
         e.stateTimer += dt;
         e.facing = distToHero < 0 ? -1 : 1;
         e.x = e.homeX + Math.sin(e.stateTimer * 1.6) * e.patrolRange;
         e.y = e.homeY + Math.sin(e.stateTimer * 3.8) * 7;
       } else if (e.kind === "hopper") {
-        // Grass Brick looms and hops!
+        const floorY = this._getSupportYForEnemy(e.x, e.y);
         e.aiTimer -= dt;
-        if (e.y >= groundY && e.aiTimer <= 0) {
-          e.vy = -102;
+        if (e.y >= floorY && e.aiTimer <= 0) {
+          e.vy = -100;
           e.vx = (distToHero < 0 ? -1 : 1) * e.speed * 1.4;
           e.aiTimer = 1.6;
           e.state = "attack";
         }
         e.vy += WORLD_CONFIG.gravity * dt;
-        e.x = Math.max(16, Math.min(this.stage.portal.x - 24, e.x + e.vx * dt));
+        const nextX = e.x + e.vx * dt;
+        if (!this._isBlockedForNormalMob(nextX)) {
+          e.x = nextX;
+        }
         e.y += e.vy * dt;
-        if (e.y >= groundY) {
-          e.y = groundY;
+        const landY = this._getSupportYForEnemy(e.x, e.y);
+        if (e.y >= landY) {
+          e.y = landY;
           e.vy = 0;
           e.vx = 0;
           e.state = "patrol";
         }
       } else if (e.kind === "ranged_ground") {
-        // Stump scuttles slowly and puffs spore orbs!
         e.facing = distToHero < 0 ? -1 : 1;
         e.attackCooldown -= dt;
         if (absDist < 120 && e.attackCooldown <= 0) {
@@ -572,19 +775,24 @@ export class GrasslandGameScene {
         } else {
           if (e.stateTimer > 0) e.stateTimer -= dt;
           else e.state = "patrol";
-          e.x += e.facing * e.speed * 0.55 * dt;
+          const nextX = e.x + e.facing * e.speed * 0.55 * dt;
+          if (!this._isBlockedForNormalMob(nextX)) {
+            e.x = nextX;
+            e.y = this._getSupportYForEnemy(e.x, e.y);
+          }
         }
-        e.x = Math.max(16, Math.min(this.stage.portal.x - 24, e.x));
       } else {
-        // Ground patrol & melee lunge (Sprout Slime, Grass Fiend, Rock, Evil Flower)
         e.facing = distToHero < 0 ? -1 : 1;
         const speedMul = absDist < 55 ? 1.25 : 0.85;
         e.state = absDist < 32 ? "attack" : "patrol";
-        e.x += e.facing * e.speed * speedMul * dt;
-        e.x = Math.max(16, Math.min(this.stage.portal.x - 24, e.x));
+        const nextX = e.x + e.facing * e.speed * speedMul * dt;
+        if (!this._isBlockedForNormalMob(nextX)) {
+          e.x = nextX;
+          e.y = this._getSupportYForEnemy(e.x, e.y);
+        }
       }
 
-      // Hero contact hitbox check
+      // Hero contact check
       const hx1 = h.x - 5;
       const hx2 = h.x + 5;
       const hy1 = h.y - 15;
@@ -604,12 +812,11 @@ export class GrasslandGameScene {
     bot.facing = distToHero < 0 ? -1 : 1;
 
     if (bot.state === "hover") {
-      // Hover above ground on sputtering jets
       bot.y = groundY - 22 + Math.sin(this.time * 4) * 3;
-      const desiredX = this.hero.x + (distToHero < 0 ? 58 : -58);
+      const desiredX = this.hero.x + (distToHero < 0 ? 54 : -54);
       const clampedX = Math.max(bot.arenaMinX, Math.min(bot.arenaMaxX, desiredX));
       bot.x += Math.sign(clampedX - bot.x) * Math.min(Math.abs(clampedX - bot.x), bot.speed * dt);
-      if (bot.stateTimer >= 2.0 && absDist < 145) {
+      if (bot.stateTimer >= 1.9 && absDist < 155) {
         bot.state = "blast";
         bot.stateTimer = 0;
         bot.shotFired = false;
@@ -623,15 +830,14 @@ export class GrasslandGameScene {
           kind: "plasma",
           x: bot.x + bot.facing * 14,
           y: bot.y - 12,
-          vx: bot.facing * 98,
+          vx: bot.facing * 96,
           vy: 0,
           damage: bot.attack,
           life: 1.9,
         });
       }
-      if (bot.stateTimer >= 1.1) {
+      if (bot.stateTimer >= 1.05) {
         bot.blastCount = (bot.blastCount || 0) + 1;
-        // Every 2 blasts, its partly functional jets glitch & dip low!
         if (bot.blastCount % 2 === 0) {
           bot.state = "glitch";
           this._addPopup(bot.x, bot.y - 32, "SPUTTERING!", "#fff580");
@@ -641,7 +847,6 @@ export class GrasslandGameScene {
         bot.stateTimer = 0;
       }
     } else if (bot.state === "glitch") {
-      // Drops down to ground level for a clear melee opening!
       bot.y = Math.min(groundY, bot.y + 42 * dt);
       if (bot.stateTimer >= 2.3) {
         bot.state = "hover";
@@ -650,13 +855,13 @@ export class GrasslandGameScene {
     }
   }
 
-  _updateGrasslandBoss(boss, dt, distToHero, absDist, groundY) {
+  _updateGrasslandBoss(boss, dt, distToHero, absDist, arenaFloorY) {
     boss.stateTimer += dt;
     boss.facing = distToHero < 0 ? -1 : 1;
-    boss.y = groundY;
+    boss.y = arenaFloorY;
 
     if (boss.state === "normal") {
-      boss.x += boss.facing * boss.speed * 0.75 * dt;
+      boss.x += boss.facing * boss.speed * 0.78 * dt;
       boss.x = Math.max(boss.arenaMinX, Math.min(boss.arenaMaxX, boss.x));
       if (boss.stateTimer >= 2.6) {
         boss.state = "attack";
@@ -666,19 +871,16 @@ export class GrasslandGameScene {
     } else if (boss.state === "attack") {
       if (!boss.volleyFired && boss.stateTimer >= 0.55) {
         boss.volleyFired = true;
-        // Fire 3 fanned crystal shards toward the squirrel!
         const angles = [-0.28, 0, 0.24];
         for (const a of angles) {
-          const speed = 82;
-          const vx = boss.facing * Math.cos(a) * speed;
-          const vy = Math.sin(a) * speed;
+          const speed = 84;
           this.projectiles.push({
             fromHero: false,
             kind: "crystal",
             x: boss.x + boss.facing * 12,
             y: boss.y - 20,
-            vx,
-            vy,
+            vx: boss.facing * Math.cos(a) * speed,
+            vy: Math.sin(a) * speed,
             damage: boss.attack,
             life: 2.2,
           });
@@ -689,17 +891,15 @@ export class GrasslandGameScene {
         boss.stateTimer = 0;
       }
     } else if (boss.state === "defense") {
-      // Armored ring form holds steady for 2.1s, then opens back into normal form
       if (boss.stateTimer >= 2.1) {
         boss.state = "normal";
         boss.stateTimer = 0;
       }
     } else if (boss.state === "final") {
-      // Tall winged spirit drifts slowly and fires rhythmic crystal shards
-      boss.x += boss.facing * boss.speed * 0.6 * dt;
+      boss.x += boss.facing * boss.speed * 0.62 * dt;
       boss.x = Math.max(boss.arenaMinX, Math.min(boss.arenaMaxX, boss.x));
       boss.attackCooldown -= dt;
-      if (boss.attackCooldown <= 0 && absDist < 175) {
+      if (boss.attackCooldown <= 0 && absDist < 190) {
         boss.attackCooldown = 1.65;
         this.projectiles.push({
           fromHero: false,
@@ -717,20 +917,29 @@ export class GrasslandGameScene {
 
   _updateProjectiles(dt) {
     const h = this.hero;
+    const solids = this._getActiveSolids();
     const remaining = [];
 
     for (const p of this.projectiles) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
-      if (p.life <= 0 || p.x < 0 || p.x > this.stage.length || p.y > this.stage.groundY + 4) {
-        continue;
+      if (p.life <= 0 || p.x < 0 || p.x > this.stage.length) continue;
+
+      // Stop projectiles hitting solid walls/doors
+      let blocked = false;
+      for (const s of solids) {
+        if (p.x >= s.x && p.x <= s.x + s.w && p.y >= s.y && p.y <= s.y + s.h) {
+          blocked = true;
+          break;
+        }
       }
+      if (blocked) continue;
 
       let hit = false;
       if (p.fromHero) {
         for (const e of this.stage.enemies) {
-          if (e.defeated || e.dying) continue;
+          if (!e.active || e.defeated || e.dying) continue;
           if (
             p.x >= e.x - e.w / 2 &&
             p.x <= e.x + e.w / 2 &&
@@ -742,16 +951,14 @@ export class GrasslandGameScene {
             break;
           }
         }
-      } else {
-        if (
-          p.x >= h.x - 5 &&
-          p.x <= h.x + 5 &&
-          p.y >= h.y - 16 &&
-          p.y <= h.y
-        ) {
-          this._damageHero(p.damage, Math.sign(p.vx) || -1);
-          hit = true;
-        }
+      } else if (
+        p.x >= h.x - 5 &&
+        p.x <= h.x + 5 &&
+        p.y >= h.y - 16 &&
+        p.y <= h.y
+      ) {
+        this._damageHero(p.damage, Math.sign(p.vx) || -1);
+        hit = true;
       }
 
       if (!hit) remaining.push(p);
@@ -764,7 +971,12 @@ export class GrasslandGameScene {
     if (chest.opened) return;
     chest.opened = true;
     this.sfx.playPickup();
-    if (chest.reward === "potion") {
+    if (chest.reward === "potion_bundle") {
+      this.questState.potions += 2;
+      this.questState.acorns += 8;
+      this.stageStats.acornsEarned += 8;
+      this._addPopup(chest.x, chest.y - 16, "+2 Potions!", "#ffb3c1");
+    } else if (chest.reward === "potion") {
       this.questState.potions += 1;
       this.questState.acorns += 5;
       this.stageStats.acornsEarned += 5;
@@ -800,7 +1012,7 @@ export class GrasslandGameScene {
 
     for (const ch of this.stage.chests) {
       if (ch.opened) continue;
-      if (Math.abs(h.x - ch.x) < 11 && Math.abs(h.y - ch.y) < 14) {
+      if (Math.abs(h.x - ch.x) < 12 && Math.abs(h.y - ch.y) < 14) {
         this._openChest(ch);
       }
     }
@@ -822,32 +1034,31 @@ export class GrasslandGameScene {
     if (!this.stage || !this.questState) return;
     const pctx = this.pctx;
     const camX = Math.round(this.cameraX);
+    const camY = Math.round(this.cameraY);
     const groundY = this.stage.groundY;
+    const groundScreenY = groundY - camY;
     const blooms = [];
 
     pctx.clearRect(0, 0, PW, PH);
 
-    // 1. Sunlit HD-2D Grassland sky + drifting pixel clouds
+    // 1. Sunlit sky bands (shift gently with vertical camera)
+    const skyShift = Math.round(-camY * 0.25);
     pctx.fillStyle = "#fff5cc";
-    pctx.fillRect(0, 0, PW, 28);
+    pctx.fillRect(0, 0, PW, Math.max(0, 28 + skyShift));
     pctx.fillStyle = "#bce9f7";
-    pctx.fillRect(0, 28, PW, 32);
+    pctx.fillRect(0, Math.max(0, 28 + skyShift), PW, 34);
     pctx.fillStyle = "#7ccce6";
-    pctx.fillRect(0, 60, PW, groundY - 60);
+    pctx.fillRect(0, Math.max(0, 62 + skyShift), PW, PH);
 
-    // Bayer dither seam
-    pctx.fillStyle = "#bce9f7";
-    for (let x = 0; x < PW; x += 2) pctx.fillRect(x, 27, 1, 1);
-    pctx.fillStyle = "#7ccce6";
-    for (let x = 1; x < PW; x += 2) pctx.fillRect(x, 59, 1, 1);
-
-    // Parallax clouds
-    for (let i = 0; i < 4; i += 1) {
-      const cx = Math.round(((i * 78 + this.time * 2 - camX * 0.14) % (PW + 40) + (PW + 40)) % (PW + 40) - 20);
-      const cy = 12 + (i % 2) * 12;
+    // Parallax fluffy pixel clouds
+    for (let i = 0; i < 6; i += 1) {
+      const cx = Math.round(
+        (((i * 68 + this.time * 2 - camX * 0.14) % (PW + 44)) + (PW + 44)) % (PW + 44) - 22,
+      );
+      const cy = 10 + (i % 3) * 11 + skyShift;
       pctx.fillStyle = "#ffffff";
-      pctx.fillRect(cx, cy, 20, 5);
-      pctx.fillRect(cx + 4, cy - 3, 12, 4);
+      pctx.fillRect(cx, cy, 22, 6);
+      pctx.fillRect(cx + 4, cy - 3, 14, 4);
     }
 
     // Parallax rolling emerald hills
@@ -855,93 +1066,144 @@ export class GrasslandGameScene {
       const wxFar = x + camX * 0.22;
       const hFar = Math.round(18 + Math.sin(wxFar * 0.032) * 8 + Math.cos(wxFar * 0.06) * 4);
       pctx.fillStyle = "#6bb384";
-      pctx.fillRect(x, groundY - hFar, 1, hFar);
+      pctx.fillRect(x, groundScreenY - hFar, 1, hFar);
 
       const wxNear = x + camX * 0.45;
       const hNear = Math.round(10 + Math.sin(wxNear * 0.055 + 1.2) * 5);
       pctx.fillStyle = "#48995d";
-      pctx.fillRect(x, groundY - hNear, 1, hNear);
+      pctx.fillRect(x, groundScreenY - hNear, 1, hNear);
     }
 
-    // 2. Background scenery props
+    // 2. Temple interior & Underground Secret Room backdrops
+    if (this.stage.templeZone) {
+      const tz = this.stage.templeZone;
+      if (tz.x + tz.w > camX - 20 && tz.x < camX + PW + 20) {
+        drawTempleBackdrop(pctx, tz, camX, camY, this.time, blooms);
+      }
+    }
+
+    // 3. Background grassland scenery props
     for (const prop of this.stage.scenery) {
       const sx = prop.x - camX;
       if (sx < -24 || sx > PW + 24) continue;
-      drawSceneryProp(pctx, prop, sx, prop.y);
+      drawSceneryProp(pctx, prop, sx, prop.y - camY);
     }
 
-    // 3. Safe mossy Grassland ground
-    pctx.fillStyle = "#5e3e28";
-    pctx.fillRect(0, groundY, PW, PH - groundY);
-    pctx.fillStyle = "#52c25e";
-    pctx.fillRect(0, groundY, PW, 4);
-    pctx.fillStyle = "#90f088";
-    pctx.fillRect(0, groundY, PW, 1);
-    pctx.fillStyle = "#2f6b3a";
-    pctx.fillRect(0, groundY + 4, PW, 1);
-    for (let gx = -(camX % 12); gx < PW; gx += 12) {
-      pctx.fillStyle = "#4a2f1d";
-      pctx.fillRect(gx + 2, groundY + 7, 4, 2);
-      pctx.fillStyle = "#755035";
-      pctx.fillRect(gx + 7, groundY + 11, 3, 2);
+    // 4. Surface mossy earth (skipping floorGaps so secret room drop & Boss Arena basin open cleanly!)
+    for (let x = 0; x < PW; x += 1) {
+      const worldX = x + camX;
+      if (this._isOverFloorGap(worldX)) continue;
+      pctx.fillStyle = "#5e3e28";
+      pctx.fillRect(x, groundScreenY, 1, PH - groundScreenY + 20);
+      pctx.fillStyle = "#52c25e";
+      pctx.fillRect(x, groundScreenY, 1, 4);
+      pctx.fillStyle = "#90f088";
+      pctx.fillRect(x, groundScreenY, 1, 1);
+      pctx.fillStyle = "#2f6b3a";
+      pctx.fillRect(x, groundScreenY + 4, 1, 1);
     }
 
-    // 4. Elevated mossy platforms
+    // Draw underground secret room cavity right on top of deep soil
+    if (this.stage.secretRoom) {
+      const sr = this.stage.secretRoom;
+      if (sr.x + sr.w > camX - 20 && sr.x < camX + PW + 20) {
+        drawSecretRoomBackdrop(pctx, sr, camX, camY, this.time, blooms);
+      }
+    }
+
+    // 5. Solid blocks (hills, Ancient Temple Bricks, underground walls, Boss Arena flagstones)
+    for (const b of this.stage.solids || []) {
+      const sx = b.x - camX;
+      const sy = b.y - camY;
+      if (sx + b.w < -4 || sx > PW + 4 || sy + b.h < -4 || sy > PH + 4) continue;
+      drawSolidBlock(pctx, b, sx, sy);
+    }
+
+    // 6. One-way walls, sliding Temple Exit Door, & shimmering Ghost Blocks
+    for (const wall of this.stage.oneWayWalls || []) {
+      const sx = wall.x - camX;
+      if (sx + wall.w < -4 || sx > PW + 4) continue;
+      drawOneWayWall(pctx, wall, sx, wall.y - camY, this.time, blooms);
+    }
+    for (const door of this.stage.doors || []) {
+      const sx = door.x - camX;
+      if (sx + door.w < -4 || sx > PW + 4) continue;
+      drawTempleDoor(pctx, door, sx, door.y - camY, this.time, blooms);
+    }
+    for (const gb of this.stage.ghostBlocks || []) {
+      const sx = gb.x - camX;
+      if (sx + gb.w < -4 || sx > PW + 4) continue;
+      drawGhostBlock(pctx, gb, sx, gb.y - camY, this.time, blooms);
+    }
+
+    // 7. Elevated jump-through mossy platforms (including glowing secret exit return cap)
     for (const plat of this.stage.platforms) {
       const sx = Math.round(plat.x - camX);
-      if (sx + plat.w < -4 || sx > PW + 4) continue;
-      pctx.fillStyle = "#1f1610";
-      pctx.fillRect(sx - 1, plat.y - 1, plat.w + 2, plat.h + 2);
-      pctx.fillStyle = "#62d46a";
-      pctx.fillRect(sx, plat.y, plat.w, 2);
-      pctx.fillStyle = "#90f088";
-      pctx.fillRect(sx, plat.y, plat.w, 1);
-      pctx.fillStyle = "#7d5536";
-      pctx.fillRect(sx, plat.y + 2, plat.w, plat.h - 2);
+      const sy = Math.round(plat.y - camY);
+      if (sx + plat.w < -4 || sx > PW + 4 || sy < -10 || sy > PH + 10) continue;
+      if (plat.style === "ghost_return") {
+        drawGhostBlock(pctx, { x: plat.x, y: plat.y, w: plat.w, h: plat.h }, sx, sy, this.time, blooms);
+      } else {
+        pctx.fillStyle = "#1f1610";
+        pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
+        pctx.fillStyle = "#62d46a";
+        pctx.fillRect(sx, sy, plat.w, 2);
+        pctx.fillStyle = "#90f088";
+        pctx.fillRect(sx, sy, plat.w, 1);
+        pctx.fillStyle = "#7d5536";
+        pctx.fillRect(sx, sy + 2, plat.w, plat.h - 2);
+      }
     }
 
-    // 5. Spring Shrooms, Chests, Pickups, & Stage Exit Portal
+    // 8. Spikes, Spring Shrooms, Chests, Pickups, & Boss-Unlocked Portal
+    for (const sp of this.stage.spikes || []) {
+      const sx = sp.x - camX;
+      if (sx + sp.w < -8 || sx > PW + 8) continue;
+      drawSpikes(pctx, sp, sx, sp.y - camY);
+    }
     for (const sp of this.stage.springs) {
       const sx = sp.x - camX;
       if (sx < -16 || sx > PW + 16) continue;
-      drawSpringShroom(pctx, sx, sp.y, sp.bounceTimer);
+      drawSpringShroom(pctx, sx, sp.y - camY, sp.bounceTimer);
     }
     for (const ch of this.stage.chests) {
       const sx = ch.x - camX;
       if (sx < -16 || sx > PW + 16) continue;
-      drawChest(pctx, sx, ch.y, ch.opened, blooms);
+      drawChest(pctx, sx, ch.y - camY, ch.opened, blooms);
     }
     for (const p of this.stage.pickups) {
       if (p.collected) continue;
       const sx = p.x - camX;
       if (sx < -12 || sx > PW + 12) continue;
-      drawPickup(pctx, p, sx, p.y, this.time, blooms);
+      drawPickup(pctx, p, sx, p.y - camY, this.time, blooms);
     }
 
-    const portalSx = this.stage.portal.x - camX;
-    if (portalSx > -24 && portalSx < PW + 24) {
-      drawStagePortal(
-        pctx,
-        portalSx,
-        this.stage.portal.y,
-        this.stage.portal.unlocked,
-        this.time,
-        blooms,
-      );
+    if (this.stage.portal.visible !== false) {
+      const portalSx = this.stage.portal.x - camX;
+      if (portalSx > -24 && portalSx < PW + 24) {
+        drawStagePortal(
+          pctx,
+          portalSx,
+          this.stage.portal.y - camY,
+          this.stage.portal.unlocked,
+          this.time,
+          blooms,
+        );
+      }
     }
 
-    // 6. Enemies, Miniboss & 4-Form Grassland Boss
+    // 9. Active Enemies, Lost Robot Miniboss, & 4-Form Grassland Boss
     for (const e of this.stage.enemies) {
-      if (e.defeated) continue;
+      if (e.defeated || !e.active) continue;
       const sx = e.x - camX;
+      const sy = e.y - camY;
       if (sx < -44 || sx > PW + 44) continue;
-      drawEnemySprite(pctx, e, sx, e.y, this.time, blooms);
+      drawEnemySprite(pctx, e, sx, sy, this.time, blooms);
 
-      // Tiny overhead pixel HP bar for damaged normal mobs
       if (!e.isBoss && !e.isMiniboss && !e.dying && e.hp < e.maxHp) {
         const bw = 14;
         const bx = Math.round(sx - bw / 2);
-        const by = Math.round(e.y - e.h - 5);
+        const by = Math.round(sy - e.h - 5);
         pctx.fillStyle = "#1f1610";
         pctx.fillRect(bx - 1, by - 1, bw + 2, 4);
         pctx.fillStyle = "#ff5c72";
@@ -949,14 +1211,13 @@ export class GrasslandGameScene {
       }
     }
 
-    // 7. Hero Scarf Squirrel!
+    // 10. Hero Scarf Squirrel!
     const heroSx = this.hero.x - camX;
-    pctx.fillStyle = "rgba(25, 45, 30, 0.32)";
-    pctx.fillRect(Math.round(heroSx - 5), groundY, 11, 1);
+    const heroSy = this.hero.y - camY;
     drawHeroSprite(
       pctx,
       heroSx,
-      this.hero.y,
+      heroSy,
       {
         facing: this.hero.facing,
         action: this.hero.action,
@@ -967,11 +1228,11 @@ export class GrasslandGameScene {
       blooms,
     );
 
-    // 8. Projectiles (Arrows, Spores, Plasma, Boss Crystals)
+    // 11. Projectiles
     for (const proj of this.projectiles) {
       const sx = proj.x - camX;
       if (sx < -12 || sx > PW + 12) continue;
-      drawProjectile(pctx, proj, sx, proj.y, blooms);
+      drawProjectile(pctx, proj, sx, proj.y - camY, blooms);
     }
 
     // ==================== HD-2D COMPOSITE & LIGHTING PASS ====================
@@ -986,24 +1247,27 @@ export class GrasslandGameScene {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(this.pixCanvas, 0, 0, PW, PH, shakeX, shakeY, W, H);
 
-    // Warm sunlit diagonal HD god-rays scrolling smoothly with parallax
+    // Sunlit HD god-rays (soften gently when underground!)
+    const surfaceVis = Math.max(0, 1 - camY / 45);
     ctx.globalCompositeOperation = "screen";
-    for (let i = 0; i < 3; i += 1) {
-      const rx = ((i * 340 - camX * 1.1) % 1020 + 1020) % 1020 - 80;
-      const rayGrad = ctx.createLinearGradient(rx, 0, rx + 110, H * 0.85);
-      rayGrad.addColorStop(0, "rgba(255, 246, 185, 0.24)");
-      rayGrad.addColorStop(1, "rgba(255, 246, 185, 0)");
-      ctx.fillStyle = rayGrad;
-      ctx.beginPath();
-      ctx.moveTo(rx, 0);
-      ctx.lineTo(rx + 120, 0);
-      ctx.lineTo(rx + 250, H);
-      ctx.lineTo(rx + 95, H);
-      ctx.closePath();
-      ctx.fill();
+    if (surfaceVis > 0.05) {
+      for (let i = 0; i < 3; i += 1) {
+        const rx = (((i * 340 - camX * 1.1) % 1020) + 1020) % 1020 - 80;
+        const rayGrad = ctx.createLinearGradient(rx, 0, rx + 110, H * 0.85);
+        rayGrad.addColorStop(0, `rgba(255, 246, 185, ${0.24 * surfaceVis})`);
+        rayGrad.addColorStop(1, "rgba(255, 246, 185, 0)");
+        ctx.fillStyle = rayGrad;
+        ctx.beginPath();
+        ctx.moveTo(rx, 0);
+        ctx.lineTo(rx + 120, 0);
+        ctx.lineTo(rx + 250, H);
+        ctx.lineTo(rx + 95, H);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
 
-    // Additive bloom halos queued by sprites & projectiles
+    // Additive HD bloom halos
     for (const b of blooms) {
       const bx = b.x * SCALE + shakeX;
       const by = b.y * SCALE + shakeY;
@@ -1018,21 +1282,21 @@ export class GrasslandGameScene {
     }
     ctx.restore();
 
-    // Subtle HD-2D atmospheric edge vignette
+    // Subtle HD-2D atmospheric vignette
     ctx.save();
     const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.28, W / 2, H / 2, W * 0.65);
     vig.addColorStop(0, "rgba(18, 22, 34, 0)");
-    vig.addColorStop(1, "rgba(18, 22, 34, 0.22)");
+    vig.addColorStop(1, "rgba(18, 22, 34, 0.24)");
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
 
-    // Floating crisp RPG damage, XP, & heal popups
+    // Floating crisp RPG popups
     ctx.font = '800 18px "Trebuchet MS", system-ui, sans-serif';
     ctx.textAlign = "center";
     ctx.lineJoin = "round";
     for (const pop of this.popups) {
       const pxX = (pop.x - camX) * SCALE;
-      const pxY = pop.y * SCALE;
+      const pxY = (pop.y - camY) * SCALE;
       ctx.globalAlpha = Math.min(1, pop.life / (pop.maxLife * 0.5));
       ctx.lineWidth = 4;
       ctx.strokeStyle = "#1f1610";
