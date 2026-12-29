@@ -569,7 +569,7 @@ export class GrasslandGameScene {
     const hitY2 = h.y + 2;
 
     for (const ch of this.stage.chests) {
-      if (!ch.opened && ch.x >= hitX1 - 6 && ch.x <= hitX2 + 6 && Math.abs(ch.y - h.y) < 18) {
+      if (!ch.opened && ch.x >= hitX1 - 8 && ch.x <= hitX2 + 8 && Math.abs(ch.y - h.y) < 18) {
         this._openChest(ch);
       }
     }
@@ -972,18 +972,18 @@ export class GrasslandGameScene {
       this.questState.potions += 2;
       this.questState.acorns += 8;
       this.stageStats.acornsEarned += 8;
-      this._addPopup(chest.x, chest.y - 16, "+2 Potions!", "#ffb3c1");
+      this._addPopup(chest.x, chest.y - 20, "+2 Potions!", "#ffb3c1");
     } else if (chest.reward === "potion") {
       this.questState.potions += 1;
       this.questState.acorns += 5;
       this.stageStats.acornsEarned += 5;
-      this._addPopup(chest.x, chest.y - 16, "+1 Potion!", "#ffb3c1");
+      this._addPopup(chest.x, chest.y - 20, "+1 Potion!", "#ffb3c1");
     } else {
       this.questState.acorns += 10;
       this.questState.xp += 18;
       this.stageStats.acornsEarned += 10;
       this.stageStats.xpEarned += 18;
-      this._addPopup(chest.x, chest.y - 16, "+10 Acorns & XP!", "#fff1a8");
+      this._addPopup(chest.x, chest.y - 20, "+10 Acorns & XP!", "#fff1a8");
     }
   }
 
@@ -1009,7 +1009,7 @@ export class GrasslandGameScene {
 
     for (const ch of this.stage.chests) {
       if (ch.opened) continue;
-      if (Math.abs(h.x - ch.x) < 12 && Math.abs(h.y - ch.y) < 14) {
+      if (Math.abs(h.x - ch.x) < 14 && Math.abs(h.y - ch.y) < 16) {
         this._openChest(ch);
       }
     }
@@ -1165,7 +1165,7 @@ export class GrasslandGameScene {
     }
     for (const ch of this.stage.chests) {
       const sx = ch.x - camX;
-      if (sx < -16 || sx > PW + 16) continue;
+      if (sx < -20 || sx > PW + 20) continue;
       drawChest(pctx, sx, ch.y - camY, ch.opened, blooms);
     }
     for (const p of this.stage.pickups) {

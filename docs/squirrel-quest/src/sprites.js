@@ -823,21 +823,62 @@ export function drawSpringShroom(ctx, sx, sy, bounceTimer) {
 export function drawChest(ctx, sx, sy, opened, blooms) {
   const y = Math.round(sy);
   if (opened) {
-    px(ctx, sx - 5, y - 6, 10, 6, C.ink);
-    px(ctx, sx - 4, y - 5, 8, 4, C.wood);
-    px(ctx, sx - 4, y - 8, 8, 2, C.woodHi);
-    px(ctx, sx - 4, y - 4, 8, 1, C.gold);
+    // Open domed lid tilted back (17w x 16h total)
+    px(ctx, sx - 7, y - 16, 15, 7, C.ink);
+    px(ctx, sx - 6, y - 15, 13, 5, C.barkDark);
+    px(ctx, sx - 6, y - 15, 13, 2, C.woodHi);
+    px(ctx, sx - 5, y - 15, 2, 4, C.gold);
+    px(ctx, sx + 4, y - 15, 2, 4, C.gold);
+    px(ctx, sx - 5, y - 15, 1, 2, C.goldHi);
+    px(ctx, sx + 4, y - 15, 1, 2, C.goldHi);
+
+    // Sturdy open chest base
+    px(ctx, sx - 8, y - 10, 17, 10, C.ink);
+    px(ctx, sx - 7, y - 9, 15, 2, "#24160e");
+    px(ctx, sx - 3, y - 8, 2, 1, C.gold);
+    px(ctx, sx + 2, y - 8, 2, 1, C.goldHi);
+    px(ctx, sx - 7, y - 7, 15, 6, C.wood);
+    px(ctx, sx - 7, y - 5, 15, 1, C.barkDark);
+    px(ctx, sx - 7, y - 2, 15, 1, C.barkDark);
+    px(ctx, sx - 7, y - 7, 15, 1, C.gold);
+    px(ctx, sx - 5, y - 7, 2, 6, C.gold);
+    px(ctx, sx + 4, y - 7, 2, 6, C.gold);
+    px(ctx, sx - 1, y - 7, 3, 3, C.gold);
+    px(ctx, sx, y - 6, 1, 1, C.ink);
   } else {
-    px(ctx, sx - 5, y - 9, 10, 9, C.ink);
-    px(ctx, sx - 4, y - 8, 8, 7, C.wood);
-    px(ctx, sx - 4, y - 8, 8, 2, C.woodHi);
-    px(ctx, sx - 4, y - 5, 8, 1, C.gold);
-    px(ctx, sx - 1, y - 6, 2, 3, C.gold);
+    // Larger domed RPG treasure chest (17w x 14h, distinct from 7x8 acorn)
+    px(ctx, sx - 6, y - 14, 13, 1, C.ink);
+    px(ctx, sx - 7, y - 13, 15, 2, C.ink);
+    px(ctx, sx - 8, y - 11, 17, 11, C.ink);
+
+    // Wooden domed lid & lower planked box
+    px(ctx, sx - 6, y - 13, 13, 2, C.woodHi);
+    px(ctx, sx - 7, y - 11, 15, 3, C.wood);
+    px(ctx, sx - 7, y - 8, 15, 1, C.ink);
+    px(ctx, sx - 7, y - 7, 15, 6, C.wood);
+    px(ctx, sx - 7, y - 5, 15, 1, C.barkDark);
+    px(ctx, sx - 7, y - 2, 15, 1, C.barkDark);
+
+    // Gold vertical straps, lid rim trim, & corner studs
+    px(ctx, sx - 5, y - 13, 2, 12, C.gold);
+    px(ctx, sx + 4, y - 13, 2, 12, C.gold);
+    px(ctx, sx - 5, y - 13, 1, 3, C.goldHi);
+    px(ctx, sx + 4, y - 13, 1, 3, C.goldHi);
+    px(ctx, sx - 7, y - 9, 15, 1, C.gold);
+    px(ctx, sx - 7, y - 2, 1, 1, C.gold);
+    px(ctx, sx + 7, y - 2, 1, 1, C.gold);
+
+    // Center golden lock clasp & keyhole
+    px(ctx, sx - 2, y - 10, 5, 6, C.ink);
+    px(ctx, sx - 1, y - 9, 3, 4, C.gold);
+    px(ctx, sx - 1, y - 9, 3, 1, C.goldHi);
+    px(ctx, sx, y - 7, 1, 2, C.ink);
+
     blooms.push({
       x: sx,
-      y: y - 5,
-      r: 14,
-      inner: "rgba(255, 235, 130, 0.35)",
+      y: y - 7,
+      r: 18,
+      inner: "rgba(255, 235, 130, 0.38)",
       outer: "rgba(255, 235, 130, 0)",
     });
   }
