@@ -543,7 +543,7 @@ export class GrasslandGameScene {
           e.state = "attack";
         }
         e.vy += WORLD_CONFIG.gravity * dt;
-        e.x += e.vx * dt;
+        e.x = Math.max(16, Math.min(this.stage.portal.x - 24, e.x + e.vx * dt));
         e.y += e.vy * dt;
         if (e.y >= groundY) {
           e.y = groundY;
@@ -574,14 +574,14 @@ export class GrasslandGameScene {
           else e.state = "patrol";
           e.x += e.facing * e.speed * 0.55 * dt;
         }
-        e.x = Math.max(e.homeX - e.patrolRange, Math.min(e.homeX + e.patrolRange, e.x));
+        e.x = Math.max(16, Math.min(this.stage.portal.x - 24, e.x));
       } else {
         // Ground patrol & melee lunge (Sprout Slime, Grass Fiend, Rock, Evil Flower)
         e.facing = distToHero < 0 ? -1 : 1;
         const speedMul = absDist < 55 ? 1.25 : 0.85;
         e.state = absDist < 32 ? "attack" : "patrol";
         e.x += e.facing * e.speed * speedMul * dt;
-        e.x = Math.max(e.homeX - e.patrolRange, Math.min(e.homeX + e.patrolRange, e.x));
+        e.x = Math.max(16, Math.min(this.stage.portal.x - 24, e.x));
       }
 
       // Hero contact hitbox check

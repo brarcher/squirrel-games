@@ -223,7 +223,7 @@ export function generateGrasslandStage(seed = 1) {
   enemies.push(
     spawnEnemy("grassland_boss", bossX, groundY, {
       patrolRange: 45,
-      arenaMinX: 756,
+      arenaMinX: 705,
       arenaMaxX: 874,
     }),
   );
