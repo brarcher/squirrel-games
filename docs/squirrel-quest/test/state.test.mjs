@@ -41,7 +41,7 @@ test("creates clean initial quest state and formats fresh summary", () => {
   assert.equal(initial.chapter, 1);
   assert.equal(initial.location, "The Sunlit Grotto");
   assert.equal(initial.acorns, 0);
-  assert.equal(initial.musicEnabled, true);
+  assert.equal(initial.musicEnabled, false);
   assert.equal(formatSaveSummary(null), "");
   assert.match(formatSaveSummary(initial), /Pip.*Chapter 1.*The Sunlit Grotto.*0 Acorns/);
 });
@@ -55,7 +55,7 @@ test("single-slot quest save/load/clear round-trips safely", () => {
   state.heroName = "Hazel";
   state.chapter = 2;
   state.acorns = 14;
-  state.musicEnabled = false;
+  state.musicEnabled = true;
 
   assert.equal(saveQuest(state, storage), true);
   assert.equal(hasSavedQuest(storage), true);
@@ -65,7 +65,7 @@ test("single-slot quest save/load/clear round-trips safely", () => {
   assert.equal(loaded.heroName, "Hazel");
   assert.equal(loaded.chapter, 2);
   assert.equal(loaded.acorns, 14);
-  assert.equal(loaded.musicEnabled, false);
+  assert.equal(loaded.musicEnabled, true);
 
   assert.equal(clearSavedQuest(storage), true);
   assert.equal(hasSavedQuest(storage), false);
@@ -85,7 +85,7 @@ test("sanitizes corrupted or partial save data and handles throwing storage grac
   assert.equal(sanitized.heroName, "Pip");
   assert.equal(sanitized.chapter, 1);
   assert.equal(sanitized.acorns, 0);
-  assert.equal(sanitized.musicEnabled, true);
+  assert.equal(sanitized.musicEnabled, false);
 
   const brokenStorage = {
     getItem() {

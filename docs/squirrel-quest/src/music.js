@@ -95,7 +95,7 @@ export class QuestMusic {
     this.windSource = null;
     this.windLfo = null;
 
-    this.enabled = true;
+    this.enabled = false;
     this.isRunning = false;
     this.stepIndex = 0;
     this.nextStepTime = 0;

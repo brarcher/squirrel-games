@@ -13,6 +13,7 @@ class SquirrelQuestApp {
   constructor() {
     this.mode = "title"; // "title" | "quest"
     this.questState = createInitialQuestState();
+    this.musicEnabled = false;
     this.music = new QuestMusic();
     this.lastFrameTime = performance.now();
 
@@ -43,14 +44,6 @@ class SquirrelQuestApp {
   }
 
   _bindEvents() {
-    const unlockMusic = () => {
-      if (this.questState.musicEnabled) {
-        this.music.unlockAndStart();
-      }
-    };
-    window.addEventListener("pointerdown", unlockMusic, { once: true });
-    window.addEventListener("keydown", unlockMusic, { once: true });
-
     this.dom.btnTitleMusic.addEventListener("click", () => {
       this._toggleMusic();
     });
@@ -58,8 +51,7 @@ class SquirrelQuestApp {
     this.dom.btnContinue.addEventListener("click", () => {
       const saved = loadSavedQuest();
       this.questState = saved || createInitialQuestState();
-      this.music.setEnabled(this.questState.musicEnabled);
-      this.music.unlockAndStart();
+      this.questState.musicEnabled = this.musicEnabled;
       this._enterQuestScreen(true);
     });
 
@@ -86,7 +78,8 @@ class SquirrelQuestApp {
   }
 
   _toggleMusic() {
-    const next = !this.questState.musicEnabled;
+    const next = !this.musicEnabled;
+    this.musicEnabled = next;
     this.questState.musicEnabled = next;
     this.music.setEnabled(next);
     if (next) {
@@ -103,7 +96,7 @@ class SquirrelQuestApp {
   }
 
   _syncMusicUi() {
-    const on = Boolean(this.questState.musicEnabled);
+    const on = Boolean(this.musicEnabled);
     this.dom.btnTitleMusic.textContent = on ? "🎵 Music: On" : "🔇 Music: Off";
     this.dom.btnTitleMusic.classList.toggle("icon-btn--muted", !on);
   }
@@ -120,18 +113,15 @@ class SquirrelQuestApp {
       this.dom.saveSummary.textContent = "";
       this.dom.saveSummary.classList.add("hidden");
     }
-    this.music.setEnabled(this.questState.musicEnabled);
+    this.music.setEnabled(this.musicEnabled);
     this._syncMusicUi();
   }
 
   _startFreshQuest() {
-    const keepMusic = this.questState.musicEnabled;
     clearSavedQuest();
     this.questState = createInitialQuestState();
-    this.questState.musicEnabled = keepMusic;
+    this.questState.musicEnabled = this.musicEnabled;
     saveQuest(this.questState);
-    this.music.setEnabled(keepMusic);
-    this.music.unlockAndStart();
     this._enterQuestScreen(false);
   }
 

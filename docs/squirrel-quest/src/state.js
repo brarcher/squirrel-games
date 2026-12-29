@@ -14,7 +14,7 @@ export function createInitialQuestState() {
     chapter: 1,
     location: "The Sunlit Grotto",
     acorns: 0,
-    musicEnabled: true,
+    musicEnabled: false,
     startedAt: new Date().toISOString(),
     lastSavedAt: null,
   };
