@@ -17,6 +17,7 @@
  */
 
 const NOTE_FREQ = {
+  Ab1: 51.91,
   A1: 55.0,
   Bb1: 58.27,
   C2: 65.41,
@@ -25,6 +26,8 @@ const NOTE_FREQ = {
   Eb2: 77.78,
   E2: 82.41,
   F2: 87.31,
+  Fs2: 92.5,
+  Gb2: 92.5,
   G2: 98.0,
   Ab2: 103.83,
   A2: 110.0,
@@ -37,6 +40,7 @@ const NOTE_FREQ = {
   E3: 164.81,
   F3: 174.61,
   Fs3: 185.0,
+  Gb3: 185.0,
   G3: 196.0,
   Ab3: 207.65,
   A3: 220.0,
@@ -184,64 +188,66 @@ const GRASS_BASS = [
   "G2", null, "D3", null, "G2", null, null, null,
 ];
 
-/* ==================== THEME 3: OMINOUS MINIBOSS (LOST ROBOT) ==================== */
+/* ==================== THEME 3: DARK OMINOUS MINIBOSS (LOST ROBOT) ==================== */
 
-// 64 tense eighth-notes (~0.175s each) in D Phrygian / D Harmonic Minor
+// 64 heavy stalking steps (~0.225s each) in dark D Locrian / Phrygian / Diminished (no bright major triads!)
 const MINIBOSS_LEAD = [
-  // Bars 1-2: Stalking shadows in the Stone Temple (Dm -> Eb)
-  "D4", null, null, "F4", "Eb4", null, "D4", null,
-  "Eb4", null, "G4", null, "F4", "Eb4", "D4", null,
+  // Bars 1-2: Creeping dread in the shadow of the Stone Temple (Dm -> D dim tritone)
+  "D4", null, null, null, "Eb4", null, "D4", null,
+  "Ab3", null, null, null, "G3", null, "F3", null,
 
-  // Bars 3-4: Rising mechanical dread (Gm -> A7b9)
-  "G4", null, null, "Bb4", "A4", null, "G4", null,
-  "A4", null, "Cs5", null, "Bb4", "A4", "G4", "F4",
+  // Bars 3-4: Cold mechanical menace (Ebm -> A dim7 tension)
+  "Gb3", null, null, "F3", "Eb3", null, null, null,
+  "A3", null, null, "Bb3", "A3", null, "Eb4", null,
 
-  // Bars 5-6: High ominous confrontation (Dm -> Bb -> Ab dim)
-  "D5", null, "C5", "Bb4", "A4", null, "F4", null,
-  "Bb4", null, "D5", null, "Ab4", null, "G4", null,
+  // Bars 5-6: Heavy looming confrontation (Gm -> Ab diminished)
+  "D4", null, null, "C4", "Bb3", null, "A3", null,
+  "Ab3", null, null, "F3", "D4", null, "Ab3", null,
 
-  // Bars 7-8: Phrygian cadence pulling back into the loop (Eb -> A7)
-  "Eb5", null, "D5", "C5", "Bb4", null, "G4", null,
-  "A4", null, "Bb4", "A4", "Cs5", null, "A4", null,
+  // Bars 7-8: Unresolved dark tritone descent back to D
+  "Eb4", null, null, "D4", "Cs4", null, "Bb3", null,
+  "A3", null, "Ab3", null, "G3", null, "Eb3", null,
 ];
 
-const MINIBOSS_ARP = [
-  "D4", "A3", "F4", "A3", "D4", "A3", "Eb4", "A3",
-  "Eb4", "Bb3", "G4", "Bb3", "Eb4", "Bb3", "D4", "A3",
+// Low, muted creeping half-step / tritone ostinato (replaces upbeat bouncy arpeggio)
+const MINIBOSS_PULSE = [
+  "D3", null, "Eb3", null, "D3", null, "Ab2", null,
+  "D3", null, "F3", null, "Ab2", null, "G2", null,
 
-  "G4", "D4", "Bb4", "D4", "G4", "D4", "F4", "D4",
-  "A4", "E4", "Cs5", "E4", "A4", "E4", "G4", "E4",
+  "Eb3", null, "Gb3", null, "Eb3", null, "Bb2", null,
+  "A2", null, "Eb3", null, "Cs3", null, "Bb2", null,
 
-  "D4", "A3", "F4", "A3", "D4", "F4", "A4", "F4",
-  "Bb3", "F3", "D4", "F3", "Ab3", "D4", "G3", "D4",
+  "G2", null, "Bb2", null, "D3", null, "Ab2", null,
+  "Ab2", null, "D3", null, "F3", null, "Ab2", null,
 
-  "Eb4", "Bb3", "G4", "Bb3", "Eb4", "G4", "Bb4", "G4",
-  "A3", "E4", "Cs4", "G4", "A3", "Cs4", "E4", "G4",
+  "Eb3", null, "A2", null, "Gb3", null, "Eb3", null,
+  "A2", null, "Bb2", null, "Eb3", null, "A2", null,
 ];
 
 const MINIBOSS_BASS = [
-  "D2", null, null, "D2", "F2", null, "D2", null,
-  "Eb2", null, null, "Eb2", "D2", null, "A1", null,
+  "D2", null, null, null, "D2", null, "Eb2", null,
+  "D2", null, null, null, "Ab1", null, "G2", null,
 
-  "G2", null, null, "G2", "Bb2", null, "G2", null,
-  "A2", null, null, "E2", "A2", null, "Cs2", null,
+  "Eb2", null, null, null, "Gb2", null, "Eb2", null,
+  "A1", null, null, null, "Eb2", null, "A1", null,
 
-  "D2", null, "D3", "D2", "F2", null, "A2", null,
-  "Bb1", null, "Bb2", "Bb1", "Ab2", null, "G2", null,
+  "G2", null, null, null, "Bb1", null, "G2", null,
+  "Ab1", null, null, null, "D2", null, "Ab1", null,
 
-  "Eb2", null, null, "Eb2", "G2", null, "Eb2", null,
-  "A2", null, "A2", null, "Cs2", null, "A1", null,
+  "Eb2", null, null, null, "A1", null, "Eb2", null,
+  "A1", null, null, "Bb1", "A1", null, "Ab1", null,
 ];
 
+// Pure dark minor, diminished, and tritone organ/drone chords (zero major triads!)
 const MINIBOSS_PADS = {
-  0: ["D3", "A3", "F4"],
-  8: ["Eb3", "Bb3", "G4"],
-  16: ["G3", "Bb3", "D4"],
-  24: ["A2", "E3", "Cs4"],
-  32: ["D3", "F3", "A3"],
-  40: ["Bb2", "F3", "D4"],
-  48: ["Eb3", "G3", "Bb3"],
-  56: ["A2", "Cs3", "G3"],
+  0: ["D2", "A2", "F3"],
+  8: ["D2", "Ab2", "F3"],
+  16: ["Eb2", "Bb2", "Gb3"],
+  24: ["A1", "Eb3", "Cs3"],
+  32: ["G2", "D3", "Bb3"],
+  40: ["Ab2", "D3", "F3"],
+  48: ["Eb2", "A2", "Gb3"],
+  56: ["A1", "E2", "Bb2"],
 };
 
 export class QuestMusic {
@@ -315,10 +321,10 @@ export class QuestMusic {
   _syncThemeAmbience() {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    // Title: misty forest lowpass; Grassland: bright open sky; Miniboss: heavy brooding stone chamber
+    // Title: misty forest lowpass; Grassland: bright open sky; Miniboss: dark brooding stone chamber
     if (this.filter) {
       const cutoff =
-        this.theme === "grassland" ? 3600 : this.theme === "miniboss" ? 2300 : 2100;
+        this.theme === "grassland" ? 3600 : this.theme === "miniboss" ? 1350 : 2100;
       this.filter.frequency.setTargetAtTime(cutoff, now, 0.2);
     }
     const windLevel = !this.enabled
@@ -342,7 +348,7 @@ export class QuestMusic {
     this.filter = this.ctx.createBiquadFilter();
     this.filter.type = "lowpass";
     this.filter.frequency.value =
-      this.theme === "grassland" ? 3600 : this.theme === "miniboss" ? 2300 : 2100;
+      this.theme === "grassland" ? 3600 : this.theme === "miniboss" ? 1350 : 2100;
     this.filter.Q.value = 0.5;
 
     this.masterGain = this.ctx.createGain();
@@ -440,7 +446,7 @@ export class QuestMusic {
     if (this.ctx.state === "suspended") return;
 
     const stepDuration =
-      this.theme === "grassland" ? 0.21 : this.theme === "miniboss" ? 0.175 : 0.44;
+      this.theme === "grassland" ? 0.21 : this.theme === "miniboss" ? 0.225 : 0.44;
     const loopLen =
       this.theme === "grassland"
         ? GRASS_LEAD.length
@@ -510,69 +516,103 @@ export class QuestMusic {
   }
 
   _scheduleMinibossStep(idx, time, dur) {
-    // 1. Brooding stone-chamber organ/brass chords
+    // 1. Deep, brooding dark minor/diminished temple organ drone
     const chord = MINIBOSS_PADS[idx];
     if (chord) {
       for (const note of chord) {
         if (NOTE_FREQ[note]) {
-          this._playPadVoice(NOTE_FREQ[note], time, dur * 8.1, 0.062);
+          this._playPadVoice(NOTE_FREQ[note], time, dur * 8.4, 0.085);
         }
       }
     }
 
-    // 2. Haunting D Phrygian / Harmonic Minor battle melody
+    // 2. Dark, low-register creeping brass/cello melody
     const lead = MINIBOSS_LEAD[idx];
     if (lead && NOTE_FREQ[lead]) {
-      this._playOminousLead(NOTE_FREQ[lead], time, dur * 2.35, 0.18);
+      this._playOminousLead(NOTE_FREQ[lead], time, dur * 3.0, 0.19);
     }
 
-    // 3. Tense mechanical clockwork arpeggio (evokes the sputtering Lost Robot)
-    const arp = MINIBOSS_ARP[idx];
-    if (arp && NOTE_FREQ[arp]) {
-      this._playPluck(NOTE_FREQ[arp], time, dur * 0.72, "square", 0.036);
+    // 3. Muted, eerie low-register half-step/tritone pulse (no bright bouncy arpeggio)
+    const pulse = MINIBOSS_PULSE[idx];
+    if (pulse && NOTE_FREQ[pulse]) {
+      this._playDarkPulse(NOTE_FREQ[pulse], time, dur * 1.25, 0.065);
     }
 
-    // 4. Heavy brooding low bass pedal
+    // 4. Heavy subterranean pedal bass
     const bass = MINIBOSS_BASS[idx];
     if (bass && NOTE_FREQ[bass]) {
-      this._playOminousBass(NOTE_FREQ[bass], time, dur * 2.1, 0.22);
+      this._playOminousBass(NOTE_FREQ[bass], time, dur * 3.2, 0.25);
     }
 
-    // 5. Ominous war-drum heartbeat + subtle metallic tick
+    // 5. Slow, menacing war-drum heartbeat (no upbeat shaker!)
     const beat = idx % 8;
-    if (beat === 0 || beat === 3 || beat === 6) {
-      this._playLowDrum(time, beat === 0 ? 0.24 : 0.14, beat === 0 ? 108 : 88);
+    if (beat === 0) {
+      this._playLowDrum(time, 0.28, 84);
+    } else if (beat === 4 || beat === 6) {
+      this._playLowDrum(time, 0.16, 70);
     }
-    if (idx % 2 === 1) {
-      this._playShaker(time, beat === 5 ? 0.036 : 0.018);
-    }
+  }
+
+  _playDarkPulse(freq, startTime, duration, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(520, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(this.filter);
+
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.04);
   }
 
   _playOminousLead(freq, startTime, duration, peakGain) {
     const ctx = this.ctx;
     if (!ctx || !this.filter) return;
 
-    // Dark reed/brass sawtooth + shadowed triangle slightly detuned through a warm lowpass
+    // Dark cello/horn sawtooth + sub-octave shadow + subtle eerie vibrato through dark lowpass
     const osc1 = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
+    const vib = ctx.createOscillator();
+    const vibGain = ctx.createGain();
     const voiceFilter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
 
     osc1.type = "sawtooth";
     osc1.frequency.setValueAtTime(freq, startTime);
-    osc1.detune.setValueAtTime(-5, startTime);
+    osc1.detune.setValueAtTime(-6, startTime);
 
-    osc2.type = "triangle";
+    osc2.type = "sawtooth";
     osc2.frequency.setValueAtTime(freq * 0.5, startTime);
-    osc2.detune.setValueAtTime(4, startTime);
+    osc2.detune.setValueAtTime(5, startTime);
+
+    vib.type = "sine";
+    vib.frequency.setValueAtTime(4.2, startTime);
+    vibGain.gain.setValueAtTime(0.0001, startTime);
+    vibGain.gain.linearRampToValueAtTime(2.6, startTime + 0.25);
+    vib.connect(vibGain);
+    vibGain.connect(osc1.frequency);
 
     voiceFilter.type = "lowpass";
-    voiceFilter.frequency.setValueAtTime(Math.min(1650, freq * 2.8), startTime);
-    voiceFilter.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.4), startTime + duration);
-    voiceFilter.Q.value = 1.4;
+    voiceFilter.frequency.setValueAtTime(Math.min(1020, freq * 2.1), startTime);
+    voiceFilter.frequency.exponentialRampToValueAtTime(Math.max(260, freq * 1.15), startTime + duration);
+    voiceFilter.Q.value = 1.6;
 
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.035);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.065);
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     osc1.connect(voiceFilter);
@@ -582,8 +622,10 @@ export class QuestMusic {
 
     osc1.start(startTime);
     osc2.start(startTime);
-    osc1.stop(startTime + duration + 0.05);
-    osc2.stop(startTime + duration + 0.05);
+    vib.start(startTime);
+    osc1.stop(startTime + duration + 0.06);
+    osc2.stop(startTime + duration + 0.06);
+    vib.stop(startTime + duration + 0.06);
   }
 
   _playOminousBass(freq, startTime, duration, peakGain) {
@@ -591,29 +633,36 @@ export class QuestMusic {
     if (!ctx || !this.filter) return;
 
     const osc = ctx.createOscillator();
+    const sub = ctx.createOscillator();
     const bassFilter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
 
     osc.type = "sawtooth";
     osc.frequency.setValueAtTime(freq, startTime);
 
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(freq, startTime);
+
     bassFilter.type = "lowpass";
-    bassFilter.frequency.setValueAtTime(440, startTime);
-    bassFilter.Q.value = 1.2;
+    bassFilter.frequency.setValueAtTime(300, startTime);
+    bassFilter.Q.value = 1.4;
 
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.018);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.03);
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     osc.connect(bassFilter);
+    sub.connect(bassFilter);
     bassFilter.connect(gain);
     gain.connect(this.filter);
 
     osc.start(startTime);
-    osc.stop(startTime + duration + 0.05);
+    sub.start(startTime);
+    osc.stop(startTime + duration + 0.06);
+    sub.stop(startTime + duration + 0.06);
   }
 
-  _playLowDrum(startTime, peakGain, startHz = 104) {
+  _playLowDrum(startTime, peakGain, startHz = 84) {
     const ctx = this.ctx;
     if (!ctx || !this.filter) return;
 
@@ -622,17 +671,17 @@ export class QuestMusic {
 
     osc.type = "sine";
     osc.frequency.setValueAtTime(startHz, startTime);
-    osc.frequency.exponentialRampToValueAtTime(44, startTime + 0.16);
+    osc.frequency.exponentialRampToValueAtTime(35, startTime + 0.22);
 
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.22);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.28);
 
     osc.connect(gain);
     gain.connect(this.filter);
 
     osc.start(startTime);
-    osc.stop(startTime + 0.25);
+    osc.stop(startTime + 0.31);
   }
 
   _playSunlitLead(freq, startTime, duration, peakGain) {
