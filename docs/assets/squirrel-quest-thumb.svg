@@ -3,123 +3,265 @@
   Licensed under the BSD 3-Clause License; see LICENSE in the project root.
   SPDX-License-Identifier: BSD-3-Clause
 -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 380" role="img" aria-label="A glowing sword planted in a mossy boulder inside a sunlit cavern pool surrounded by three glowing fireflies">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 380" role="img" aria-label="HD-2D pixel art of a glowing sword planted in a mossy boulder inside a sunlit cavern pool surrounded by three tiny glowing fireflies">
   <defs>
-    <linearGradient id="sqBg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fff8db"/>
-      <stop offset="35%" stop-color="#daf4f7"/>
-      <stop offset="100%" stop-color="#76bdd4"/>
+    <linearGradient id="hdBeam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4b0" stop-opacity="0.56"/>
+      <stop offset="55%" stop-color="#ffea92" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#ffea92" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="sqBeam" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fff4b0" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#ffec99" stop-opacity="0.08"/>
+    <linearGradient id="hdBeamCore" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fffce4" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#fffce4" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="sqWater" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#79dbf5"/>
-      <stop offset="50%" stop-color="#42b5e2"/>
-      <stop offset="100%" stop-color="#2486bd"/>
-    </linearGradient>
-    <linearGradient id="sqWall" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#9d8b78"/>
-      <stop offset="55%" stop-color="#7c6e62"/>
-      <stop offset="100%" stop-color="#5d5552"/>
-    </linearGradient>
-    <linearGradient id="sqRock" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#bcc4cc"/>
-      <stop offset="55%" stop-color="#99a4af"/>
-      <stop offset="100%" stop-color="#798694"/>
-    </linearGradient>
-    <linearGradient id="sqMoss" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#7ee081"/>
-      <stop offset="100%" stop-color="#2f8f54"/>
-    </linearGradient>
-    <radialGradient id="sqFlyGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#fffa96" stop-opacity="0.9"/>
-      <stop offset="55%" stop-color="#d2ff70" stop-opacity="0.35"/>
-      <stop offset="100%" stop-color="#d2ff70" stop-opacity="0"/>
+    <radialGradient id="hdSwordGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#aaf4ff" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#fff0a5" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#fff0a5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="hdFlyGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fffca0" stop-opacity="0.78"/>
+      <stop offset="50%" stop-color="#cdff6e" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#cdff6e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="hdWaterGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff0a8" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#fff0a8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="hdVig" cx="50%" cy="50%" r="65%">
+      <stop offset="45%" stop-color="#121622" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#121622" stop-opacity="0.32"/>
     </radialGradient>
   </defs>
 
-  <!-- Grotto sky backdrop -->
-  <rect width="600" height="380" fill="url(#sqBg)"/>
-  <path d="M126 300 Q200 132 300 124 Q400 132 474 300 Z" fill="rgba(72, 124, 148, 0.2)"/>
+  <!-- CRISP PIXEL ART LAYER (10px pixel grid = 60 x 38 chunky HD-2D pixels) -->
+  <g shape-rendering="crispEdges">
+    <!-- Stepped sunlit cavern sky bands -->
+    <rect x="0" y="0" width="600" height="72" fill="#fff4c2"/>
+    <rect x="0" y="72" width="600" height="84" fill="#b8e1e8"/>
+    <rect x="0" y="156" width="600" height="84" fill="#5f9cb3"/>
+    <rect x="0" y="240" width="600" height="140" fill="#366982"/>
 
-  <!-- Golden sunbeam -->
-  <polygon points="266,0 334,0 386,250 214,250" fill="url(#sqBeam)"/>
-  <line x1="266" y1="0" x2="218" y2="242" stroke="#fff4b8" stroke-opacity="0.65" stroke-width="2"/>
-  <line x1="334" y1="0" x2="382" y2="242" stroke="#fff4b8" stroke-opacity="0.65" stroke-width="2"/>
+    <!-- Pixel dither seam highlights -->
+    <g fill="#b8e1e8">
+      <rect x="140" y="64" width="16" height="8"/><rect x="172" y="64" width="16" height="8"/>
+      <rect x="204" y="64" width="16" height="8"/><rect x="236" y="64" width="16" height="8"/>
+      <rect x="268" y="64" width="16" height="8"/><rect x="300" y="64" width="16" height="8"/>
+      <rect x="332" y="64" width="16" height="8"/><rect x="364" y="64" width="16" height="8"/>
+      <rect x="396" y="64" width="16" height="8"/><rect x="428" y="64" width="16" height="8"/>
+    </g>
 
-  <!-- Crystal-blue cave pool -->
-  <rect x="140" y="294" width="320" height="86" fill="url(#sqWater)"/>
-  <path d="M150 294 Q225 299 300 294 Q375 289 450 294" fill="none" stroke="#2d4c63" stroke-width="3"/>
-  <g fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="2.2" stroke-linecap="round">
-    <path d="M192 318 Q197 323 202 318 Q207 323 212 318"/>
-    <path d="M388 320 Q393 325 398 320 Q403 325 408 320"/>
-    <path d="M290 348 Q296 354 302 348 Q308 354 314 348"/>
-    <path d="M225 352 Q230 356 235 352 Q240 356 245 352"/>
-    <path d="M358 354 Q363 358 368 354 Q373 358 378 354"/>
+    <!-- Distant cavern arch silhouette -->
+    <rect x="232" y="128" width="136" height="16" fill="#2c566e" opacity="0.45"/>
+    <rect x="200" y="144" width="200" height="24" fill="#2c566e" opacity="0.45"/>
+    <rect x="176" y="168" width="248" height="40" fill="#2c566e" opacity="0.45"/>
+    <rect x="156" y="208" width="288" height="84" fill="#2c566e" opacity="0.45"/>
+
+    <!-- Crystal-blue pixel cave pool -->
+    <rect x="140" y="288" width="320" height="32" fill="#55c6e8"/>
+    <rect x="140" y="320" width="320" height="30" fill="#2c8fc2"/>
+    <rect x="140" y="350" width="320" height="30" fill="#185985"/>
+    <rect x="156" y="288" width="288" height="4" fill="#231710"/>
+
+    <!-- Pixel sunbeam water glints & cartoon pixel "w" ripples -->
+    <rect x="274" y="302" width="52" height="4" fill="#c9f4ff"/>
+    <rect x="284" y="314" width="32" height="4" fill="#fff6c2"/>
+    <g fill="#d8f8ff">
+      <rect x="184" y="308" width="8" height="4"/><rect x="192" y="312" width="4" height="4"/>
+      <rect x="196" y="308" width="4" height="4"/><rect x="200" y="312" width="4" height="4"/>
+      <rect x="204" y="308" width="8" height="4"/>
+
+      <rect x="388" y="312" width="8" height="4"/><rect x="396" y="316" width="4" height="4"/>
+      <rect x="400" y="312" width="4" height="4"/><rect x="404" y="316" width="4" height="4"/>
+      <rect x="408" y="312" width="8" height="4"/>
+
+      <rect x="284" y="344" width="8" height="4"/><rect x="292" y="348" width="4" height="4"/>
+      <rect x="296" y="344" width="4" height="4"/><rect x="300" y="348" width="4" height="4"/>
+      <rect x="304" y="344" width="8" height="4"/>
+    </g>
+
+    <!-- Central cracked pixel boulder pedestal -->
+    <rect x="220" y="292" width="160" height="4" fill="#e6faff"/>
+    <rect x="228" y="216" width="144" height="76" fill="#828e99"/>
+    <rect x="224" y="224" width="152" height="64" fill="#828e99"/>
+    <!-- Boulder sunlit left & shaded right -->
+    <rect x="228" y="224" width="52" height="58" fill="#adb6be"/>
+    <rect x="332" y="224" width="40" height="64" fill="#586370"/>
+    <rect x="228" y="276" width="144" height="12" fill="#586370"/>
+    <!-- Boulder crisp pixel outline -->
+    <rect x="228" y="212" width="144" height="4" fill="#231710"/>
+    <rect x="224" y="216" width="4" height="8" fill="#231710"/>
+    <rect x="372" y="216" width="4" height="8" fill="#231710"/>
+    <rect x="220" y="224" width="4" height="64" fill="#231710"/>
+    <rect x="376" y="224" width="4" height="64" fill="#231710"/>
+    <rect x="224" y="288" width="152" height="4" fill="#231710"/>
+    <!-- Pedestal pixel cracks -->
+    <g fill="#2c221d">
+      <rect x="252" y="240" width="8" height="4"/><rect x="260" y="244" width="4" height="12"/>
+      <rect x="264" y="252" width="8" height="4"/>
+      <rect x="316" y="232" width="4" height="12"/><rect x="312" y="244" width="8" height="4"/>
+      <rect x="292" y="264" width="12" height="4"/><rect x="296" y="268" width="4" height="8"/>
+    </g>
+
+    <!-- Emerald pixel mossy dome -->
+    <rect x="268" y="192" width="64" height="8" fill="#72d672"/>
+    <rect x="252" y="200" width="96" height="8" fill="#72d672"/>
+    <rect x="240" y="208" width="120" height="8" fill="#3fa35b"/>
+    <rect x="236" y="216" width="128" height="6" fill="#246b3c"/>
+    <!-- Dome pixel outline -->
+    <rect x="268" y="188" width="64" height="4" fill="#231710"/>
+    <rect x="252" y="196" width="16" height="4" fill="#231710"/>
+    <rect x="332" y="196" width="16" height="4" fill="#231710"/>
+    <rect x="240" y="204" width="12" height="4" fill="#231710"/>
+    <rect x="348" y="204" width="12" height="4" fill="#231710"/>
+    <rect x="236" y="220" width="128" height="4" fill="#231710"/>
+    <!-- Moss drapes & tiny wildflowers -->
+    <rect x="248" y="224" width="12" height="6" fill="#3fa35b"/>
+    <rect x="336" y="224" width="12" height="6" fill="#3fa35b"/>
+    <rect x="264" y="206" width="4" height="4" fill="#ffe566"/>
+    <rect x="332" y="206" width="4" height="4" fill="#fff6b8"/>
+
+    <!-- Pixel Sword in the Stone -->
+    <rect x="292" y="172" width="16" height="32" fill="#dbeeff"/>
+    <rect x="292" y="172" width="6" height="32" fill="#ffffff"/>
+    <rect x="302" y="172" width="6" height="32" fill="#8eaec7"/>
+    <rect x="298" y="174" width="4" height="28" fill="#5e7c96"/>
+    <rect x="288" y="172" width="4" height="32" fill="#231710"/>
+    <rect x="308" y="172" width="4" height="32" fill="#231710"/>
+    <!-- Moss collar -->
+    <rect x="284" y="200" width="32" height="6" fill="#246b3c"/>
+    <rect x="288" y="196" width="24" height="4" fill="#72d672"/>
+    <!-- Golden crossguard + circular end-caps -->
+    <rect x="272" y="160" width="56" height="12" fill="#f7bc3e"/>
+    <rect x="276" y="160" width="48" height="4" fill="#fff094"/>
+    <rect x="272" y="156" width="56" height="4" fill="#231710"/>
+    <rect x="272" y="172" width="56" height="4" fill="#231710"/>
+    <rect x="264" y="160" width="10" height="12" fill="#ffe46e"/>
+    <rect x="268" y="164" width="4" height="4" fill="#7ae8ff"/>
+    <rect x="260" y="160" width="4" height="12" fill="#231710"/>
+    <rect x="326" y="160" width="10" height="12" fill="#ffe46e"/>
+    <rect x="328" y="164" width="4" height="4" fill="#7ae8ff"/>
+    <rect x="336" y="160" width="4" height="12" fill="#231710"/>
+    <!-- Leather hilt -->
+    <rect x="294" y="140" width="12" height="18" fill="#8a4f2d"/>
+    <rect x="298" y="144" width="4" height="4" fill="#c9854a"/>
+    <rect x="298" y="150" width="4" height="4" fill="#c9854a"/>
+    <rect x="290" y="140" width="4" height="18" fill="#231710"/>
+    <rect x="306" y="140" width="4" height="18" fill="#231710"/>
+    <!-- Faceted cyan diamond pommel -->
+    <rect x="298" y="124" width="4" height="4" fill="#ffffff"/>
+    <rect x="294" y="128" width="12" height="4" fill="#b8f4ff"/>
+    <rect x="290" y="132" width="20" height="6" fill="#45d0ff"/>
+    <rect x="294" y="138" width="12" height="4" fill="#1e88e5"/>
+    <rect x="298" y="120" width="4" height="4" fill="#231710"/>
+    <rect x="286" y="132" width="4" height="6" fill="#231710"/>
+    <rect x="310" y="132" width="4" height="6" fill="#231710"/>
+
+    <!-- Sloping stepped pixel cavern walls (left & right) -->
+    <!-- Left wall steps -->
+    <rect x="0" y="0" width="52" height="48" fill="#685c54"/>
+    <rect x="0" y="48" width="76" height="52" fill="#685c54"/>
+    <rect x="0" y="100" width="102" height="56" fill="#685c54"/>
+    <rect x="0" y="156" width="128" height="64" fill="#685c54"/>
+    <rect x="0" y="220" width="154" height="68" fill="#685c54"/>
+    <rect x="0" y="288" width="166" height="92" fill="#544b45"/>
+    <!-- Left deep shadow & sunlit rim -->
+    <rect x="0" y="0" width="22" height="380" fill="#473e39"/>
+    <rect x="22" y="100" width="32" height="280" fill="#473e39"/>
+    <rect x="54" y="220" width="40" height="160" fill="#473e39"/>
+    <rect x="40" y="0" width="12" height="48" fill="#a79884"/>
+    <rect x="64" y="48" width="12" height="52" fill="#a79884"/>
+    <rect x="90" y="100" width="12" height="56" fill="#a79884"/>
+    <rect x="116" y="156" width="12" height="64" fill="#a79884"/>
+    <rect x="142" y="220" width="12" height="68" fill="#a79884"/>
+    <rect x="154" y="288" width="12" height="92" fill="#8f8274"/>
+    <!-- Left pixel outline -->
+    <rect x="52" y="0" width="4" height="48" fill="#231710"/>
+    <rect x="76" y="48" width="4" height="52" fill="#231710"/>
+    <rect x="102" y="100" width="4" height="56" fill="#231710"/>
+    <rect x="128" y="156" width="4" height="64" fill="#231710"/>
+    <rect x="154" y="220" width="4" height="68" fill="#231710"/>
+    <rect x="166" y="288" width="4" height="92" fill="#231710"/>
+
+    <!-- Right wall steps (mirrored) -->
+    <rect x="548" y="0" width="52" height="48" fill="#685c54"/>
+    <rect x="524" y="48" width="76" height="52" fill="#685c54"/>
+    <rect x="498" y="100" width="102" height="56" fill="#685c54"/>
+    <rect x="472" y="156" width="128" height="64" fill="#685c54"/>
+    <rect x="446" y="220" width="154" height="68" fill="#685c54"/>
+    <rect x="434" y="288" width="166" height="92" fill="#544b45"/>
+    <!-- Right deep shadow & sunlit rim -->
+    <rect x="578" y="0" width="22" height="380" fill="#473e39"/>
+    <rect x="546" y="100" width="32" height="280" fill="#473e39"/>
+    <rect x="506" y="220" width="40" height="160" fill="#473e39"/>
+    <rect x="548" y="0" width="12" height="48" fill="#a79884"/>
+    <rect x="524" y="48" width="12" height="52" fill="#a79884"/>
+    <rect x="498" y="100" width="12" height="56" fill="#a79884"/>
+    <rect x="472" y="156" width="12" height="64" fill="#a79884"/>
+    <rect x="446" y="220" width="12" height="68" fill="#a79884"/>
+    <rect x="434" y="288" width="12" height="92" fill="#8f8274"/>
+    <!-- Right pixel outline -->
+    <rect x="544" y="0" width="4" height="48" fill="#231710"/>
+    <rect x="520" y="48" width="4" height="52" fill="#231710"/>
+    <rect x="494" y="100" width="4" height="56" fill="#231710"/>
+    <rect x="468" y="156" width="4" height="64" fill="#231710"/>
+    <rect x="442" y="220" width="4" height="68" fill="#231710"/>
+    <rect x="430" y="288" width="4" height="92" fill="#231710"/>
+
+    <!-- Moss tufts on cavern slopes -->
+    <rect x="114" y="182" width="18" height="12" fill="#3fa35b"/>
+    <rect x="118" y="178" width="10" height="8" fill="#72d672"/>
+    <rect x="468" y="184" width="18" height="12" fill="#3fa35b"/>
+    <rect x="472" y="180" width="10" height="8" fill="#72d672"/>
+
+    <!-- Wall pixel cracks -->
+    <g fill="#2c221d">
+      <rect x="28" y="116" width="12" height="4"/><rect x="36" y="120" width="4" height="10"/>
+      <rect x="48" y="276" width="12" height="4"/><rect x="52" y="280" width="4" height="12"/>
+      <rect x="556" y="122" width="12" height="4"/><rect x="556" y="126" width="4" height="10"/>
+      <rect x="540" y="280" width="12" height="4"/><rect x="544" y="284" width="4" height="12"/>
+    </g>
+
+    <!-- Three tiny winged pixel fireflies -->
+    <g>
+      <!-- Firefly 1 (left) -->
+      <rect x="220" y="160" width="8" height="4" fill="#fffff2"/>
+      <rect x="240" y="160" width="8" height="4" fill="#fffff2"/>
+      <rect x="228" y="162" width="12" height="8" fill="#fff380"/>
+      <rect x="232" y="164" width="4" height="4" fill="#ffffff"/>
+
+      <!-- Firefly 2 (top) -->
+      <rect x="296" y="102" width="8" height="4" fill="#fffff2"/>
+      <rect x="316" y="102" width="8" height="4" fill="#fffff2"/>
+      <rect x="304" y="104" width="12" height="8" fill="#fff380"/>
+      <rect x="308" y="106" width="4" height="4" fill="#ffffff"/>
+
+      <!-- Firefly 3 (right) -->
+      <rect x="348" y="166" width="8" height="4" fill="#fffff2"/>
+      <rect x="368" y="166" width="8" height="4" fill="#fffff2"/>
+      <rect x="356" y="168" width="12" height="8" fill="#fff380"/>
+      <rect x="360" y="170" width="4" height="4" fill="#ffffff"/>
+    </g>
   </g>
 
-  <!-- Central cracked boulder pedestal -->
-  <ellipse cx="300" cy="298" rx="84" ry="9" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="3.5"/>
-  <path d="M222 297 C219 262 222 224 236 216 Q300 202 364 216 C378 224 381 262 378 297 Q300 304 222 297 Z" fill="url(#sqRock)" stroke="#352315" stroke-width="3.6" stroke-linejoin="round"/>
-  <g fill="none" stroke="#493e36" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M254 248 L266 254 L262 266 L272 260"/>
-    <path d="M318 236 L312 246 L319 254"/>
-    <path d="M292 272 L302 276 L298 286"/>
+  <!-- HD-2D LIGHTING & VOLUMETRIC BLOOM LAYER -->
+  <polygon points="264,0 336,0 388,252 212,252" fill="url(#hdBeam)"/>
+  <polygon points="282,0 318,0 346,226 254,226" fill="url(#hdBeamCore)"/>
+  <circle cx="300" cy="156" r="56" fill="url(#hdSwordGlow)"/>
+  <ellipse cx="300" cy="326" rx="115" ry="42" fill="url(#hdWaterGlow)"/>
+  <circle cx="234" cy="166" r="24" fill="url(#hdFlyGlow)"/>
+  <circle cx="310" cy="108" r="26" fill="url(#hdFlyGlow)"/>
+  <circle cx="362" cy="172" r="24" fill="url(#hdFlyGlow)"/>
+
+  <!-- Floating HD light motes -->
+  <g fill="#fffac4" opacity="0.7">
+    <circle cx="268" cy="72" r="2.2"/>
+    <circle cx="328" cy="86" r="1.8"/>
+    <circle cx="282" cy="128" r="2"/>
+    <circle cx="334" cy="148" r="2.4"/>
+    <circle cx="262" cy="194" r="1.8"/>
   </g>
 
-  <!-- Emerald mossy mound -->
-  <path d="M240 218 Q300 176 360 218 Q330 225 300 223 Q270 225 240 218 Z" fill="url(#sqMoss)" stroke="#352315" stroke-width="3.4"/>
-  <circle cx="268" cy="209" r="2.6" fill="#ffe169"/>
-  <circle cx="332" cy="210" r="2.6" fill="#fff4b8"/>
-
-  <!-- Glowing Sword in the Stone -->
-  <circle cx="300" cy="172" r="46" fill="url(#sqFlyGlow)" opacity="0.65"/>
-  <path d="M293 170 L307 170 L305 204 L295 204 Z" fill="#e6f3fc" stroke="#352315" stroke-width="3" stroke-linejoin="round"/>
-  <line x1="300" y1="173" x2="300" y2="202" stroke="#6c8aa3" stroke-width="1.8"/>
-  <ellipse cx="300" cy="204" rx="11" ry="3.4" fill="#3ea863" stroke="#352315" stroke-width="2.2"/>
-  <rect x="280" y="162" width="40" height="9" rx="4.5" fill="#ffd154" stroke="#352315" stroke-width="3"/>
-  <circle cx="280" cy="166.5" r="5" fill="#ffe26a" stroke="#352315" stroke-width="2.6"/>
-  <circle cx="320" cy="166.5" r="5" fill="#ffe26a" stroke="#352315" stroke-width="2.6"/>
-  <rect x="295" y="144" width="10" height="19" rx="3" fill="#8a4f2d" stroke="#352315" stroke-width="2.8"/>
-  <polygon points="300,130 307,138 300,145 293,138" fill="#5cd8ff" stroke="#352315" stroke-width="2.6" stroke-linejoin="round"/>
-
-  <!-- Sloping mossy cavern walls -->
-  <path d="M0 0 L52 0 C92 90 144 192 170 294 L174 380 L0 380 Z" fill="url(#sqWall)" stroke="#352315" stroke-width="3.6" stroke-linejoin="round"/>
-  <path d="M34 0 L52 0 C92 90 144 192 170 294 L156 294 C132 194 80 94 34 0 Z" fill="#b8a794" stroke="#352315" stroke-width="3"/>
-  <path d="M600 0 L548 0 C508 90 456 192 430 294 L426 380 L600 380 Z" fill="url(#sqWall)" stroke="#352315" stroke-width="3.6" stroke-linejoin="round"/>
-  <path d="M566 0 L548 0 C508 90 456 192 430 294 L444 294 C468 194 520 94 566 0 Z" fill="#b8a794" stroke="#352315" stroke-width="3"/>
-
-  <!-- Wall cracks + moss patches -->
-  <g fill="none" stroke="#3f322a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M34 118 L44 122 L39 130"/>
-    <path d="M88 214 L78 220 L82 230"/>
-    <path d="M44 294 L56 298 L51 308"/>
-    <path d="M564 126 L552 130 L558 140"/>
-    <path d="M510 222 L520 228 L516 238"/>
-    <path d="M554 302 L542 306 L548 316"/>
-  </g>
-  <ellipse cx="122" cy="196" rx="15" ry="7" transform="rotate(60 122 196)" fill="#48bd72" stroke="#352315" stroke-width="2.4"/>
-  <ellipse cx="478" cy="198" rx="15" ry="7" transform="rotate(-60 478 198)" fill="#48bd72" stroke="#352315" stroke-width="2.4"/>
-
-  <!-- Three tiny glowing winged fireflies -->
-  <g transform="translate(234 166)">
-    <circle r="18" fill="url(#sqFlyGlow)"/>
-    <ellipse cx="-7" cy="-1.5" rx="6" ry="3.2" transform="rotate(-14 -7 -1.5)" fill="#fffff2" stroke="#4d3a24" stroke-width="1.4"/>
-    <ellipse cx="7" cy="-1.5" rx="6" ry="3.2" transform="rotate(14 7 -1.5)" fill="#fffff2" stroke="#4d3a24" stroke-width="1.4"/>
-    <circle r="3.8" fill="#fff380" stroke="#452815" stroke-width="1.6"/>
-  </g>
-  <g transform="translate(308 112)">
-    <circle r="19" fill="url(#sqFlyGlow)"/>
-    <ellipse cx="-7" cy="-1.5" rx="6" ry="3.2" transform="rotate(-14 -7 -1.5)" fill="#fffff2" stroke="#4d3a24" stroke-width="1.4"/>
-    <ellipse cx="7" cy="-1.5" rx="6" ry="3.2" transform="rotate(14 7 -1.5)" fill="#fffff2" stroke="#4d3a24" stroke-width="1.4"/>
-    <circle r="3.8" fill="#fff380" stroke="#452815" stroke-width="1.6"/>
-  </g>
-  <g transform="translate(362 172)">
-    <circle r="17" fill="url(#sqFlyGlow)"/>
-    <ellipse cx="-6.5" cy="-1.5" rx="5.5" ry="3" transform="rotate(-14 -6.5 -1.5)" fill="#fffff2" stroke="#4d3a24" stroke-width="1.4"/>
-    <ellipse cx="6.5" cy="-1.5" rx="5.5" ry="3" transform="rotate(14 6.5 -1.5)" fill="#fffff2" stroke="#4d3a24" stroke-width="1.4"/>
-    <circle r="3.5" fill="#fff380" stroke="#452815" stroke-width="1.6"/>
-  </g>
+  <!-- Gentle HD-2D atmospheric vignette -->
+  <rect width="600" height="380" fill="url(#hdVig)"/>
 </svg>
