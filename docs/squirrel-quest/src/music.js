@@ -5,15 +5,16 @@
  */
 
 /**
- * Ambient woodland adventure title soundscape (Octopath Woodlands / misty forest
- * sanctuary vibe). 100% locally synthesized via Web Audio API:
- * - Soft swaying forest breeze (filtered noise modulated by a slow LFO)
- * - Lush sustained open-fifth woodland pads in E Dorian / E natural minor
- * - Sparse echoing grotto harp/chime droplets
- * - Slow, unhurried wooden forest flute phrases with gentle vibrato
+ * Multi-theme Web Audio API soundtrack engine for Squirrel Quest (100% locally synthesized):
+ * - "title": Serene ambient woodland grotto soundscape (swaying canopy breeze,
+ *            sustained open-fifth pads, echoing harp drops, breathy forest flute)
+ * - "grassland": Wide-open sunlit daytime adventure theme (Octopath Flatlands /
+ *                Zelda Overworld spirit — soaring heroic melody, warm acoustic
+ *                lute/harp accompaniment, walking bass, and gentle travel pulse)
  */
 
 const NOTE_FREQ = {
+  G2: 98.0,
   A2: 110.0,
   B2: 123.47,
   C3: 130.81,
@@ -37,30 +38,27 @@ const NOTE_FREQ = {
   G5: 783.99,
   A5: 880.0,
   B5: 987.77,
+  C6: 1046.5,
+  D6: 1174.66,
 };
 
-// 64 slow ambient pulses (~0.44s each = ~28s evolving woodland cycle)
-// Warm, spacious wooden forest flute melody with generous breathing room
-const FLUTE_MELODY = [
-  // Em9 — stepping into the sunlit trees
+/* ==================== THEME 1: AMBIENT FOREST TITLE ==================== */
+
+const TITLE_FLUTE = [
   null, null, "B4", null, null, "E5", null, "Fs5",
   "G5", null, null, null, "Fs5", null, "E5", null,
 
-  // Cmaj7 -> Dsus2 — dappled light over mossy stones
   "D5", null, null, null, null, null, "B4", null,
   "A4", null, null, "B4", "D5", null, null, null,
 
-  // Am9 — wonder & quiet mystery in the grotto
   null, null, "E5", null, "G5", null, "A5", null,
   "G5", null, null, "Fs5", "E5", null, null, null,
 
-  // Bm7 -> Dadd9 -> Em9 — gentle return to stillness
   "D5", null, null, "B4", "A4", null, null, null,
   "B4", null, null, null, null, null, null, null,
 ];
 
-// Sparse, echoing crystal-grotto harp droplets (deliberately spacious)
-const HARP_DROPS = [
+const TITLE_HARP = [
   "E4", null, null, "B4", null, null, "Fs5", null,
   null, "G4", null, null, "B4", null, null, null,
 
@@ -74,8 +72,7 @@ const HARP_DROPS = [
   null, "E4", null, null, "B4", null, null, null,
 ];
 
-// Sustained open-fifth ambient woodland pad chords (triggered every 8 steps)
-const PAD_CHORDS = {
+const TITLE_PADS = {
   0: ["E3", "B3", "Fs4"],
   8: ["E3", "B3", "G4"],
   16: ["C3", "G3", "D4"],
@@ -86,6 +83,81 @@ const PAD_CHORDS = {
   56: ["E3", "B3", "Fs4"],
 };
 
+/* ==================== THEME 2: SUNLIT GRASSLAND ADVENTURE ==================== */
+
+// 64 crisp eighth-notes (~0.21s each = ~142 BPM breezy sunlit marching adventure in G Major!)
+const GRASS_LEAD = [
+  // Phrase A: Wide-open sunlit horizon (G -> D/F# -> Em -> C)
+  "D5", null, "G5", null, "A5", "B5", "D6", null,
+  "B5", null, "A5", "G5", "A5", null, null, null,
+  "G5", null, "E5", "G5", "B5", null, "A5", "G5",
+  "E5", null, "G5", null, "D5", null, null, null,
+
+  // Phrase A2: Brave step over the meadow hills (C -> G -> Am -> D -> G)
+  "E5", "Fs5", "G5", null, "C6", null, "B5", "A5",
+  "B5", null, "G5", null, "D5", null, "G5", null,
+  "A5", null, "B5", "A5", "G5", null, "Fs5", "E5",
+  "Fs5", null, "A5", null, "D5", null, null, null,
+
+  // Phrase B: Soaring open-sky chorus (C -> D -> G -> Em -> C -> D -> G)
+  "C6", null, "B5", "A5", "G5", null, "E5", null,
+  "A5", null, "G5", "Fs5", "D5", null, "A5", null,
+  "B5", null, "D6", null, "B5", "A5", "G5", "E5",
+  "G5", null, "A5", null, "B5", null, null, null,
+
+  // Phrase B2: Sunny cadence home to the trail
+  "C6", null, "G5", "E5", "A5", null, "G5", "Fs5",
+  "G5", null, "D5", "B4", "E5", null, "G5", null,
+  "A5", null, "B5", "C6", "D6", null, "A5", "B5",
+  "G5", null, null, null, null, null, null, null,
+];
+
+// Breezy acoustic lute/harp chord strums on off-beats & arpeggios
+const GRASS_LUTE = [
+  "G4", null, "B4", "D5", "G4", null, "B4", "D5",
+  "Fs4", null, "A4", "D5", "Fs4", null, "A4", "D5",
+  "E4", null, "G4", "B4", "E4", null, "G4", "B4",
+  "C4", null, "E4", "G4", "D4", null, "G4", "B4",
+
+  "C4", null, "E4", "G4", "C4", null, "E4", "G4",
+  "G4", null, "B4", "D5", "G4", null, "B4", "D5",
+  "A4", null, "C5", "E5", "A4", null, "C5", "E5",
+  "D4", null, "Fs4", "A4", "D4", "Fs4", "A4", null,
+
+  "C4", null, "E4", "G4", "C4", null, "E4", "G4",
+  "D4", null, "Fs4", "A4", "D4", null, "Fs4", "A4",
+  "G4", null, "B4", "D5", "E4", null, "G4", "B4",
+  "E4", null, "G4", "B4", "D4", null, "G4", "B4",
+
+  "C4", null, "E4", "G4", "D4", null, "Fs4", "A4",
+  "G4", null, "B4", "D5", "E4", null, "G4", "B4",
+  "A4", null, "C5", "E5", "D4", null, "Fs4", "A4",
+  "G4", "B4", "D5", "G5", null, null, null, null,
+];
+
+// Grounded traveling bass line
+const GRASS_BASS = [
+  "G2", null, null, "D3", "G2", null, "B2", null,
+  "D3", null, null, "A2", "D3", null, "Fs3", null,
+  "E3", null, null, "B2", "E3", null, "G3", null,
+  "C3", null, "G2", null, "D3", null, "A2", null,
+
+  "C3", null, null, "G2", "C3", null, "E3", null,
+  "G2", null, null, "D3", "G2", null, "B2", null,
+  "A2", null, null, "E3", "A2", null, "C3", null,
+  "D3", null, "A2", null, "D3", null, "Fs3", null,
+
+  "C3", null, null, "G2", "C3", null, "E3", null,
+  "D3", null, null, "A2", "D3", null, "Fs3", null,
+  "G2", null, "D3", null, "E3", null, "B2", null,
+  "E3", null, "B2", null, "G2", null, "D3", null,
+
+  "C3", null, "G2", null, "D3", null, "A2", null,
+  "G2", null, "D3", null, "E3", null, "B2", null,
+  "A2", null, "E3", null, "D3", null, "A2", null,
+  "G2", null, "D3", null, "G2", null, null, null,
+];
+
 export class QuestMusic {
   constructor() {
     this.ctx = null;
@@ -94,8 +166,10 @@ export class QuestMusic {
     this.windGain = null;
     this.windSource = null;
     this.windLfo = null;
+    this.shakerBuffer = null;
 
     this.enabled = false;
+    this.theme = "title"; // "title" | "grassland"
     this.isRunning = false;
     this.stepIndex = 0;
     this.nextStepTime = 0;
@@ -108,9 +182,20 @@ export class QuestMusic {
           this._setWindLevel(0.0001);
         } else if (this.enabled && this.ctx) {
           this._startScheduler();
-          this._setWindLevel(0.055);
+          this._syncThemeAmbience();
         }
       });
+    }
+  }
+
+  setTheme(theme) {
+    const next = theme === "grassland" ? "grassland" : "title";
+    if (this.theme === next) return;
+    this.theme = next;
+    this.stepIndex = 0;
+    if (this.ctx) {
+      this.nextStepTime = this.ctx.currentTime + 0.08;
+      this._syncThemeAmbience();
     }
   }
 
@@ -121,7 +206,7 @@ export class QuestMusic {
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setTargetAtTime(this.enabled ? 0.24 : 0.0001, now, 0.14);
     }
-    this._setWindLevel(this.enabled ? 0.055 : 0.0001);
+    this._syncThemeAmbience();
     if (this.enabled && this.ctx) {
       this._startScheduler();
     } else if (!this.enabled) {
@@ -136,8 +221,27 @@ export class QuestMusic {
     if (ctx.state === "suspended") {
       ctx.resume().catch(() => {});
     }
-    this._setWindLevel(0.055);
+    this._syncThemeAmbience();
     this._startScheduler();
+  }
+
+  _syncThemeAmbience() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Title uses misty forest breeze + warm lowpass; Grassland opens the sky brighter!
+    if (this.filter) {
+      this.filter.frequency.setTargetAtTime(
+        this.theme === "grassland" ? 3600 : 2100,
+        now,
+        0.2,
+      );
+    }
+    const windLevel = !this.enabled
+      ? 0.0001
+      : this.theme === "grassland"
+        ? 0.018
+        : 0.055;
+    this._setWindLevel(windLevel);
   }
 
   _ensureContext() {
@@ -148,10 +252,9 @@ export class QuestMusic {
 
     this.ctx = new AudioCtx();
 
-    // Warm lowpass master bus for lush, misty woodland ambience
     this.filter = this.ctx.createBiquadFilter();
     this.filter.type = "lowpass";
-    this.filter.frequency.value = 2100;
+    this.filter.frequency.value = this.theme === "grassland" ? 3600 : 2100;
     this.filter.Q.value = 0.5;
 
     this.masterGain = this.ctx.createGain();
@@ -161,14 +264,26 @@ export class QuestMusic {
     this.masterGain.connect(this.ctx.destination);
 
     this._initForestBreeze();
+    this._initShakerBuffer();
     return this.ctx;
+  }
+
+  _initShakerBuffer() {
+    const ctx = this.ctx;
+    if (!ctx || this.shakerBuffer) return;
+    const len = Math.floor(ctx.sampleRate * 0.05);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i += 1) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    }
+    this.shakerBuffer = buf;
   }
 
   _initForestBreeze() {
     const ctx = this.ctx;
     if (!ctx || !this.masterGain || this.windSource) return;
 
-    // 4-second soft brown/pink-tinted noise loop for gentle swaying canopy breeze
     const length = ctx.sampleRate * 4;
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -188,7 +303,6 @@ export class QuestMusic {
     band.frequency.value = 460;
     band.Q.value = 1.1;
 
-    // Slow LFO makes the forest breeze swell gently in and out
     const lfo = ctx.createOscillator();
     const lfoGain = ctx.createGain();
     lfo.type = "sine";
@@ -198,7 +312,7 @@ export class QuestMusic {
     lfoGain.connect(band.frequency);
 
     const windGain = ctx.createGain();
-    windGain.gain.value = this.enabled ? 0.055 : 0.0001;
+    windGain.gain.value = 0.0001;
 
     noise.connect(band);
     band.connect(windGain);
@@ -215,14 +329,14 @@ export class QuestMusic {
     if (!this.windGain || !this.ctx) return;
     const now = this.ctx.currentTime;
     this.windGain.gain.cancelScheduledValues(now);
-    this.windGain.gain.setTargetAtTime(level, now, 0.35);
+    this.windGain.gain.setTargetAtTime(level, now, 0.3);
   }
 
   _startScheduler() {
     if (this.isRunning || !this.ctx || !this.enabled) return;
     this.isRunning = true;
-    this.nextStepTime = Math.max(this.ctx.currentTime + 0.08, this.nextStepTime || 0);
-    this.timerId = setInterval(() => this._scheduleAhead(), 60);
+    this.nextStepTime = Math.max(this.ctx.currentTime + 0.06, this.nextStepTime || 0);
+    this.timerId = setInterval(() => this._scheduleAhead(), 45);
   }
 
   _stopScheduler() {
@@ -237,17 +351,22 @@ export class QuestMusic {
     if (!this.ctx || !this.enabled) return;
     if (this.ctx.state === "suspended") return;
 
-    const stepDuration = 0.44; // Slow, unhurried ambient pulse
-    while (this.nextStepTime < this.ctx.currentTime + 0.22) {
-      this._scheduleStep(this.stepIndex, this.nextStepTime, stepDuration);
-      this.stepIndex = (this.stepIndex + 1) % FLUTE_MELODY.length;
+    const stepDuration = this.theme === "grassland" ? 0.21 : 0.44;
+    const loopLen = this.theme === "grassland" ? GRASS_LEAD.length : TITLE_FLUTE.length;
+
+    while (this.nextStepTime < this.ctx.currentTime + 0.18) {
+      if (this.theme === "grassland") {
+        this._scheduleGrasslandStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
+      } else {
+        this._scheduleTitleStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
+      }
+      this.stepIndex = (this.stepIndex + 1) % loopLen;
       this.nextStepTime += stepDuration;
     }
   }
 
-  _scheduleStep(idx, time, dur) {
-    // 1. Lush ambient woodland pad swells
-    const chord = PAD_CHORDS[idx];
+  _scheduleTitleStep(idx, time, dur) {
+    const chord = TITLE_PADS[idx];
     if (chord) {
       for (const note of chord) {
         if (NOTE_FREQ[note]) {
@@ -256,27 +375,104 @@ export class QuestMusic {
       }
     }
 
-    // 2. Delicate grotto harp droplets with soft cave echo repeat
-    const harp = HARP_DROPS[idx];
+    const harp = TITLE_HARP[idx];
     if (harp && NOTE_FREQ[harp]) {
       const freq = NOTE_FREQ[harp];
-      this._playHarpDrop(freq, time, dur * 2.4, 0.11);
-      // Soft cave echo
-      this._playHarpDrop(freq, time + dur * 0.75, dur * 1.9, 0.042);
+      this._playPluck(freq, time, dur * 2.4, "sine", 0.11);
+      this._playPluck(freq, time + dur * 0.75, dur * 1.9, "sine", 0.042);
     }
 
-    // 3. Breathy wooden forest flute phrase
-    const flute = FLUTE_MELODY[idx];
+    const flute = TITLE_FLUTE[idx];
     if (flute && NOTE_FREQ[flute]) {
       this._playForestFlute(NOTE_FREQ[flute], time, dur * 3.1, 0.16);
     }
+  }
+
+  _scheduleGrasslandStep(idx, time, dur) {
+    // 1. Soaring sunlit adventure lead (warm bright triangle + soft octave shimmer)
+    const lead = GRASS_LEAD[idx];
+    if (lead && NOTE_FREQ[lead]) {
+      this._playSunlitLead(NOTE_FREQ[lead], time, dur * 1.95, 0.2);
+    }
+
+    // 2. Breezy acoustic lute/harp chord strums
+    const lute = GRASS_LUTE[idx];
+    if (lute && NOTE_FREQ[lute]) {
+      this._playPluck(NOTE_FREQ[lute], time, dur * 1.15, "triangle", 0.11);
+    }
+
+    // 3. Steady warm traveling bass
+    const bass = GRASS_BASS[idx];
+    if (bass && NOTE_FREQ[bass]) {
+      this._playPluck(NOTE_FREQ[bass], time, dur * 2.2, "triangle", 0.2);
+    }
+
+    // 4. Light open-road shaker / tambourine walking pulse on off-beats
+    if (idx % 2 === 1) {
+      this._playShaker(time, idx % 4 === 3 ? 0.045 : 0.025);
+    }
+  }
+
+  _playSunlitLead(freq, startTime, duration, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    // Warm heroic woodwind/string-like triangle + gentle upper harmonic air
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const gain2 = ctx.createGain();
+
+    osc1.type = "triangle";
+    osc1.frequency.setValueAtTime(freq, startTime);
+
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.028);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    gain2.gain.setValueAtTime(0.0001, startTime);
+    gain2.gain.linearRampToValueAtTime(peakGain * 0.22, startTime + 0.02);
+    gain2.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.8);
+
+    osc1.connect(gain);
+    osc2.connect(gain2);
+    gain.connect(this.filter);
+    gain2.connect(this.filter);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc1.stop(startTime + duration + 0.04);
+    osc2.stop(startTime + duration + 0.04);
+  }
+
+  _playShaker(startTime, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter || !this.shakerBuffer) return;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.shakerBuffer;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.setValueAtTime(4200, startTime);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(peakGain, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.045);
+
+    src.connect(hp);
+    hp.connect(gain);
+    gain.connect(this.filter);
+    src.start(startTime);
   }
 
   _playPadVoice(freq, startTime, duration, peakGain) {
     const ctx = this.ctx;
     if (!ctx || !this.filter) return;
 
-    // Two gently detuned sine/triangle voices create warm storybook choir/string air
     for (const detune of [-4.5, 4.5]) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -296,23 +492,23 @@ export class QuestMusic {
     }
   }
 
-  _playHarpDrop(freq, startTime, duration, peakGain) {
+  _playPluck(freq, startTime, duration, type, peakGain) {
     const ctx = this.ctx;
     if (!ctx || !this.filter) return;
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = "sine";
+    osc.type = type;
     osc.frequency.setValueAtTime(freq, startTime);
 
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.015);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     osc.connect(gain);
     gain.connect(this.filter);
     osc.start(startTime);
-    osc.stop(startTime + duration + 0.05);
+    osc.stop(startTime + duration + 0.04);
   }
 
   _playForestFlute(freq, startTime, duration, peakGain) {
@@ -327,7 +523,6 @@ export class QuestMusic {
     osc.type = "triangle";
     osc.frequency.setValueAtTime(freq, startTime);
 
-    // Subtle breathy vibrato blooming after the note settles
     vibrato.type = "sine";
     vibrato.frequency.setValueAtTime(4.8, startTime);
     vibGain.gain.setValueAtTime(0.0001, startTime);

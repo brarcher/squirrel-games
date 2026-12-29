@@ -345,6 +345,7 @@ class SquirrelQuestApp {
     this.dom.stageClearModal.classList.add("hidden");
     this.dom.defeatModal.classList.add("hidden");
 
+    this.music.setTheme("grassland");
     const stageData = generateGrasslandStage(this.questState.runSeed);
     this.gameScene.loadStage(this.questState, stageData);
     this._syncAudioUi();
@@ -353,6 +354,7 @@ class SquirrelQuestApp {
 
   _returnToTitleScreen() {
     this.mode = "title";
+    this.music.setTheme("title");
     this.gameScene.setPaused(true);
     this.gameScene.clearInputs();
     this.dom.pauseModal.classList.add("hidden");
