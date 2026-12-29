@@ -683,14 +683,11 @@ export class GrasslandGameScene {
     if (x < 16 || x > this.stage.portal.x - 36) return true;
     if (this._isOverFloorGap(x)) return true;
     // Keep normal mobs out of the Stone Temple and Boss Arena!
+    // (Enemies are allowed to walk freely through spikes; only the hero takes spike damage.)
     const tz = this.stage.templeZone;
     if (tz && x >= tz.x - 10 && x <= tz.x + tz.w + 10) return true;
     const bz = this.stage.bossZone;
     if (bz && x >= bz.x - 10) return true;
-    // Don't walk straight onto spikes
-    for (const sp of this.stage.spikes || []) {
-      if (x >= sp.x - 4 && x <= sp.x + sp.w + 4) return true;
-    }
     return false;
   }
 

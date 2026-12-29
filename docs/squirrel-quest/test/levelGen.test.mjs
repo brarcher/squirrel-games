@@ -8,6 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { generateGrasslandStage } from "../src/levelGen.js";
+import { GrasslandGameScene } from "../src/gameScene.js";
 
 test("procedurally generates deterministic ~4x Grassland stages with distinct modular layouts across seeds", () => {
   const a1 = generateGrasslandStage(42);
@@ -67,4 +68,33 @@ test("Stage 1 blueprint includes Stone Temple (miniboss only), Ghost Block Secre
   assert.ok(boundarySpikes.length >= 1);
   assert.ok(boundarySpikes.every((s) => s.safeDir === -1));
   assert.ok(stage.maxHeroX < stage.length);
+});
+
+test("normal enemies can walk through stage spikes while staying out of temple and boss arena", () => {
+  const stage = generateGrasslandStage(2026);
+  const sceneStub = {
+    stage,
+    _isOverFloorGap: GrasslandGameScene.prototype._isOverFloorGap,
+  };
+
+  const fieldSpikes = stage.spikes.filter((s) => s.x < stage.bossZone.x);
+  assert.ok(fieldSpikes.length >= 1, "Expected at least one non-boundary spike patch in Stage 1");
+
+  for (const sp of fieldSpikes) {
+    const midX = sp.x + sp.w / 2;
+    assert.equal(
+      GrasslandGameScene.prototype._isBlockedForNormalMob.call(sceneStub, midX),
+      false,
+      `Expected enemy to walk freely through spike at x=${midX}`,
+    );
+  }
+
+  assert.equal(
+    GrasslandGameScene.prototype._isBlockedForNormalMob.call(sceneStub, stage.templeZone.x + 20),
+    true,
+  );
+  assert.equal(
+    GrasslandGameScene.prototype._isBlockedForNormalMob.call(sceneStub, stage.bossZone.x + 20),
+    true,
+  );
 });
