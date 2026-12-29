@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2026 Branden Archer. All rights reserved.
+  Licensed under the BSD 3-Clause License; see LICENSE in the project root.
+  SPDX-License-Identifier: BSD-3-Clause
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';"
+  >
+  <title>Squirrel Quest</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- FRONT / TITLE SCREEN -->
+    <section id="title-screen" class="screen screen--active" aria-label="Squirrel Quest Title Screen">
+      <div class="title-card">
+        <canvas
+          id="title-canvas"
+          class="title-canvas"
+          width="900"
+          height="580"
+          aria-label="Squirrel Quest illustration showing a glowing sword in a mossy stone surrounded by water, cavern walls, a golden sunbeam, and three glowing fireflies"
+        ></canvas>
+
+        <a href="../" class="title-back-btn" aria-label="Back to Squirrel Games menu">
+          ← Squirrel Games
+        </a>
+
+        <button id="btn-title-music" class="title-music-btn" type="button" aria-label="Toggle background music">
+          🎵 Music: On
+        </button>
+
+        <div class="title-actions">
+          <button id="btn-continue" class="cartoon-btn cartoon-btn--primary hidden" type="button">
+            Continue Game
+          </button>
+          <button id="btn-new-game" class="cartoon-btn cartoon-btn--secondary" type="button">
+            New Game
+          </button>
+        </div>
+
+        <p id="save-summary" class="save-summary" aria-live="polite"></p>
+      </div>
+
+      <!-- Cozy New Game Confirmation Modal -->
+      <div id="confirm-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="modal-card">
+          <h2 id="confirm-title">Start a Brand New Quest?</h2>
+          <p>Starting a new game will replace your saved Squirrel Quest adventure.</p>
+          <div class="modal-actions">
+            <button id="btn-confirm-reset" class="cartoon-btn cartoon-btn--warn" type="button">
+              Yes, Start Fresh
+            </button>
+            <button id="btn-cancel-reset" class="cartoon-btn cartoon-btn--neutral" type="button">
+              Keep Playing
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLACEHOLDER ADVENTURE SCREEN (until Chapter 1 gameplay is built) -->
+    <section id="quest-screen" class="screen" aria-label="Squirrel Quest Adventure">
+      <div class="quest-placeholder-card">
+        <div class="quest-placeholder-badge">⚔️ Chapter 1 · The Sunlit Grotto</div>
+        <h1 class="quest-placeholder-title">Your Quest Begins Soon!</h1>
+        <p id="quest-placeholder-status" class="quest-placeholder-text">
+          Your adventure has been saved to this browser's save slot.
+        </p>
+        <div class="quest-placeholder-actions">
+          <button id="btn-back-title" class="cartoon-btn cartoon-btn--primary" type="button">
+            ← Back to Title Screen
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

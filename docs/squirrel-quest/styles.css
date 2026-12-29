@@ -1,0 +1,303 @@
+/*
+ * Copyright (c) 2026 Branden Archer. All rights reserved.
+ * Licensed under the BSD 3-Clause License; see LICENSE in the project root.
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
+:root {
+  --ink: #352315;
+  --ink-soft: #5c4738;
+  --cream: #fffaf0;
+  --panel: #ffffff;
+  --emerald: #4cc28c;
+  --emerald-deep: #2a9366;
+  --gold: #ffd166;
+  --gold-deep: #f29d38;
+  --coral: #ff7b89;
+  --radius-lg: 22px;
+  --radius-md: 14px;
+  --font-cartoon: "Comic Sans MS", "Chalkboard SE", "Arial Rounded MT Bold", system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  font-family: var(--font-cartoon);
+  color: var(--ink);
+  background: radial-gradient(circle at top, #fff6d9 0%, #d4f1f8 55%, #b8e2f2 100%);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.screen {
+  display: none;
+  width: 100%;
+  max-width: 960px;
+}
+
+.screen--active {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ---------- TITLE SCREEN ---------- */
+
+.title-card {
+  position: relative;
+  width: 100%;
+  max-width: 900px;
+  border-radius: var(--radius-lg);
+  border: 4px solid var(--ink);
+  background: var(--cream);
+  box-shadow: 0 10px 0 rgba(53, 35, 21, 0.22), 0 18px 36px rgba(32, 58, 72, 0.18);
+  overflow: hidden;
+}
+
+.title-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.title-back-btn,
+.title-music-btn {
+  position: absolute;
+  top: 14px;
+  font-family: var(--font-cartoon);
+  font-size: 0.84rem;
+  font-weight: 800;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 2.5px solid var(--ink);
+  background: rgba(255, 250, 240, 0.94);
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 0 3px 0 rgba(53, 35, 21, 0.26);
+  transition: background-color 0.12s ease, transform 0.08s ease;
+}
+
+.title-back-btn {
+  left: 14px;
+}
+
+.title-music-btn {
+  right: 14px;
+}
+
+.title-back-btn:hover,
+.title-music-btn:hover {
+  background: #ffe79c;
+  transform: translateY(-1px);
+}
+
+.icon-btn--muted {
+  opacity: 0.72;
+  background: #ebe7de;
+}
+
+.title-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 44px;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 16px;
+  flex-wrap: wrap;
+}
+
+.save-summary {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  margin: 0;
+  padding: 0 14px;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow:
+    0 2px 0 rgba(25, 55, 76, 0.72),
+    0 0 8px rgba(25, 55, 76, 0.55);
+}
+
+/* ---------- CARTOON BUTTONS ---------- */
+
+.cartoon-btn {
+  font-family: var(--font-cartoon);
+  font-size: 1.2rem;
+  font-weight: 800;
+  padding: 11px 28px;
+  border-radius: 999px;
+  border: 3.5px solid var(--ink);
+  cursor: pointer;
+  color: var(--ink);
+  box-shadow: 0 5px 0 var(--ink);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+}
+
+.cartoon-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 var(--ink);
+  filter: brightness(1.04);
+}
+
+.cartoon-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.cartoon-btn--primary {
+  background: linear-gradient(180deg, #7be6b4 0%, var(--emerald) 100%);
+}
+
+.cartoon-btn--secondary {
+  background: linear-gradient(180deg, #ffe784 0%, var(--gold) 100%);
+}
+
+.cartoon-btn--warn {
+  background: linear-gradient(180deg, #ff9aa5 0%, var(--coral) 100%);
+}
+
+.cartoon-btn--neutral {
+  background: linear-gradient(180deg, #ffffff 0%, #eae5dc 100%);
+}
+
+/* ---------- MODAL ---------- */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(34, 24, 16, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 50;
+}
+
+.modal-card {
+  width: min(440px, 100%);
+  background: var(--cream);
+  border: 4px solid var(--ink);
+  border-radius: var(--radius-lg);
+  padding: 24px 22px;
+  text-align: center;
+  box-shadow: 0 10px 0 rgba(53, 35, 21, 0.26);
+}
+
+.modal-card h2 {
+  margin: 0 0 10px;
+  font-size: 1.45rem;
+}
+
+.modal-card p {
+  margin: 0 0 20px;
+  font-size: 1rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ---------- PLACEHOLDER QUEST SCREEN ---------- */
+
+.quest-placeholder-card {
+  width: min(620px, 100%);
+  background: var(--cream);
+  border: 4px solid var(--ink);
+  border-radius: var(--radius-lg);
+  padding: 32px 26px;
+  text-align: center;
+  box-shadow: 0 10px 0 rgba(53, 35, 21, 0.22);
+}
+
+.quest-placeholder-badge {
+  display: inline-block;
+  font-size: 0.9rem;
+  font-weight: 800;
+  background: #dcfce7;
+  color: #1c5c3f;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  padding: 4px 14px;
+  margin-bottom: 12px;
+}
+
+.quest-placeholder-title {
+  margin: 0 0 10px;
+  font-size: 1.9rem;
+}
+
+.quest-placeholder-text {
+  margin: 0 0 24px;
+  font-size: 1.05rem;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.quest-placeholder-actions {
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 600px) {
+  .title-actions {
+    bottom: 36px;
+    gap: 10px;
+  }
+
+  .cartoon-btn {
+    font-size: 1rem;
+    padding: 9px 20px;
+  }
+
+  .save-summary {
+    font-size: 0.78rem;
+    bottom: 8px;
+  }
+
+  .title-back-btn,
+  .title-music-btn {
+    top: 8px;
+    font-size: 0.74rem;
+    padding: 4px 10px;
+  }
+
+  .title-back-btn {
+    left: 8px;
+  }
+
+  .title-music-btn {
+    right: 8px;
+  }
+}

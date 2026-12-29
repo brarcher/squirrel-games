@@ -14,10 +14,12 @@ HUB_SRCS = [
     "hub.css",
     "assets/favicon.svg",
     "assets/squirrel-games-logo.svg",
+    "assets/squirrel-quest-thumb.svg",
     "assets/squirrel-wash-thumb.svg",
 ]
 
 GAME_SRCS = [
+    "//docs/squirrel-quest:srcs",
     "//docs/squirrel-wash-simulator:srcs",
 ]
 
