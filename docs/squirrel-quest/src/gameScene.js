@@ -223,6 +223,7 @@ export class GrasslandGameScene {
       bossPos: this.stage.bossMarkerX / this.stage.portal.x,
       minibossDefeated: Boolean(miniboss && miniboss.defeated),
       bossDefeated: Boolean(boss && boss.defeated),
+      bossCleared: Boolean(boss && (boss.dying || boss.defeated)),
       portalUnlocked: this.stage.portal.unlocked,
       bowCooldownPct:
         this.hero.bowCooldown > 0
@@ -634,6 +635,7 @@ export class GrasslandGameScene {
     if (enemy.isBoss) {
       enemy.state = "final";
       enemy.fallProgress = 0;
+      enemy.victoryJinglePlayed = false;
       this.shakeTimer = 0.45;
       this.sfx.playBossFall();
       this._addPopup(enemy.x, enemy.y - 36, `+${enemy.xp} XP!`, "#7dff9b");
@@ -705,6 +707,10 @@ export class GrasslandGameScene {
         e.deathTimer += dt;
         if (e.isBoss) {
           e.fallProgress = Math.min(1, e.deathTimer / 1.15);
+          if (!e.victoryJinglePlayed && e.deathTimer >= 0.55) {
+            e.victoryJinglePlayed = true;
+            this.sfx.playBossVictory();
+          }
           if (e.deathTimer >= 1.6) {
             e.defeated = true;
             this.stage.portal.visible = true;

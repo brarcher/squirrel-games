@@ -86,7 +86,14 @@ export const SFX_CATALOG = [
     method: "playBossFall",
     label: "Boss Defeated & Fall",
     category: "Milestones",
-    description: "Heavy tumble rumble followed by a triumphant victory flourish.",
+    description: "Heavy stone tumble rumble as the boss topples over.",
+  },
+  {
+    id: "boss_victory",
+    method: "playBossVictory",
+    label: "Stage Boss Victory Jingle",
+    category: "Milestones",
+    description: "Triumphant short brass-and-chime fanfare played when the stage boss falls.",
   },
   {
     id: "portal",
@@ -94,6 +101,20 @@ export const SFX_CATALOG = [
     label: "Portal / Temple Door",
     category: "Milestones",
     description: "Magical harmonic swell when a door unlocks or stage portal opens.",
+  },
+  {
+    id: "xp_tick",
+    method: "playXpTick",
+    label: "XP Tally Tick",
+    category: "Milestones",
+    description: "Crisp soft tally blip as XP counts into Pip's experience bar.",
+  },
+  {
+    id: "level_up",
+    method: "playLevelUp",
+    label: "Hero Level Up!",
+    category: "Milestones",
+    description: "Sparkling ascending RPG chime when Pip levels up between stages.",
   },
 ];
 
@@ -195,14 +216,52 @@ export class QuestSfx {
   }
 
   playBossFall() {
-    this._tone(220, 70, 0.45, "sawtooth", 0.12);
-    this._tone(440, 660, 0.16, "triangle", 0.11, 0.25);
-    this._tone(660, 880, 0.26, "sine", 0.12, 0.42);
+    this._tone(180, 52, 0.52, "sawtooth", 0.13);
+    this._tone(110, 42, 0.58, "triangle", 0.14, 0.05);
+  }
+
+  playBossVictory() {
+    // Classic triumphant RPG victory fanfare (~1.75s): da-da-da DAAA, da-da DAAAAA!
+    const notes = [
+      // Triplet brass pickup (G4 x3)
+      { f: 392.0, d: 0.11, t: 0.0, type: "triangle", g: 0.14 },
+      { f: 392.0, d: 0.11, t: 0.12, type: "triangle", g: 0.14 },
+      { f: 392.0, d: 0.11, t: 0.24, type: "triangle", g: 0.15 },
+      // Heroic C5 + G4 fifth
+      { f: 523.25, d: 0.36, t: 0.36, type: "triangle", g: 0.16 },
+      { f: 392.0, d: 0.36, t: 0.36, type: "sine", g: 0.09 },
+      // Stepping A4 -> B4
+      { f: 440.0, d: 0.18, t: 0.74, type: "triangle", g: 0.14 },
+      { f: 493.88, d: 0.18, t: 0.94, type: "triangle", g: 0.15 },
+      // Triumphant final C5 + E5 + G5 + C6 sparkling chord!
+      { f: 523.25, d: 0.68, t: 1.14, type: "triangle", g: 0.16 },
+      { f: 659.25, d: 0.66, t: 1.14, type: "sine", g: 0.11 },
+      { f: 783.99, d: 0.64, t: 1.16, type: "sine", g: 0.09 },
+      { f: 1046.5, d: 0.56, t: 1.18, type: "sine", g: 0.08 },
+    ];
+    for (const n of notes) {
+      this._tone(n.f, n.f, n.d, n.type, n.g, n.t);
+    }
   }
 
   playPortal() {
     this._tone(392, 587, 0.18, "sine", 0.12);
     this._tone(587, 784, 0.2, "sine", 0.12, 0.1);
     this._tone(784, 1174, 0.28, "triangle", 0.12, 0.2);
+  }
+
+  playXpTick() {
+    this._tone(660, 780, 0.045, "sine", 0.06);
+  }
+
+  playLevelUp() {
+    // Sparkling ascending RPG Level-Up chime!
+    this._tone(523.25, 523.25, 0.13, "triangle", 0.13, 0.0);
+    this._tone(659.25, 659.25, 0.13, "triangle", 0.13, 0.09);
+    this._tone(783.99, 783.99, 0.14, "triangle", 0.14, 0.18);
+    this._tone(987.77, 987.77, 0.16, "sine", 0.13, 0.27);
+    this._tone(1046.5, 1046.5, 0.44, "triangle", 0.15, 0.36);
+    this._tone(523.25, 523.25, 0.42, "sine", 0.1, 0.36);
+    this._tone(783.99, 783.99, 0.42, "sine", 0.09, 0.38);
   }
 }

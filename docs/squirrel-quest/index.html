@@ -176,11 +176,35 @@
         </div>
       </div>
 
-      <!-- End-of-Stage Stats, Automatic Level-Up & 1-of-3 Roguelike Perk Modal -->
+      <!-- End-of-Stage Stats, Animated XP & Level-Up, & 1-of-3 Roguelike Perk Modal -->
       <div id="stage-clear-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="clear-title">
         <div class="modal-card modal-card--wide">
           <div class="stage-clear-badge">🌀 Portal Cleared!</div>
           <h2 id="clear-title">Stage 1 Complete: The Grassland</h2>
+
+          <div id="clear-xp-panel" class="clear-xp-panel" title="Click to finish tally">
+            <canvas
+              id="clear-hero-canvas"
+              class="clear-hero-canvas"
+              width="128"
+              height="96"
+              aria-label="Hero squirrel celebrating stage completion"
+            ></canvas>
+            <div class="clear-xp-info">
+              <div class="clear-xp-top">
+                <strong id="clear-hero-level" class="clear-hero-level">🐿️ Pip · Lv.1</strong>
+                <span id="clear-levelup-chip" class="clear-levelup-chip hidden">⭐ LEVEL UP!</span>
+                <span id="clear-xp-pool" class="clear-xp-pool">+0 Stage XP</span>
+              </div>
+              <div class="clear-xp-track">
+                <div id="clear-xp-fill" class="clear-xp-fill"></div>
+              </div>
+              <div class="clear-xp-bottom">
+                <span id="clear-xp-caption" class="clear-xp-caption">0 / 70 XP</span>
+                <span id="clear-xp-status" class="clear-xp-status">Tallying XP…</span>
+              </div>
+            </div>
+          </div>
 
           <div id="levelup-banner" class="levelup-banner hidden"></div>
 

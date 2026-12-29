@@ -171,6 +171,7 @@ test("QuestMusic supports every theme in MUSIC_THEMES including title, grassland
   assert.ok(ids.includes("grassland"));
   assert.ok(ids.includes("miniboss"));
   assert.ok(ids.includes("boss"));
+  assert.ok(ids.includes("intermission"));
 
   for (const theme of MUSIC_THEMES) {
     assert.ok(theme.label && theme.mood && theme.description);
@@ -181,6 +182,11 @@ test("QuestMusic supports every theme in MUSIC_THEMES including title, grassland
       assert.equal(music.stepIndex, 0);
     }
   }
+
+  music.setSilent(true);
+  assert.equal(music.silent, true);
+  music.setSilent(false);
+  assert.equal(music.silent, false);
 
   music.setTheme("unknown_theme");
   assert.equal(music.theme, "title");

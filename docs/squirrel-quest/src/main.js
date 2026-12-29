@@ -8,12 +8,14 @@ import { QuestSfx } from "./audio.js";
 import { GrasslandGameScene } from "./gameScene.js";
 import { generateGrasslandStage } from "./levelGen.js";
 import { QuestMusic } from "./music.js";
+import { drawHeroSprite } from "./sprites.js";
 import {
   applyRoguelikePerk,
   createInitialQuestState,
   formatSaveSummary,
   pickRoguelikePerks,
   resolveStageLevelUps,
+  xpForLevel,
 } from "./state.js";
 import { clearSavedQuest, hasSavedQuest, loadSavedQuest, saveQuest } from "./storage.js";
 import { TitleScene } from "./titleScene.js";
@@ -27,6 +29,7 @@ class SquirrelQuestApp {
     this.touchEnabled = false;
     this.stagePerks = [];
     this.perkChosen = false;
+    this.clearAnim = null;
 
     this.music = new QuestMusic();
     this.sfx = new QuestSfx();
@@ -109,6 +112,14 @@ class SquirrelQuestApp {
 
       stageClearModal: document.getElementById("stage-clear-modal"),
       clearTitle: document.getElementById("clear-title"),
+      clearXpPanel: document.getElementById("clear-xp-panel"),
+      clearHeroCanvas: document.getElementById("clear-hero-canvas"),
+      clearHeroLevel: document.getElementById("clear-hero-level"),
+      clearLevelupChip: document.getElementById("clear-levelup-chip"),
+      clearXpPool: document.getElementById("clear-xp-pool"),
+      clearXpFill: document.getElementById("clear-xp-fill"),
+      clearXpCaption: document.getElementById("clear-xp-caption"),
+      clearXpStatus: document.getElementById("clear-xp-status"),
       levelupBanner: document.getElementById("levelup-banner"),
       clearStatsGrid: document.getElementById("clear-stats-grid"),
       perkChoices: document.getElementById("perk-choices"),
@@ -338,6 +349,7 @@ class SquirrelQuestApp {
   }
 
   _startStagePlay() {
+    this._stopClearAnimation();
     this.mode = "playing";
     this.dom.titleScreen.classList.remove("screen--active");
     this.dom.gameScreen.classList.add("screen--active");
@@ -345,6 +357,7 @@ class SquirrelQuestApp {
     this.dom.stageClearModal.classList.add("hidden");
     this.dom.defeatModal.classList.add("hidden");
 
+    this.music.setSilent(false);
     this.music.setTheme("grassland");
     const stageData = generateGrasslandStage(this.questState.runSeed);
     this.gameScene.loadStage(this.questState, stageData);
@@ -353,11 +366,14 @@ class SquirrelQuestApp {
   }
 
   _returnToTitleScreen() {
+    this._stopClearAnimation();
     this.mode = "title";
+    this.music.setSilent(false);
     this.music.setTheme("title");
     this.gameScene.setPaused(true);
     this.gameScene.clearInputs();
     this.dom.pauseModal.classList.add("hidden");
+    this.dom.stageClearModal.classList.add("hidden");
     this.dom.gameScreen.classList.remove("screen--active");
     this.dom.titleScreen.classList.add("screen--active");
     this._refreshTitleScreen();
@@ -402,22 +418,29 @@ class SquirrelQuestApp {
       this.dom.bossBanner.classList.add("hidden");
     }
 
-    if (this.mode === "playing") {
-      const targetTheme =
-        info.activeBoss && info.activeBoss.kind === "boss"
-          ? "boss"
-          : info.activeBoss && info.activeBoss.kind === "miniboss"
-            ? "miniboss"
-            : "grassland";
-      this.music.setTheme(targetTheme);
+    if (this.mode === "playing" && !this.gameScene.finished) {
+      if (info.bossCleared) {
+        // After the Stage Boss falls, cut stage music cleanly to silence until Pip enters the portal!
+        this.music.setSilent(true);
+      } else {
+        this.music.setSilent(false);
+        const targetTheme =
+          info.activeBoss && info.activeBoss.kind === "boss"
+            ? "boss"
+            : info.activeBoss && info.activeBoss.kind === "miniboss"
+              ? "miniboss"
+              : "grassland";
+        this.music.setTheme(targetTheme);
+      }
     }
   }
 
-  _renderStatTiles(container, tiles) {
+  _renderStatTiles(container, tiles, boostedLabels = null) {
     container.innerHTML = "";
     for (const [label, val] of tiles) {
       const div = document.createElement("div");
-      div.className = "stat-tile";
+      div.className =
+        boostedLabels && boostedLabels.has(label) ? "stat-tile stat-tile--boost" : "stat-tile";
       const lbl = document.createElement("span");
       lbl.className = "stat-tile__label";
       lbl.textContent = label;
@@ -433,21 +456,31 @@ class SquirrelQuestApp {
     this.gameScene.clearInputs();
     this.questState.stagesCleared += 1;
 
-    // Apply automatic end-of-stage level-ups & full heal!
+    // Snapshot pre-level-up numbers BEFORE resolving so we can animate XP pouring in & Level-Ups!
+    const earnedXp = Math.max(0, Math.min(this.questState.xp, stageStats.xpEarned || 0));
+    const preSnapshot = {
+      level: this.questState.level,
+      xp: Math.max(0, this.questState.xp - earnedXp),
+      xpToNext: this.questState.xpToNext,
+      hp: this.questState.hp,
+      maxHp: this.questState.maxHp,
+      attack: this.questState.attack,
+      defense: this.questState.defense,
+      potions: this.questState.potions,
+      acorns: this.questState.acorns,
+    };
+
+    // Persist automatic end-of-stage level-ups & full heal immediately so progress is always safe
     const lvlRes = resolveStageLevelUps(this.questState);
     saveQuest(this.questState);
 
+    // Switch to simple, stage-independent between-stages music!
+    this.music.setTheme("intermission");
+    this.music.setSilent(false);
+
     this.dom.clearTitle.textContent = `Stage ${this.questState.stage} Complete: ${this.questState.location}`;
-
-    if (lvlRes.levelsGained > 0) {
-      this.dom.levelupBanner.textContent =
-        `⭐ LEVEL UP! Reached Lv.${this.questState.level} (+${lvlRes.hpGained} Max HP, +${lvlRes.atkGained} ATK, +${lvlRes.defGained} DEF · Restored to Full Health!)`;
-      this.dom.levelupBanner.classList.remove("hidden");
-    } else {
-      this.dom.levelupBanner.classList.add("hidden");
-    }
-
-    this._renderClearStats(stageStats);
+    this.dom.levelupBanner.classList.add("hidden");
+    this.dom.clearLevelupChip.classList.add("hidden");
 
     // Roll 1-of-3 Roguelike Perks
     this.stagePerks = pickRoguelikePerks(Math.random, 3);
@@ -456,29 +489,311 @@ class SquirrelQuestApp {
     this.dom.clearNextNote.classList.add("hidden");
     this._renderPerkChoices(stageStats);
 
+    this._startClearAnimation(preSnapshot, earnedXp, lvlRes, stageStats);
     this.dom.stageClearModal.classList.remove("hidden");
   }
 
-  _renderClearStats(stageStats) {
-    const s = this.questState;
-    this._renderStatTiles(this.dom.clearStatsGrid, [
-      ["Level", `Lv.${s.level}`],
-      ["Health", `${s.hp} / ${s.maxHp}`],
-      ["Attack", `${s.attack}`],
-      ["Defense", `${s.defense}`],
-      ["Potions", `×${s.potions}`],
-      ["Acorns", `${s.acorns}`],
-      ["Foes Beaten", `${stageStats.enemiesDefeated}`],
-      ["Next Level", `${s.xp}/${s.xpToNext} XP`],
-    ]);
+  _startClearAnimation(pre, earnedXp, lvlRes, stageStats) {
+    this._stopClearAnimation();
+    const rate = Math.max(46, earnedXp / 1.45);
+    this.clearAnim = {
+      time: 0,
+      done: false,
+      stageStats,
+      lvlRes,
+      remainingXp: earnedXp,
+      rate,
+      tickCooldown: 0,
+      celebrateTimer: 0,
+      levelsAnimated: 0,
+      display: { ...pre },
+      particles: [],
+      boostLabels: new Set(),
+      boostClearTimer: 0,
+      lastStatsKey: "",
+    };
+
+    this.dom.clearXpPanel.onclick = () => {
+      if (this.clearAnim && !this.clearAnim.done) {
+        this._finishClearAnimation();
+      }
+    };
+
+    this._syncClearUiFromAnim();
+    this._renderClearHero();
+  }
+
+  _stopClearAnimation() {
+    this.clearAnim = null;
+  }
+
+  _spawnLevelUpSparkles(anim) {
+    for (let i = 0; i < 16; i += 1) {
+      const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.3;
+      const spd = 16 + Math.random() * 22;
+      anim.particles.push({
+        x: 16 + (Math.random() - 0.5) * 6,
+        y: 15 + (Math.random() - 0.5) * 6,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 14,
+        life: 0.65 + Math.random() * 0.35,
+        maxLife: 1.0,
+        color: i % 2 === 0 ? "#ffe680" : "#7be6b4",
+      });
+    }
+  }
+
+  _finishClearAnimation() {
+    const anim = this.clearAnim;
+    if (!anim || anim.done) return;
+    anim.done = true;
+    anim.remainingXp = 0;
+    anim.celebrateTimer = 0;
+    anim.display = {
+      level: this.questState.level,
+      xp: this.questState.xp,
+      xpToNext: this.questState.xpToNext,
+      hp: this.questState.hp,
+      maxHp: this.questState.maxHp,
+      attack: this.questState.attack,
+      defense: this.questState.defense,
+      potions: this.questState.potions,
+      acorns: this.questState.acorns,
+    };
+
+    if (anim.lvlRes.levelsGained > 0) {
+      if (anim.levelsAnimated < anim.lvlRes.levelsGained) {
+        this.sfx.playLevelUp();
+        this._spawnLevelUpSparkles(anim);
+        anim.celebrateTimer = 0.7;
+        anim.boostLabels = new Set(["Level", "Health", "Attack", "Defense"]);
+        anim.boostClearTimer = 0.9;
+      }
+      anim.levelsAnimated = anim.lvlRes.levelsGained;
+      this.dom.clearLevelupChip.textContent = `⭐ LEVEL UP! Lv.${this.questState.level}`;
+      this.dom.clearLevelupChip.classList.remove("hidden");
+      this.dom.levelupBanner.textContent =
+        `⭐ LEVEL UP! Reached Lv.${this.questState.level} (+${anim.lvlRes.hpGained} Max HP, +${anim.lvlRes.atkGained} ATK, +${anim.lvlRes.defGained} DEF · Restored to Full Health!)`;
+      this.dom.levelupBanner.classList.remove("hidden");
+    }
+
+    this._syncClearUiFromAnim();
+  }
+
+  _updateClearAnimation(dt) {
+    const anim = this.clearAnim;
+    if (!anim) return;
+    anim.time += dt;
+
+    // Update celebration sparkle particles
+    const nextParticles = [];
+    for (const p of anim.particles) {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 28 * dt;
+      if (p.life > 0) nextParticles.push(p);
+    }
+    anim.particles = nextParticles;
+
+    if (anim.boostClearTimer > 0) {
+      anim.boostClearTimer = Math.max(0, anim.boostClearTimer - dt);
+      if (anim.boostClearTimer === 0 && anim.boostLabels.size > 0) {
+        anim.boostLabels = new Set();
+        anim.lastStatsKey = "";
+        this._renderClearStats(anim.stageStats, anim.display);
+      }
+    }
+
+    if (anim.celebrateTimer > 0) {
+      anim.celebrateTimer = Math.max(0, anim.celebrateTimer - dt);
+      this.dom.clearXpFill.classList.toggle("clear-xp-fill--flash", anim.celebrateTimer > 0.2);
+      if (anim.celebrateTimer === 0) {
+        this.dom.clearXpFill.classList.remove("clear-xp-fill--flash");
+        if (anim.done) this._syncClearUiFromAnim();
+      }
+      return;
+    }
+
+    if (anim.done) return;
+
+    if (anim.remainingXp <= 0) {
+      this._finishClearAnimation();
+      return;
+    }
+
+    const d = anim.display;
+    const step = Math.min(anim.remainingXp, anim.rate * dt);
+    const needed = d.xpToNext - d.xp;
+
+    if (step >= needed) {
+      // Bar hits 100% -> Trigger animated Level-Up!
+      anim.remainingXp = Math.max(0, anim.remainingXp - needed);
+      d.xp = 0;
+      d.level += 1;
+      d.xpToNext = xpForLevel(d.level);
+      d.maxHp += 6;
+      d.hp = d.maxHp;
+      d.attack += 2;
+      d.defense += 1;
+      anim.levelsAnimated += 1;
+      anim.celebrateTimer = 0.72;
+      anim.boostLabels = new Set(["Level", "Health", "Attack", "Defense"]);
+      anim.boostClearTimer = 0.85;
+
+      this.sfx.playLevelUp();
+      this._spawnLevelUpSparkles(anim);
+      this.dom.clearXpFill.classList.add("clear-xp-fill--flash");
+      this.dom.clearLevelupChip.textContent = `⭐ LEVEL UP! Lv.${d.level}`;
+      this.dom.clearLevelupChip.classList.remove("hidden");
+      this.dom.levelupBanner.textContent =
+        `⭐ LEVEL UP! Reached Lv.${d.level} (+${anim.levelsAnimated * 6} Max HP, +${anim.levelsAnimated * 2} ATK, +${anim.levelsAnimated} DEF · Restored to Full Health!)`;
+      this.dom.levelupBanner.classList.remove("hidden");
+      this._syncClearUiFromAnim(true);
+    } else {
+      anim.remainingXp -= step;
+      d.xp += step;
+      anim.tickCooldown -= dt;
+      if (anim.tickCooldown <= 0) {
+        anim.tickCooldown = 0.085;
+        this.sfx.playXpTick();
+      }
+      this._syncClearUiFromAnim(false);
+    }
+  }
+
+  _syncClearUiFromAnim(flashFull = false) {
+    const anim = this.clearAnim;
+    if (!anim) return;
+    const d = anim.display;
+    const xpRounded = Math.floor(d.xp);
+    const poolRounded = Math.ceil(anim.remainingXp);
+    const pct = flashFull
+      ? 100
+      : Math.max(0, Math.min(100, (d.xp / Math.max(1, d.xpToNext)) * 100));
+
+    this.dom.clearHeroLevel.textContent = `🐿️ ${this.questState.heroName} · Lv.${d.level}`;
+    this.dom.clearXpPool.textContent =
+      poolRounded > 0 ? `+${poolRounded} Stage XP` : `+${anim.stageStats.xpEarned} XP Banked`;
+    this.dom.clearXpFill.style.width = `${pct.toFixed(1)}%`;
+    this.dom.clearXpCaption.textContent = `${xpRounded} / ${d.xpToNext} XP`;
+    this.dom.clearXpStatus.textContent = anim.celebrateTimer > 0
+      ? "Level Up! Full HP Restored!"
+      : anim.done
+        ? "Choose your blessing below!"
+        : "Tallying XP… (click to skip)";
+
+    const statsKey = `${d.level}|${d.hp}/${d.maxHp}|${d.attack}|${d.defense}|${d.potions}|${d.acorns}|${xpRounded}/${d.xpToNext}|${[...anim.boostLabels].join(",")}`;
+    if (statsKey !== anim.lastStatsKey) {
+      anim.lastStatsKey = statsKey;
+      this._renderClearStats(anim.stageStats, d, anim.boostLabels);
+    }
+  }
+
+  _renderClearHero() {
+    const anim = this.clearAnim;
+    const canvas = this.dom.clearHeroCanvas;
+    if (!anim || !canvas) return;
+    const ctx = canvas.getContext("2d");
+    const scale = 4;
+    const pw = Math.floor(canvas.width / scale);
+    const ph = Math.floor(canvas.height / scale);
+
+    ctx.save();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = false;
+
+    // Subtle sunlit golden pedestal aura behind Pip
+    const celebrating = anim.celebrateTimer > 0;
+    const cx = canvas.width / 2;
+    const cy = canvas.height * 0.56;
+    const aura = ctx.createRadialGradient(
+      cx,
+      cy,
+      6,
+      cx,
+      cy,
+      celebrating ? 52 : 36,
+    );
+    aura.addColorStop(
+      0,
+      celebrating ? "rgba(255, 238, 130, 0.55)" : "rgba(123, 230, 180, 0.24)",
+    );
+    aura.addColorStop(1, "rgba(255, 238, 130, 0)");
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.scale(scale, scale);
+
+    // Mossy stone pedestal
+    ctx.fillStyle = "#1f1610";
+    ctx.fillRect(6, ph - 5, pw - 12, 4);
+    ctx.fillStyle = "#52c25e";
+    ctx.fillRect(7, ph - 4, pw - 14, 2);
+    ctx.fillStyle = "#90f088";
+    ctx.fillRect(7, ph - 4, pw - 14, 1);
+
+    // Hero pose: joyful leap on Level-Up, lively cheerful bounce during XP tally!
+    let hopY = 0;
+    let action = "idle";
+    if (celebrating) {
+      hopY = Math.round(Math.sin((anim.celebrateTimer / 0.72) * Math.PI) * 6);
+      action = "jump";
+    } else if (!anim.done) {
+      hopY = Math.abs(Math.sin(anim.time * 10)) > 0.65 ? 1 : 0;
+      action = "walk";
+    }
+
+    const blooms = [];
+    drawHeroSprite(
+      ctx,
+      Math.floor(pw / 2),
+      ph - 4 - hopY,
+      {
+        facing: 1,
+        action,
+        actionProgress: 0,
+        invulnTimer: 0,
+      },
+      anim.time,
+      blooms,
+    );
+
+    // Pixel sparkles bursting around Pip on Level-Up!
+    for (const p of anim.particles) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.maxLife));
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+    }
+
+    ctx.restore();
+  }
+
+  _renderClearStats(stageStats, snapshot = this.questState, boostedLabels = null) {
+    const s = snapshot;
+    this._renderStatTiles(
+      this.dom.clearStatsGrid,
+      [
+        ["Level", `Lv.${s.level}`],
+        ["Health", `${s.hp} / ${s.maxHp}`],
+        ["Attack", `${s.attack}`],
+        ["Defense", `${s.defense}`],
+        ["Potions", `×${s.potions}`],
+        ["Acorns", `${s.acorns}`],
+        ["Foes Beaten", `${stageStats.enemiesDefeated}`],
+        ["Next Level", `${Math.floor(s.xp)}/${s.xpToNext} XP`],
+      ],
+      boostedLabels,
+    );
   }
 
   _renderPerkChoices(stageStats) {
     this.dom.perkChoices.innerHTML = "";
-    for (const perk of this.stagePerks) {
+    this.stagePerks.forEach((perk, index) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "perk-card";
+      btn.className = "perk-card perk-card--enter";
+      btn.style.animationDelay = `${index * 90}ms`;
       const title = document.createElement("span");
       title.className = "perk-card__title";
       title.textContent = `${perk.icon} ${perk.name}`;
@@ -489,6 +804,10 @@ class SquirrelQuestApp {
 
       btn.addEventListener("click", () => {
         if (this.perkChosen) return;
+        // If XP tally is still animating, snap cleanly to final post-level-up stats first
+        if (this.clearAnim && !this.clearAnim.done) {
+          this._finishClearAnimation();
+        }
         this.perkChosen = true;
         applyRoguelikePerk(this.questState, perk.id);
         saveQuest(this.questState);
@@ -499,7 +818,23 @@ class SquirrelQuestApp {
           el.disabled = true;
         }
 
-        this._renderClearStats(stageStats);
+        if (this.clearAnim) {
+          this.clearAnim.display = {
+            ...this.clearAnim.display,
+            hp: this.questState.hp,
+            maxHp: this.questState.maxHp,
+            attack: this.questState.attack,
+            defense: this.questState.defense,
+            potions: this.questState.potions,
+          };
+          this.clearAnim.boostLabels = new Set(["Health", "Attack", "Defense", "Potions"]);
+          this.clearAnim.boostClearTimer = 0.75;
+        }
+        this._renderClearStats(
+          stageStats,
+          this.questState,
+          new Set(["Health", "Attack", "Defense", "Potions"]),
+        );
         this.dom.btnStageContinue.disabled = false;
         this.dom.clearNextNote.textContent =
           `Blessed with ${perk.name}! Click Continue to enter a fresh procedural Grassland run (Stage 2 coming next!).`;
@@ -507,7 +842,7 @@ class SquirrelQuestApp {
       });
 
       this.dom.perkChoices.appendChild(btn);
-    }
+    });
   }
 
   _handleHeroDefeated(stageStats) {
@@ -536,6 +871,10 @@ class SquirrelQuestApp {
     } else if (this.mode === "playing") {
       this.gameScene.update(dt);
       this.gameScene.render();
+      if (this.clearAnim) {
+        this._updateClearAnimation(dt);
+        this._renderClearHero();
+      }
     }
 
     requestAnimationFrame((t) => this._loop(t));

@@ -35,6 +35,12 @@ export const MUSIC_THEMES = [
     mood: "Glorious & Intense",
     description: "Heroic, high-energy duel with soaring brass fanfares, galloping strings, pounding timpani, and snare.",
   },
+  {
+    id: "intermission",
+    label: "Between Stages — Campfire Tally",
+    mood: "Simple & Rewarding",
+    description: "Gentle, stage-independent rest melody with warm harp arpeggios and soft bell chimes.",
+  },
 ];
 
 const VALID_THEME_IDS = new Set(MUSIC_THEMES.map((t) => t.id));
@@ -343,6 +349,30 @@ const BOSS_PADS = {
   56: ["B2", "Fs3", "Ds4"],
 };
 
+/* ==================== THEME 5: BETWEEN-STAGES CAMPFIRE TALLY ==================== */
+
+// 32 calm, simple quarter/eighth steps (~0.28s each) in warm C Major / A Minor (stage-independent!)
+const INTERMISSION_LEAD = [
+  "E5", null, "G5", null, "C6", null, "B5", null,
+  "A5", null, "G5", null, "E5", null, null, null,
+  "F5", null, "A5", null, "G5", null, "E5", null,
+  "D5", null, "E5", null, "C5", null, null, null,
+];
+
+const INTERMISSION_HARP = [
+  "C4", "E4", "G4", "E4", "C4", "E4", "G4", "E4",
+  "A3", "C4", "E4", "C4", "A3", "C4", "E4", "C4",
+  "F3", "A3", "C4", "A3", "G3", "B3", "D4", "B3",
+  "G3", "B3", "D4", "G4", "C4", "E4", "G4", null,
+];
+
+const INTERMISSION_BASS = [
+  "C3", null, null, null, "G2", null, null, null,
+  "A2", null, null, null, "E2", null, null, null,
+  "F2", null, null, null, "G2", null, null, null,
+  "G2", null, null, null, "C3", null, null, null,
+];
+
 export class QuestMusic {
   constructor() {
     this.ctx = null;
@@ -354,6 +384,7 @@ export class QuestMusic {
     this.shakerBuffer = null;
 
     this.enabled = false;
+    this.silent = false; // temporary silence cue (e.g. after Stage Boss defeat until entering portal)
     this.volume = 0.24;
     this.theme = "title"; // any id from MUSIC_THEMES
     this.isRunning = false;
@@ -366,7 +397,7 @@ export class QuestMusic {
         if (document.hidden) {
           this._stopScheduler();
           this._setWindLevel(0.0001);
-        } else if (this.enabled && this.ctx) {
+        } else if (this.enabled && !this.silent && this.ctx) {
           this._startScheduler();
           this._syncThemeAmbience();
         }
@@ -385,10 +416,33 @@ export class QuestMusic {
     }
   }
 
+  setSilent(silent) {
+    const next = Boolean(silent);
+    if (this.silent === next) return;
+    this.silent = next;
+    if (this.masterGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(
+        this.enabled && !this.silent ? Math.max(0.0001, this.volume) : 0.0001,
+        now,
+        0.06,
+      );
+    }
+    this._syncThemeAmbience();
+    if (this.silent) {
+      this._stopScheduler();
+    } else if (this.enabled && this.ctx) {
+      this.stepIndex = 0;
+      this.nextStepTime = this.ctx.currentTime + 0.08;
+      this._startScheduler();
+    }
+  }
+
   setVolume(normalized) {
     const clamped = Math.max(0, Math.min(1, Number(normalized) || 0));
     this.volume = clamped * 0.36;
-    if (this.masterGain && this.ctx && this.enabled) {
+    if (this.masterGain && this.ctx && this.enabled && !this.silent) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setTargetAtTime(Math.max(0.0001, this.volume), now, 0.05);
@@ -400,12 +454,16 @@ export class QuestMusic {
     if (this.masterGain && this.ctx) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(this.enabled ? Math.max(0.0001, this.volume) : 0.0001, now, 0.14);
+      this.masterGain.gain.setTargetAtTime(
+        this.enabled && !this.silent ? Math.max(0.0001, this.volume) : 0.0001,
+        now,
+        0.14,
+      );
     }
     this._syncThemeAmbience();
-    if (this.enabled && this.ctx) {
+    if (this.enabled && !this.silent && this.ctx) {
       this._startScheduler();
-    } else if (!this.enabled) {
+    } else {
       this._stopScheduler();
     }
   }
@@ -418,12 +476,15 @@ export class QuestMusic {
       ctx.resume().catch(() => {});
     }
     this._syncThemeAmbience();
-    this._startScheduler();
+    if (!this.silent) {
+      this._startScheduler();
+    }
   }
 
   _themeFilterCutoff() {
     if (this.theme === "grassland") return 3600;
     if (this.theme === "boss") return 3500;
+    if (this.theme === "intermission") return 2600;
     if (this.theme === "miniboss") return 1350;
     return 2100;
   }
@@ -434,13 +495,14 @@ export class QuestMusic {
     if (this.filter) {
       this.filter.frequency.setTargetAtTime(this._themeFilterCutoff(), now, 0.2);
     }
-    const windLevel = !this.enabled
-      ? 0.0001
-      : this.theme === "grassland"
-        ? 0.018
-        : this.theme === "miniboss" || this.theme === "boss"
-          ? 0.0001
-          : 0.055;
+    const windLevel =
+      !this.enabled || this.silent
+        ? 0.0001
+        : this.theme === "grassland"
+          ? 0.018
+          : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
+            ? 0.0001
+            : 0.055;
     this._setWindLevel(windLevel);
   }
 
@@ -458,7 +520,8 @@ export class QuestMusic {
     this.filter.Q.value = 0.5;
 
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.enabled ? Math.max(0.0001, this.volume) : 0.0001;
+    this.masterGain.gain.value =
+      this.enabled && !this.silent ? Math.max(0.0001, this.volume) : 0.0001;
 
     this.filter.connect(this.masterGain);
     this.masterGain.connect(this.ctx.destination);
@@ -533,7 +596,7 @@ export class QuestMusic {
   }
 
   _startScheduler() {
-    if (this.isRunning || !this.ctx || !this.enabled) return;
+    if (this.isRunning || !this.ctx || !this.enabled || this.silent) return;
     this.isRunning = true;
     this.nextStepTime = Math.max(this.ctx.currentTime + 0.06, this.nextStepTime || 0);
     this.timerId = setInterval(() => this._scheduleAhead(), 45);
@@ -548,7 +611,7 @@ export class QuestMusic {
   }
 
   _scheduleAhead() {
-    if (!this.ctx || !this.enabled) return;
+    if (!this.ctx || !this.enabled || this.silent) return;
     if (this.ctx.state === "suspended") return;
 
     const stepDuration =
@@ -558,7 +621,9 @@ export class QuestMusic {
           ? 0.225
           : this.theme === "boss"
             ? 0.155
-            : 0.44;
+            : this.theme === "intermission"
+              ? 0.28
+              : 0.44;
     const loopLen =
       this.theme === "grassland"
         ? GRASS_LEAD.length
@@ -566,7 +631,9 @@ export class QuestMusic {
           ? MINIBOSS_LEAD.length
           : this.theme === "boss"
             ? BOSS_LEAD.length
-            : TITLE_FLUTE.length;
+            : this.theme === "intermission"
+              ? INTERMISSION_LEAD.length
+              : TITLE_FLUTE.length;
 
     while (this.nextStepTime < this.ctx.currentTime + 0.18) {
       if (this.theme === "grassland") {
@@ -575,12 +642,65 @@ export class QuestMusic {
         this._scheduleMinibossStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "boss") {
         this._scheduleBossStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
+      } else if (this.theme === "intermission") {
+        this._scheduleIntermissionStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else {
         this._scheduleTitleStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       }
       this.stepIndex = (this.stepIndex + 1) % loopLen;
       this.nextStepTime += stepDuration;
     }
+  }
+
+  _scheduleIntermissionStep(idx, time, dur) {
+    const lead = INTERMISSION_LEAD[idx];
+    if (lead && NOTE_FREQ[lead]) {
+      this._playBellChime(NOTE_FREQ[lead], time, dur * 2.5, 0.14);
+    }
+
+    const harp = INTERMISSION_HARP[idx];
+    if (harp && NOTE_FREQ[harp]) {
+      this._playPluck(NOTE_FREQ[harp], time, dur * 1.45, "sine", 0.095);
+    }
+
+    const bass = INTERMISSION_BASS[idx];
+    if (bass && NOTE_FREQ[bass]) {
+      this._playPluck(NOTE_FREQ[bass], time, dur * 3.4, "triangle", 0.15);
+    }
+  }
+
+  _playBellChime(freq, startTime, duration, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain1 = ctx.createGain();
+    const gain2 = ctx.createGain();
+
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(freq, startTime);
+
+    osc2.type = "triangle";
+    osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+    gain1.gain.setValueAtTime(0.0001, startTime);
+    gain1.gain.linearRampToValueAtTime(peakGain, startTime + 0.014);
+    gain1.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    gain2.gain.setValueAtTime(0.0001, startTime);
+    gain2.gain.linearRampToValueAtTime(peakGain * 0.22, startTime + 0.01);
+    gain2.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.45);
+
+    osc1.connect(gain1);
+    osc2.connect(gain2);
+    gain1.connect(this.filter);
+    gain2.connect(this.filter);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc1.stop(startTime + duration + 0.04);
+    osc2.stop(startTime + duration + 0.04);
   }
 
   _scheduleBossStep(idx, time, dur) {
