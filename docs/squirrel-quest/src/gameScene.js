@@ -192,8 +192,9 @@ export class GrasslandGameScene {
     const miniboss = this.stage.enemies.find((e) => e.isMiniboss);
     const boss = this.stage.enemies.find((e) => e.isBoss);
     let activeBoss = null;
-    if (boss && boss.active && !boss.defeated) {
+    if (boss && boss.active && !boss.defeated && !boss.dying) {
       activeBoss = {
+        kind: "boss",
         name: boss.name,
         hp: boss.hp,
         maxHp: boss.maxHp,
@@ -206,8 +207,9 @@ export class GrasslandGameScene {
                 ? "ATTACK"
                 : "BOSS",
       };
-    } else if (miniboss && miniboss.active && !miniboss.defeated) {
+    } else if (miniboss && miniboss.active && !miniboss.defeated && !miniboss.dying) {
       activeBoss = {
+        kind: "miniboss",
         name: miniboss.name,
         hp: miniboss.hp,
         maxHp: miniboss.maxHp,

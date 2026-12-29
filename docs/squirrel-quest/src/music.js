@@ -11,29 +11,55 @@
  * - "grassland": Wide-open sunlit daytime adventure theme (Octopath Flatlands /
  *                Zelda Overworld spirit — soaring heroic melody, warm acoustic
  *                lute/harp accompaniment, walking bass, and gentle travel pulse)
+ * - "miniboss": Ominous ancient-temple battle theme in D Phrygian / Harmonic Minor
+ *               (brooding low pedal bass, dark brass/organ pads, mechanical ticking
+ *               arpeggio, haunting minor lead, and war-drum heartbeat)
  */
 
 const NOTE_FREQ = {
+  A1: 55.0,
+  Bb1: 58.27,
+  C2: 65.41,
+  Cs2: 69.3,
+  D2: 73.42,
+  Eb2: 77.78,
+  E2: 82.41,
+  F2: 87.31,
   G2: 98.0,
+  Ab2: 103.83,
   A2: 110.0,
+  Bb2: 116.54,
   B2: 123.47,
   C3: 130.81,
+  Cs3: 138.59,
   D3: 146.83,
+  Eb3: 155.56,
   E3: 164.81,
+  F3: 174.61,
   Fs3: 185.0,
   G3: 196.0,
+  Ab3: 207.65,
   A3: 220.0,
+  Bb3: 233.08,
   B3: 246.94,
   C4: 261.63,
+  Cs4: 277.18,
   D4: 293.66,
+  Eb4: 311.13,
   E4: 329.63,
+  F4: 349.23,
   Fs4: 369.99,
   G4: 392.0,
+  Ab4: 415.3,
   A4: 440.0,
+  Bb4: 466.16,
   B4: 493.88,
   C5: 523.25,
+  Cs5: 554.37,
   D5: 587.33,
+  Eb5: 622.25,
   E5: 659.25,
+  F5: 698.46,
   Fs5: 739.99,
   G5: 783.99,
   A5: 880.0,
@@ -158,6 +184,66 @@ const GRASS_BASS = [
   "G2", null, "D3", null, "G2", null, null, null,
 ];
 
+/* ==================== THEME 3: OMINOUS MINIBOSS (LOST ROBOT) ==================== */
+
+// 64 tense eighth-notes (~0.175s each) in D Phrygian / D Harmonic Minor
+const MINIBOSS_LEAD = [
+  // Bars 1-2: Stalking shadows in the Stone Temple (Dm -> Eb)
+  "D4", null, null, "F4", "Eb4", null, "D4", null,
+  "Eb4", null, "G4", null, "F4", "Eb4", "D4", null,
+
+  // Bars 3-4: Rising mechanical dread (Gm -> A7b9)
+  "G4", null, null, "Bb4", "A4", null, "G4", null,
+  "A4", null, "Cs5", null, "Bb4", "A4", "G4", "F4",
+
+  // Bars 5-6: High ominous confrontation (Dm -> Bb -> Ab dim)
+  "D5", null, "C5", "Bb4", "A4", null, "F4", null,
+  "Bb4", null, "D5", null, "Ab4", null, "G4", null,
+
+  // Bars 7-8: Phrygian cadence pulling back into the loop (Eb -> A7)
+  "Eb5", null, "D5", "C5", "Bb4", null, "G4", null,
+  "A4", null, "Bb4", "A4", "Cs5", null, "A4", null,
+];
+
+const MINIBOSS_ARP = [
+  "D4", "A3", "F4", "A3", "D4", "A3", "Eb4", "A3",
+  "Eb4", "Bb3", "G4", "Bb3", "Eb4", "Bb3", "D4", "A3",
+
+  "G4", "D4", "Bb4", "D4", "G4", "D4", "F4", "D4",
+  "A4", "E4", "Cs5", "E4", "A4", "E4", "G4", "E4",
+
+  "D4", "A3", "F4", "A3", "D4", "F4", "A4", "F4",
+  "Bb3", "F3", "D4", "F3", "Ab3", "D4", "G3", "D4",
+
+  "Eb4", "Bb3", "G4", "Bb3", "Eb4", "G4", "Bb4", "G4",
+  "A3", "E4", "Cs4", "G4", "A3", "Cs4", "E4", "G4",
+];
+
+const MINIBOSS_BASS = [
+  "D2", null, null, "D2", "F2", null, "D2", null,
+  "Eb2", null, null, "Eb2", "D2", null, "A1", null,
+
+  "G2", null, null, "G2", "Bb2", null, "G2", null,
+  "A2", null, null, "E2", "A2", null, "Cs2", null,
+
+  "D2", null, "D3", "D2", "F2", null, "A2", null,
+  "Bb1", null, "Bb2", "Bb1", "Ab2", null, "G2", null,
+
+  "Eb2", null, null, "Eb2", "G2", null, "Eb2", null,
+  "A2", null, "A2", null, "Cs2", null, "A1", null,
+];
+
+const MINIBOSS_PADS = {
+  0: ["D3", "A3", "F4"],
+  8: ["Eb3", "Bb3", "G4"],
+  16: ["G3", "Bb3", "D4"],
+  24: ["A2", "E3", "Cs4"],
+  32: ["D3", "F3", "A3"],
+  40: ["Bb2", "F3", "D4"],
+  48: ["Eb3", "G3", "Bb3"],
+  56: ["A2", "Cs3", "G3"],
+};
+
 export class QuestMusic {
   constructor() {
     this.ctx = null;
@@ -169,7 +255,7 @@ export class QuestMusic {
     this.shakerBuffer = null;
 
     this.enabled = false;
-    this.theme = "title"; // "title" | "grassland"
+    this.theme = "title"; // "title" | "grassland" | "miniboss"
     this.isRunning = false;
     this.stepIndex = 0;
     this.nextStepTime = 0;
@@ -189,7 +275,8 @@ export class QuestMusic {
   }
 
   setTheme(theme) {
-    const next = theme === "grassland" ? "grassland" : "title";
+    const next =
+      theme === "grassland" || theme === "miniboss" ? theme : "title";
     if (this.theme === next) return;
     this.theme = next;
     this.stepIndex = 0;
@@ -228,19 +315,19 @@ export class QuestMusic {
   _syncThemeAmbience() {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    // Title uses misty forest breeze + warm lowpass; Grassland opens the sky brighter!
+    // Title: misty forest lowpass; Grassland: bright open sky; Miniboss: heavy brooding stone chamber
     if (this.filter) {
-      this.filter.frequency.setTargetAtTime(
-        this.theme === "grassland" ? 3600 : 2100,
-        now,
-        0.2,
-      );
+      const cutoff =
+        this.theme === "grassland" ? 3600 : this.theme === "miniboss" ? 2300 : 2100;
+      this.filter.frequency.setTargetAtTime(cutoff, now, 0.2);
     }
     const windLevel = !this.enabled
       ? 0.0001
       : this.theme === "grassland"
         ? 0.018
-        : 0.055;
+        : this.theme === "miniboss"
+          ? 0.0001
+          : 0.055;
     this._setWindLevel(windLevel);
   }
 
@@ -254,7 +341,8 @@ export class QuestMusic {
 
     this.filter = this.ctx.createBiquadFilter();
     this.filter.type = "lowpass";
-    this.filter.frequency.value = this.theme === "grassland" ? 3600 : 2100;
+    this.filter.frequency.value =
+      this.theme === "grassland" ? 3600 : this.theme === "miniboss" ? 2300 : 2100;
     this.filter.Q.value = 0.5;
 
     this.masterGain = this.ctx.createGain();
@@ -351,12 +439,20 @@ export class QuestMusic {
     if (!this.ctx || !this.enabled) return;
     if (this.ctx.state === "suspended") return;
 
-    const stepDuration = this.theme === "grassland" ? 0.21 : 0.44;
-    const loopLen = this.theme === "grassland" ? GRASS_LEAD.length : TITLE_FLUTE.length;
+    const stepDuration =
+      this.theme === "grassland" ? 0.21 : this.theme === "miniboss" ? 0.175 : 0.44;
+    const loopLen =
+      this.theme === "grassland"
+        ? GRASS_LEAD.length
+        : this.theme === "miniboss"
+          ? MINIBOSS_LEAD.length
+          : TITLE_FLUTE.length;
 
     while (this.nextStepTime < this.ctx.currentTime + 0.18) {
       if (this.theme === "grassland") {
         this._scheduleGrasslandStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
+      } else if (this.theme === "miniboss") {
+        this._scheduleMinibossStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else {
         this._scheduleTitleStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       }
@@ -411,6 +507,132 @@ export class QuestMusic {
     if (idx % 2 === 1) {
       this._playShaker(time, idx % 4 === 3 ? 0.045 : 0.025);
     }
+  }
+
+  _scheduleMinibossStep(idx, time, dur) {
+    // 1. Brooding stone-chamber organ/brass chords
+    const chord = MINIBOSS_PADS[idx];
+    if (chord) {
+      for (const note of chord) {
+        if (NOTE_FREQ[note]) {
+          this._playPadVoice(NOTE_FREQ[note], time, dur * 8.1, 0.062);
+        }
+      }
+    }
+
+    // 2. Haunting D Phrygian / Harmonic Minor battle melody
+    const lead = MINIBOSS_LEAD[idx];
+    if (lead && NOTE_FREQ[lead]) {
+      this._playOminousLead(NOTE_FREQ[lead], time, dur * 2.35, 0.18);
+    }
+
+    // 3. Tense mechanical clockwork arpeggio (evokes the sputtering Lost Robot)
+    const arp = MINIBOSS_ARP[idx];
+    if (arp && NOTE_FREQ[arp]) {
+      this._playPluck(NOTE_FREQ[arp], time, dur * 0.72, "square", 0.036);
+    }
+
+    // 4. Heavy brooding low bass pedal
+    const bass = MINIBOSS_BASS[idx];
+    if (bass && NOTE_FREQ[bass]) {
+      this._playOminousBass(NOTE_FREQ[bass], time, dur * 2.1, 0.22);
+    }
+
+    // 5. Ominous war-drum heartbeat + subtle metallic tick
+    const beat = idx % 8;
+    if (beat === 0 || beat === 3 || beat === 6) {
+      this._playLowDrum(time, beat === 0 ? 0.24 : 0.14, beat === 0 ? 108 : 88);
+    }
+    if (idx % 2 === 1) {
+      this._playShaker(time, beat === 5 ? 0.036 : 0.018);
+    }
+  }
+
+  _playOminousLead(freq, startTime, duration, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    // Dark reed/brass sawtooth + shadowed triangle slightly detuned through a warm lowpass
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const voiceFilter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc1.type = "sawtooth";
+    osc1.frequency.setValueAtTime(freq, startTime);
+    osc1.detune.setValueAtTime(-5, startTime);
+
+    osc2.type = "triangle";
+    osc2.frequency.setValueAtTime(freq * 0.5, startTime);
+    osc2.detune.setValueAtTime(4, startTime);
+
+    voiceFilter.type = "lowpass";
+    voiceFilter.frequency.setValueAtTime(Math.min(1650, freq * 2.8), startTime);
+    voiceFilter.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.4), startTime + duration);
+    voiceFilter.Q.value = 1.4;
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc1.connect(voiceFilter);
+    osc2.connect(voiceFilter);
+    voiceFilter.connect(gain);
+    gain.connect(this.filter);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc1.stop(startTime + duration + 0.05);
+    osc2.stop(startTime + duration + 0.05);
+  }
+
+  _playOminousBass(freq, startTime, duration, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    const osc = ctx.createOscillator();
+    const bassFilter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    bassFilter.type = "lowpass";
+    bassFilter.frequency.setValueAtTime(440, startTime);
+    bassFilter.Q.value = 1.2;
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(bassFilter);
+    bassFilter.connect(gain);
+    gain.connect(this.filter);
+
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.05);
+  }
+
+  _playLowDrum(startTime, peakGain, startHz = 104) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(startHz, startTime);
+    osc.frequency.exponentialRampToValueAtTime(44, startTime + 0.16);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.22);
+
+    osc.connect(gain);
+    gain.connect(this.filter);
+
+    osc.start(startTime);
+    osc.stop(startTime + 0.25);
   }
 
   _playSunlitLead(freq, startTime, duration, peakGain) {

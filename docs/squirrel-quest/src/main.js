@@ -391,7 +391,7 @@ class SquirrelQuestApp {
     // Bow cooldown indicator
     this.dom.bowCdOverlay.style.width = `${Math.round(info.bowCooldownPct * 100)}%`;
 
-    // Boss / Miniboss banner
+    // Boss / Miniboss banner & dynamic music theme switch
     if (info.activeBoss) {
       this.dom.bossBanner.classList.remove("hidden");
       this.dom.bossName.textContent = info.activeBoss.name;
@@ -400,6 +400,12 @@ class SquirrelQuestApp {
       this.dom.bossHpFill.style.width = `${Math.max(0, Math.min(100, (info.activeBoss.hp / Math.max(1, info.activeBoss.maxHp)) * 100))}%`;
     } else {
       this.dom.bossBanner.classList.add("hidden");
+    }
+
+    if (this.mode === "playing") {
+      const targetTheme =
+        info.activeBoss && info.activeBoss.kind === "miniboss" ? "miniboss" : "grassland";
+      this.music.setTheme(targetTheme);
     }
   }
 

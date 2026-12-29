@@ -27,6 +27,7 @@ import {
   loadSavedQuest,
   saveQuest,
 } from "../src/storage.js";
+import { QuestMusic } from "../src/music.js";
 
 function createMemoryStorage() {
   const store = new Map();
@@ -157,4 +158,24 @@ test("sanitizes corrupted save data and handles throwing storage gracefully", ()
   assert.equal(loadSavedQuest(brokenStorage), null);
   assert.equal(saveQuest(createInitialQuestState(), brokenStorage), false);
   assert.equal(clearSavedQuest(brokenStorage), false);
+});
+
+test("QuestMusic supports switching cleanly between title, grassland, and miniboss themes", () => {
+  const music = new QuestMusic();
+  assert.equal(music.enabled, false);
+  assert.equal(music.theme, "title");
+
+  music.setTheme("grassland");
+  assert.equal(music.theme, "grassland");
+
+  music.stepIndex = 12;
+  music.setTheme("miniboss");
+  assert.equal(music.theme, "miniboss");
+  assert.equal(music.stepIndex, 0);
+
+  music.setTheme("grassland");
+  assert.equal(music.theme, "grassland");
+
+  music.setTheme("unknown_theme");
+  assert.equal(music.theme, "title");
 });
