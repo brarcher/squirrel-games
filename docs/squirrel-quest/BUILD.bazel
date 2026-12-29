@@ -5,8 +5,13 @@
 load("//tools:web.bzl", "node_test", "web_bundle")
 
 JS_SRCS = [
+    "src/audio.js",
+    "src/constants.js",
+    "src/gameScene.js",
+    "src/levelGen.js",
     "src/main.js",
     "src/music.js",
+    "src/sprites.js",
     "src/state.js",
     "src/storage.js",
     "src/titleScene.js",
@@ -32,6 +37,14 @@ web_bundle(
 node_test(
     name = "state_test",
     entry = "test/state.test.mjs",
+    data = [
+        "//docs:package.json",
+    ] + JS_SRCS,
+)
+
+node_test(
+    name = "levelgen_test",
+    entry = "test/levelGen.test.mjs",
     data = [
         "//docs:package.json",
     ] + JS_SRCS,

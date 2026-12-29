@@ -20,6 +20,7 @@
   --crimson-bot: #8c2b38;
   --ivory: #fffaf0;
   --ivory-soft: #d7e2ee;
+  --cyan: #5ce6ff;
   --font-rpg: "Georgia", "Palatino Linotype", "Book Antiqua", "Trebuchet MS", serif;
   --font-ui: "Trebuchet MS", "Verdana", system-ui, -apple-system, sans-serif;
 }
@@ -46,7 +47,7 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 14px;
+  padding: 12px;
 }
 
 .screen {
@@ -59,7 +60,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .hidden {
@@ -68,7 +69,8 @@ body {
 
 /* ---------- HD-2D RPG TITLE SCREEN ---------- */
 
-.title-card {
+.title-card,
+.game-frame {
   position: relative;
   width: 100%;
   max-width: 900px;
@@ -83,7 +85,8 @@ body {
   overflow: hidden;
 }
 
-.title-canvas {
+.title-canvas,
+.game-canvas {
   display: block;
   width: 100%;
   height: auto;
@@ -91,7 +94,6 @@ body {
   image-rendering: crisp-edges;
 }
 
-/* Compact 16-bit RPG gold-trimmed corner badges */
 .title-back-btn,
 .title-music-btn {
   position: absolute;
@@ -170,15 +172,395 @@ body {
   text-overflow: ellipsis;
 }
 
+/* ---------- OPTION 1: CLASSIC 16-BIT RPG HUD + TOP PROGRESS TRAIL ---------- */
+
+.hud-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hud-hero-card {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  min-width: 196px;
+  background: rgba(24, 33, 48, 0.9);
+  border: 2.5px solid var(--gold);
+  outline: 2px solid var(--ink);
+  border-radius: 5px;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+.hud-hero-row,
+.hud-stats-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.hud-gold {
+  color: var(--gold-bright);
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+.hud-hp-text {
+  color: #ffa6b8;
+}
+
+.hud-bar-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 3px;
+  background: #0e1522;
+  border: 1.5px solid #405470;
+  overflow: hidden;
+}
+
+.hud-bar-track--thin {
+  height: 6px;
+  flex: 1;
+}
+
+.hud-bar-track--boss {
+  height: 11px;
+}
+
+.hud-bar-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.12s ease;
+}
+
+.hud-bar-fill--hp {
+  background: linear-gradient(90deg, #e04157 0%, #ff7b8e 100%);
+}
+
+.hud-bar-fill--xp {
+  background: linear-gradient(90deg, #2ca9e8 0%, #78ecff 100%);
+}
+
+.hud-bar-fill--boss {
+  background: linear-gradient(90deg, #b8324a 0%, #ff6b4a 100%);
+}
+
+.hud-xp-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-xp-text {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #9eeeff;
+  white-space: nowrap;
+}
+
+.hud-stats-row {
+  font-size: 0.74rem;
+  color: var(--ivory-soft);
+  padding-top: 1px;
+}
+
+.hud-potion-mini {
+  color: #ffb3c4;
+}
+
+/* Top-Center Stage Journey Trail */
+.hud-trail-card {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(290px, 36%);
+  background: rgba(24, 33, 48, 0.88);
+  border: 2.5px solid var(--gold);
+  outline: 2px solid var(--ink);
+  border-radius: 5px;
+  padding: 5px 12px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+.hud-stage-name {
+  font-family: var(--font-rpg);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+  text-shadow: 0 1px 0 var(--ink);
+  white-space: nowrap;
+}
+
+.hud-trail-track {
+  position: relative;
+  width: 100%;
+  height: 16px;
+  display: flex;
+  align-items: center;
+}
+
+.hud-trail-line {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: #394b66;
+}
+
+.hud-trail-fill {
+  position: absolute;
+  left: 0;
+  height: 4px;
+  width: 0%;
+  border-radius: 999px;
+  background: #7be6b4;
+}
+
+.hud-trail-marker,
+.hud-trail-hero {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -52%);
+  line-height: 1;
+}
+
+.hud-trail-marker {
+  font-size: 0.76rem;
+  opacity: 0.92;
+}
+
+.hud-trail-marker--done {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+
+.hud-trail-portal {
+  left: 100%;
+  font-size: 0.9rem;
+}
+
+.hud-trail-hero {
+  left: 0%;
+  font-size: 0.92rem;
+  z-index: 2;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+
+/* Top-Right Controls */
+.hud-top-right {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.hud-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  border: 2px solid var(--gold);
+  outline: 2px solid var(--ink);
+  background: rgba(28, 38, 56, 0.92);
+  color: var(--ivory);
+  font-size: 0.92rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 rgba(12, 16, 24, 0.65);
+}
+
+.hud-icon-btn:hover {
+  border-color: var(--gold-bright);
+  filter: brightness(1.15);
+}
+
+.hud-icon-btn--active {
+  background: #1f6447;
+  border-color: #7be6b4;
+}
+
+/* Boss Encounter Banner */
+.boss-banner {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, 60%);
+  background: rgba(34, 18, 28, 0.92);
+  border: 2.5px solid #ff8fa3;
+  outline: 2px solid var(--ink);
+  border-radius: 5px;
+  padding: 5px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.boss-banner__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.boss-tag {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(255, 110, 130, 0.25);
+  color: #ffd166;
+  border: 1px solid #ff8fa3;
+}
+
+.boss-hp-text {
+  color: #ffd0d8;
+  font-weight: 800;
+}
+
+/* Bottom Weapon & Potion Quick-Bar */
+.hud-action-bar {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.hud-action-bar--right {
+  left: auto;
+  right: 10px;
+  transform: none;
+}
+
+.action-slot {
+  position: relative;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 6px 11px;
+  border-radius: 5px;
+  border: 2px solid var(--gold);
+  outline: 2px solid var(--ink);
+  background: rgba(24, 34, 50, 0.92);
+  color: var(--ivory);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 3px 0 rgba(12, 16, 24, 0.75);
+}
+
+.action-slot--bow {
+  border-color: var(--cyan);
+}
+
+.action-slot--potion {
+  border-color: #ff7aa2;
+}
+
+.action-slot kbd {
+  font-family: inherit;
+  font-size: 0.68rem;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--gold-bright);
+}
+
+.action-slot:active {
+  transform: translateY(2px);
+}
+
+.bow-cd-overlay {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  top: 0;
+  width: 0%;
+  background: rgba(92, 230, 255, 0.26);
+  pointer-events: none;
+}
+
+/* Optional Touch Movement Pad */
+.touch-pad {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.touch-btn {
+  min-width: 42px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 2px solid var(--gold);
+  outline: 2px solid var(--ink);
+  background: rgba(27, 36, 52, 0.9);
+  color: var(--ivory);
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.touch-btn--jump {
+  border-color: #7be6b4;
+  background: rgba(31, 100, 71, 0.92);
+}
+
+.controls-legend {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ivory-soft);
+  text-align: center;
+}
+
+.controls-legend kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(245, 194, 66, 0.5);
+  background: rgba(24, 34, 50, 0.85);
+  color: var(--gold-bright);
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.74rem;
+}
+
 /* ---------- 16-BIT RPG GOLD-TRIMMED BUTTONS ---------- */
 
 .cartoon-btn {
   position: relative;
   font-family: var(--font-rpg);
-  font-size: 1.12rem;
+  font-size: 1.08rem;
   font-weight: 800;
   letter-spacing: 0.04em;
-  padding: 10px 28px 10px 30px;
+  padding: 10px 26px 10px 28px;
   border-radius: 5px;
   border: 3px solid var(--gold);
   outline: 3px solid var(--ink);
@@ -192,14 +574,13 @@ body {
   transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease, border-color 0.12s ease;
 }
 
-/* Classic RPG selection arrow cursor on hover/focus */
 .cartoon-btn::before {
   content: "▶";
   position: absolute;
-  left: 11px;
+  left: 10px;
   top: 50%;
   transform: translateY(-52%);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   color: var(--gold-bright);
   text-shadow: 0 1px 0 var(--ink);
   opacity: 0;
@@ -221,7 +602,7 @@ body {
 .cartoon-btn:hover:not(:disabled)::before,
 .cartoon-btn:focus-visible:not(:disabled)::before {
   opacity: 1;
-  left: 13px;
+  left: 12px;
 }
 
 .cartoon-btn:active:not(:disabled) {
@@ -229,6 +610,12 @@ body {
   box-shadow:
     inset 0 2px 0 rgba(255, 246, 196, 0.3),
     0 2px 0 rgba(15, 18, 28, 0.85);
+}
+
+.cartoon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
 }
 
 .cartoon-btn--primary {
@@ -247,30 +634,35 @@ body {
   background: linear-gradient(180deg, var(--slate-light) 0%, var(--slate-deep) 100%);
 }
 
-/* ---------- 16-BIT RPG DIALOGUE MODAL ---------- */
+/* ---------- 16-BIT RPG DIALOGUE, STAGE CLEAR & DEFEAT MODALS ---------- */
 
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(10, 14, 24, 0.66);
+  background: rgba(10, 14, 24, 0.7);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  padding: 16px;
   z-index: 50;
+  overflow-y: auto;
 }
 
 .modal-card {
-  width: min(450px, 100%);
+  width: min(460px, 100%);
   background: linear-gradient(180deg, #2b384e 0%, #1b2434 100%);
   border: 3px solid var(--gold);
   outline: 4px solid var(--ink);
   border-radius: 6px;
-  padding: 24px 22px;
+  padding: 22px 20px;
   text-align: center;
   box-shadow:
-    inset 0 0 0 2px rgba(255, 241, 168, 0.22),
-    0 12px 28px rgba(0, 0, 0, 0.55);
+    inset 0 0 0 2px rgba(255, 241, 168, 0.2),
+    0 14px 32px rgba(0, 0, 0, 0.58);
+}
+
+.modal-card--wide {
+  width: min(680px, 100%);
 }
 
 .modal-card h2 {
@@ -282,8 +674,8 @@ body {
 }
 
 .modal-card p {
-  margin: 0 0 22px;
-  font-size: 0.98rem;
+  margin: 0 0 16px;
+  font-size: 0.94rem;
   color: var(--ivory-soft);
   line-height: 1.45;
 }
@@ -291,60 +683,156 @@ body {
 .modal-actions {
   display: flex;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
+  margin-top: 14px;
 }
 
-/* ---------- PLACEHOLDER QUEST SCREEN (RPG DIALOGUE PANEL) ---------- */
-
-.quest-placeholder-card {
-  width: min(620px, 100%);
-  background: linear-gradient(180deg, #2b394f 0%, #1a2333 100%);
-  border: 3px solid var(--gold);
-  outline: 4px solid var(--ink);
-  border-radius: 8px;
-  padding: 32px 26px;
-  text-align: center;
-  box-shadow:
-    inset 0 0 0 2px rgba(255, 241, 168, 0.22),
-    0 14px 32px rgba(0, 0, 0, 0.5);
-}
-
-.quest-placeholder-badge {
+.stage-clear-badge,
+.defeat-badge {
   display: inline-block;
-  font-size: 0.86rem;
+  font-size: 0.8rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  background: rgba(42, 130, 88, 0.35);
-  color: #9bf6c8;
-  border: 2px solid var(--gold);
+  padding: 3px 12px;
   border-radius: 4px;
-  padding: 4px 14px;
+  border: 2px solid var(--gold);
+  margin-bottom: 10px;
+}
+
+.stage-clear-badge {
+  background: rgba(42, 130, 88, 0.4);
+  color: #9bf6c8;
+}
+
+.defeat-badge {
+  background: rgba(160, 44, 62, 0.45);
+  color: #ffc2ce;
+}
+
+.levelup-banner {
+  background: linear-gradient(90deg, rgba(55, 156, 110, 0.35), rgba(245, 194, 66, 0.25), rgba(55, 156, 110, 0.35));
+  border: 2px solid #7be6b4;
+  border-radius: 5px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #d4ffe4;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 8px;
   margin-bottom: 14px;
-  text-shadow: 0 1px 0 var(--ink);
 }
 
-.quest-placeholder-title {
-  font-family: var(--font-rpg);
-  margin: 0 0 10px;
-  font-size: 1.85rem;
-  color: var(--gold-bright);
-  text-shadow: 0 2px 0 var(--ink);
-}
-
-.quest-placeholder-text {
-  margin: 0 0 24px;
-  font-size: 1.02rem;
-  color: var(--ivory-soft);
-  line-height: 1.5;
-}
-
-.quest-placeholder-actions {
+.stat-tile {
+  background: rgba(15, 22, 34, 0.72);
+  border: 1.5px solid rgba(245, 194, 66, 0.45);
+  border-radius: 5px;
+  padding: 7px 8px;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  gap: 2px;
 }
 
-@media (max-width: 600px) {
+.stat-tile__label {
+  font-size: 0.7rem;
+  color: #9eb4c9;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stat-tile__val {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.perk-section {
+  text-align: left;
+  margin-bottom: 10px;
+}
+
+.perk-heading {
+  font-family: var(--font-rpg);
+  font-size: 0.96rem;
+  color: var(--gold-bright);
+  margin: 0 0 8px;
+  text-align: center;
+}
+
+.perk-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.perk-card {
+  font-family: var(--font-ui);
+  text-align: left;
+  background: rgba(18, 28, 44, 0.88);
+  border: 2px solid rgba(245, 194, 66, 0.55);
+  border-radius: 6px;
+  padding: 10px;
+  color: var(--ivory);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.08s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.perk-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--gold-bright);
+  background: rgba(40, 56, 82, 0.95);
+}
+
+.perk-card--chosen {
+  border-color: #7be6b4;
+  background: rgba(31, 100, 71, 0.55);
+  box-shadow: 0 0 12px rgba(123, 230, 180, 0.4);
+}
+
+.perk-card:disabled:not(.perk-card--chosen) {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.perk-card__title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.perk-card__desc {
+  font-size: 0.76rem;
+  color: var(--ivory-soft);
+  line-height: 1.35;
+}
+
+.clear-next-note {
+  font-size: 0.84rem;
+  color: #9bf6c8;
+  margin: 6px 0 0;
+}
+
+@media (max-width: 680px) {
+  .hud-trail-card {
+    display: none;
+  }
+
+  .hud-hero-card {
+    min-width: 164px;
+    padding: 5px 7px;
+  }
+
+  .perk-grid {
+    grid-template-columns: 1fr;
+  }
+
   .title-actions {
     bottom: 38px;
     gap: 10px;
@@ -352,7 +840,7 @@ body {
 
   .cartoon-btn {
     font-size: 0.94rem;
-    padding: 8px 20px 8px 24px;
+    padding: 8px 18px 8px 22px;
   }
 
   .save-summary {
@@ -361,18 +849,7 @@ body {
     padding: 3px 10px;
   }
 
-  .title-back-btn,
-  .title-music-btn {
-    top: 8px;
-    font-size: 0.72rem;
-    padding: 4px 9px;
-  }
-
-  .title-back-btn {
-    left: 8px;
-  }
-
-  .title-music-btn {
-    right: 8px;
+  .controls-legend {
+    font-size: 0.7rem;
   }
 }

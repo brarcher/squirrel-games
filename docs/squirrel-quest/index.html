@@ -26,7 +26,7 @@
           class="title-canvas"
           width="900"
           height="580"
-          aria-label="Squirrel Quest illustration showing a glowing sword in a mossy stone surrounded by water, cavern walls, a golden sunbeam, and three glowing fireflies"
+          aria-label="Squirrel Quest HD-2D pixel illustration showing a glowing sword in a mossy stone inside a sunlit cavern with three glowing fireflies"
         ></canvas>
 
         <a href="../" class="title-back-btn" aria-label="Back to Squirrel Games menu">
@@ -66,18 +66,161 @@
       </div>
     </section>
 
-    <!-- PLACEHOLDER ADVENTURE SCREEN (until Chapter 1 gameplay is built) -->
-    <section id="quest-screen" class="screen" aria-label="Squirrel Quest Adventure">
-      <div class="quest-placeholder-card">
-        <div class="quest-placeholder-badge">⚔️ Chapter 1 · The Sunlit Grotto</div>
-        <h1 class="quest-placeholder-title">Your Quest Begins Soon!</h1>
-        <p id="quest-placeholder-status" class="quest-placeholder-text">
-          Your adventure has been saved to this browser's save slot.
-        </p>
-        <div class="quest-placeholder-actions">
-          <button id="btn-back-title" class="cartoon-btn cartoon-btn--primary" type="button">
-            ← Back to Title Screen
-          </button>
+    <!-- MAIN GAMEPLAY SCREEN (OPTION 1: CLASSIC 16-BIT RPG HUD + TOP PROGRESS TRAIL) -->
+    <section id="game-screen" class="screen" aria-label="Squirrel Quest Gameplay">
+      <div class="game-frame">
+        <canvas
+          id="game-canvas"
+          class="game-canvas"
+          width="900"
+          height="500"
+          aria-label="Squirrel Quest HD-2D side-scrolling stage"
+        ></canvas>
+
+        <!-- HUD OVERLAY (Option 1) -->
+        <div class="hud-overlay">
+          <!-- Top-Left Hero Status Card -->
+          <div class="hud-hero-card">
+            <div class="hud-hero-row">
+              <strong id="hud-hero-title" class="hud-gold">🐿️ Pip · Lv.1</strong>
+              <span id="hud-hp-text" class="hud-hp-text">❤️ 30/30</span>
+            </div>
+            <div class="hud-bar-track">
+              <div id="hud-hp-fill" class="hud-bar-fill hud-bar-fill--hp"></div>
+            </div>
+            <div class="hud-xp-row">
+              <div class="hud-bar-track hud-bar-track--thin">
+                <div id="hud-xp-fill" class="hud-bar-fill hud-bar-fill--xp"></div>
+              </div>
+              <span id="hud-xp-text" class="hud-xp-text">0/70 XP</span>
+            </div>
+            <div class="hud-stats-row">
+              <span id="hud-atk-def">⚔️6 🛡️2</span>
+              <span id="hud-acorns">🌰0</span>
+              <span id="hud-potions-mini" class="hud-potion-mini">🧪×2 [H]</span>
+            </div>
+          </div>
+
+          <!-- Top-Center Stage Journey Progress Trail -->
+          <div class="hud-trail-card" aria-label="Stage progress">
+            <div id="hud-stage-name" class="hud-stage-name">Stage 1 · The Grassland</div>
+            <div class="hud-trail-track">
+              <div class="hud-trail-line"></div>
+              <div id="hud-trail-fill" class="hud-trail-fill"></div>
+              <span id="hud-trail-miniboss" class="hud-trail-marker" title="Lost Robot Miniboss">🤖</span>
+              <span id="hud-trail-boss" class="hud-trail-marker" title="Grassland Boss">👁️</span>
+              <span id="hud-trail-portal" class="hud-trail-marker hud-trail-portal" title="Stage Exit Portal">🌀</span>
+              <span id="hud-trail-hero" class="hud-trail-hero">🐿️</span>
+            </div>
+          </div>
+
+          <!-- Top-Right Audio, Touch, & Pause Controls -->
+          <div class="hud-top-right">
+            <button id="btn-hud-music" class="hud-icon-btn icon-btn--muted" type="button" title="Toggle music" aria-label="Toggle music">🔇</button>
+            <button id="btn-hud-sfx" class="hud-icon-btn" type="button" title="Toggle sound effects" aria-label="Toggle sound effects">🔊</button>
+            <button id="btn-hud-touch" class="hud-icon-btn" type="button" title="Toggle on-screen touch controls" aria-label="Toggle on-screen touch controls">🕹️</button>
+            <button id="btn-hud-pause" class="hud-icon-btn" type="button" title="Pause game" aria-label="Pause game">⏸️</button>
+          </div>
+
+          <!-- Boss / Miniboss Encounter HP Banner -->
+          <div id="boss-banner" class="boss-banner hidden" aria-live="polite">
+            <div class="boss-banner__top">
+              <strong id="boss-name">Lost Robot</strong>
+              <span id="boss-tag" class="boss-tag">MINIBOSS</span>
+              <span id="boss-hp-text" class="boss-hp-text">58/58</span>
+            </div>
+            <div class="hud-bar-track hud-bar-track--boss">
+              <div id="boss-hp-fill" class="hud-bar-fill hud-bar-fill--boss"></div>
+            </div>
+          </div>
+
+          <!-- Optional On-Screen Touch Movement Pad (left) -->
+          <div id="touch-left-pad" class="touch-pad touch-pad--left hidden">
+            <button id="btn-touch-left" class="touch-btn" type="button" aria-label="Move left">◀</button>
+            <button id="btn-touch-right" class="touch-btn" type="button" aria-label="Move right">▶</button>
+            <button id="btn-touch-jump" class="touch-btn touch-btn--jump" type="button" aria-label="Jump">⬆ Jump</button>
+          </div>
+
+          <!-- Bottom Weapon & Potion Quick-Bar -->
+          <div id="hud-action-bar" class="hud-action-bar">
+            <button id="btn-act-sword" class="action-slot action-slot--sword" type="button">
+              <span>⚔️ Sword</span>
+              <kbd>J</kbd>
+            </button>
+            <button id="btn-act-bow" class="action-slot action-slot--bow" type="button">
+              <span>🏹 Bow</span>
+              <kbd>K</kbd>
+              <span id="bow-cd-overlay" class="bow-cd-overlay"></span>
+            </button>
+            <button id="btn-act-potion" class="action-slot action-slot--potion" type="button">
+              <span id="btn-act-potion-label">🧪 ×2</span>
+              <kbd>H</kbd>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p class="controls-legend">
+        Move: <kbd>A</kbd>/<kbd>D</kbd> or <kbd>◀</kbd>/<kbd>▶</kbd> · Jump: <kbd>Space</kbd>/<kbd>W</kbd>/<kbd>▲</kbd> · Sword: <kbd>J</kbd>/<kbd>Z</kbd> · Bow: <kbd>K</kbd>/<kbd>X</kbd> · Potion: <kbd>H</kbd> · Pause: <kbd>Esc</kbd>
+      </p>
+
+      <!-- Pause Modal -->
+      <div id="pause-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="modal-card">
+          <h2 id="pause-title">Quest Paused</h2>
+          <p id="pause-stats-line">Stage 1: The Grassland</p>
+          <div class="modal-actions">
+            <button id="btn-resume" class="cartoon-btn cartoon-btn--primary" type="button">Resume</button>
+            <button id="btn-pause-title" class="cartoon-btn cartoon-btn--neutral" type="button">Title Screen</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- End-of-Stage Stats, Automatic Level-Up & 1-of-3 Roguelike Perk Modal -->
+      <div id="stage-clear-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="clear-title">
+        <div class="modal-card modal-card--wide">
+          <div class="stage-clear-badge">🌀 Portal Cleared!</div>
+          <h2 id="clear-title">Stage 1 Complete: The Grassland</h2>
+
+          <div id="levelup-banner" class="levelup-banner hidden"></div>
+
+          <div id="clear-stats-grid" class="stats-grid"></div>
+
+          <div id="perk-section" class="perk-section">
+            <h3 class="perk-heading">✨ Choose 1 Roguelike Blessing for Your Journey:</h3>
+            <div id="perk-choices" class="perk-grid"></div>
+          </div>
+
+          <p id="clear-next-note" class="clear-next-note hidden"></p>
+
+          <div class="modal-actions">
+            <button id="btn-stage-continue" class="cartoon-btn cartoon-btn--primary" type="button" disabled>
+              Continue Quest ▶
+            </button>
+            <button id="btn-clear-title" class="cartoon-btn cartoon-btn--neutral" type="button">
+              Title Screen
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Classic Roguelike Defeat Screen -->
+      <div id="defeat-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="defeat-title">
+        <div class="modal-card">
+          <div class="defeat-badge">🌙 Out of Health</div>
+          <h2 id="defeat-title">Pip Needs a Rest!</h2>
+          <p id="defeat-summary">
+            Every hero starts fresh in Squirrel Quest. A brand new procedurally generated Grassland awaits!
+          </p>
+          <div id="defeat-stats-grid" class="stats-grid"></div>
+          <div class="modal-actions">
+            <button id="btn-retry-run" class="cartoon-btn cartoon-btn--secondary" type="button">
+              New Quest (Stage 1)
+            </button>
+            <button id="btn-defeat-title" class="cartoon-btn cartoon-btn--neutral" type="button">
+              Title Screen
+            </button>
+          </div>
         </div>
       </div>
     </section>
