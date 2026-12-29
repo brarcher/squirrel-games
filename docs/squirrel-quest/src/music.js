@@ -5,21 +5,45 @@
  */
 
 /**
- * Multi-theme Web Audio API soundtrack engine for Squirrel Quest (100% locally synthesized):
- * - "title": Serene ambient woodland grotto soundscape (swaying canopy breeze,
- *            sustained open-fifth pads, echoing harp drops, breathy forest flute)
- * - "grassland": Wide-open sunlit daytime adventure theme (Octopath Flatlands /
- *                Zelda Overworld spirit — soaring heroic melody, warm acoustic
- *                lute/harp accompaniment, walking bass, and gentle travel pulse)
- * - "miniboss": Ominous ancient-temple battle theme in D Phrygian / Harmonic Minor
- *               (brooding low pedal bass, dark brass/organ pads, mechanical ticking
- *               arpeggio, haunting minor lead, and war-drum heartbeat)
+ * Multi-theme Web Audio API soundtrack engine for Squirrel Quest (100% locally synthesized).
+ * Every music theme is registered in MUSIC_THEMES so the soundboard stays automatically
+ * in sync as new themes are added for future stages.
  */
+
+export const MUSIC_THEMES = [
+  {
+    id: "title",
+    label: "Title Screen — Woodland Grotto",
+    mood: "Serene Ambient",
+    description: "Swaying canopy breeze, open-fifth pads, echoing harp drops, and breathy forest flute.",
+  },
+  {
+    id: "grassland",
+    label: "Stage 1 — Sunlit Grassland",
+    mood: "Sunny Adventure",
+    description: "Wide-open daytime overworld melody with acoustic lute, walking bass, and light travel pulse.",
+  },
+  {
+    id: "miniboss",
+    label: "Stage 1 Miniboss — Lost Robot",
+    mood: "Dark & Ominous",
+    description: "Heavy stone-temple dread with minor/diminished drones, creeping pulse, and subterranean war drums.",
+  },
+  {
+    id: "boss",
+    label: "Stage 1 Boss — Meadow Guardian",
+    mood: "Glorious & Intense",
+    description: "Heroic, high-energy duel with soaring brass fanfares, galloping strings, pounding timpani, and snare.",
+  },
+];
+
+const VALID_THEME_IDS = new Set(MUSIC_THEMES.map((t) => t.id));
 
 const NOTE_FREQ = {
   Ab1: 51.91,
   A1: 55.0,
   Bb1: 58.27,
+  B1: 61.74,
   C2: 65.41,
   Cs2: 69.3,
   D2: 73.42,
@@ -36,12 +60,14 @@ const NOTE_FREQ = {
   C3: 130.81,
   Cs3: 138.59,
   D3: 146.83,
+  Ds3: 155.56,
   Eb3: 155.56,
   E3: 164.81,
   F3: 174.61,
   Fs3: 185.0,
   Gb3: 185.0,
   G3: 196.0,
+  Gs3: 207.65,
   Ab3: 207.65,
   A3: 220.0,
   Bb3: 233.08,
@@ -49,11 +75,13 @@ const NOTE_FREQ = {
   C4: 261.63,
   Cs4: 277.18,
   D4: 293.66,
+  Ds4: 311.13,
   Eb4: 311.13,
   E4: 329.63,
   F4: 349.23,
   Fs4: 369.99,
   G4: 392.0,
+  Gs4: 415.3,
   Ab4: 415.3,
   A4: 440.0,
   Bb4: 466.16,
@@ -61,11 +89,13 @@ const NOTE_FREQ = {
   C5: 523.25,
   Cs5: 554.37,
   D5: 587.33,
+  Ds5: 622.25,
   Eb5: 622.25,
   E5: 659.25,
   F5: 698.46,
   Fs5: 739.99,
   G5: 783.99,
+  Gs5: 830.61,
   A5: 880.0,
   B5: 987.77,
   C6: 1046.5,
@@ -250,6 +280,69 @@ const MINIBOSS_PADS = {
   56: ["A1", "E2", "Bb2"],
 };
 
+/* ==================== THEME 4: GLORIOUS & INTENSE STAGE BOSS ==================== */
+
+// 64 high-energy heroic eighth-notes (~0.155s each = ~193 BPM decisive JRPG boss showdown!)
+const BOSS_LEAD = [
+  // Bars 1-2: Noble heroic brass fanfare — Em -> D
+  "E5", null, "B4", "E5", "G5", null, "Fs5", "E5",
+  "Fs5", null, "D5", "Fs5", "A5", null, "G5", "Fs5",
+
+  // Bars 3-4: Surging challenge & royal power — C -> B7
+  "G5", null, "E5", "G5", "B5", null, "A5", "G5",
+  "Fs5", null, "Ds5", "Fs5", "B5", null, null, null,
+
+  // Bars 5-6: Radiant glorious climax — C -> D -> G -> Em
+  "C6", null, "B5", "A5", "G5", null, "E5", "G5",
+  "A5", null, "B5", "A5", "G5", "Fs5", "E5", "D5",
+
+  // Bars 7-8: Hero rises to the challenge! — C -> D -> B7 -> surge back to E5
+  "E5", null, "G5", "A5", "B5", null, "A5", "G5",
+  "Fs5", "G5", "A5", "B5", "B5", null, "Ds5", null,
+];
+
+// Relentless galloping orchestral strings ostinato driving every beat
+const BOSS_STRINGS = [
+  "E4", "E4", "G4", "E4", "B4", "E4", "G4", "B4",
+  "D4", "D4", "Fs4", "D4", "A4", "D4", "Fs4", "A4",
+
+  "C4", "C4", "E4", "C4", "G4", "C4", "E4", "G4",
+  "B3", "B3", "Ds4", "B3", "Fs4", "B3", "Ds4", "Fs4",
+
+  "C4", "C4", "E4", "G4", "C5", "G4", "E4", "C4",
+  "D4", "D4", "Fs4", "A4", "D5", "A4", "Fs4", "D4",
+
+  "C4", "E4", "G4", "E4", "D4", "Fs4", "A4", "Fs4",
+  "B3", "Ds4", "Fs4", "B4", "B3", "Ds4", "Fs4", "B4",
+];
+
+// Driving, punchy heroic bass gallop
+const BOSS_BASS = [
+  "E2", "E2", null, "B2", "E2", null, "G2", "B2",
+  "D2", "D2", null, "A2", "D2", null, "Fs2", "A2",
+
+  "C2", "C2", null, "G2", "C2", null, "E2", "G2",
+  "B1", "B1", null, "Fs2", "B1", null, "Ds3", "Fs2",
+
+  "C2", "C2", "G2", "C2", "C2", null, "G2", "E2",
+  "D2", "D2", "A2", "D2", "D2", null, "A2", "Fs2",
+
+  "C2", null, "G2", "C2", "D2", null, "A2", "D2",
+  "B1", "B1", "Fs2", "B1", "B1", null, "Fs2", "B1",
+];
+
+// Glorious orchestral brass/choir chord swells
+const BOSS_PADS = {
+  0: ["E3", "B3", "G4"],
+  8: ["D3", "A3", "Fs4"],
+  16: ["C3", "G3", "E4"],
+  24: ["B2", "Fs3", "Ds4"],
+  32: ["C3", "G3", "E4"],
+  40: ["D3", "A3", "Fs4"],
+  48: ["C3", "G3", "E4"],
+  56: ["B2", "Fs3", "Ds4"],
+};
+
 export class QuestMusic {
   constructor() {
     this.ctx = null;
@@ -261,7 +354,8 @@ export class QuestMusic {
     this.shakerBuffer = null;
 
     this.enabled = false;
-    this.theme = "title"; // "title" | "grassland" | "miniboss"
+    this.volume = 0.24;
+    this.theme = "title"; // any id from MUSIC_THEMES
     this.isRunning = false;
     this.stepIndex = 0;
     this.nextStepTime = 0;
@@ -281,8 +375,7 @@ export class QuestMusic {
   }
 
   setTheme(theme) {
-    const next =
-      theme === "grassland" || theme === "miniboss" ? theme : "title";
+    const next = VALID_THEME_IDS.has(theme) ? theme : "title";
     if (this.theme === next) return;
     this.theme = next;
     this.stepIndex = 0;
@@ -292,12 +385,22 @@ export class QuestMusic {
     }
   }
 
+  setVolume(normalized) {
+    const clamped = Math.max(0, Math.min(1, Number(normalized) || 0));
+    this.volume = clamped * 0.36;
+    if (this.masterGain && this.ctx && this.enabled) {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(Math.max(0.0001, this.volume), now, 0.05);
+    }
+  }
+
   setEnabled(enabled) {
     this.enabled = Boolean(enabled);
     if (this.masterGain && this.ctx) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(this.enabled ? 0.24 : 0.0001, now, 0.14);
+      this.masterGain.gain.setTargetAtTime(this.enabled ? Math.max(0.0001, this.volume) : 0.0001, now, 0.14);
     }
     this._syncThemeAmbience();
     if (this.enabled && this.ctx) {
@@ -318,20 +421,24 @@ export class QuestMusic {
     this._startScheduler();
   }
 
+  _themeFilterCutoff() {
+    if (this.theme === "grassland") return 3600;
+    if (this.theme === "boss") return 3500;
+    if (this.theme === "miniboss") return 1350;
+    return 2100;
+  }
+
   _syncThemeAmbience() {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    // Title: misty forest lowpass; Grassland: bright open sky; Miniboss: dark brooding stone chamber
     if (this.filter) {
-      const cutoff =
-        this.theme === "grassland" ? 3600 : this.theme === "miniboss" ? 1350 : 2100;
-      this.filter.frequency.setTargetAtTime(cutoff, now, 0.2);
+      this.filter.frequency.setTargetAtTime(this._themeFilterCutoff(), now, 0.2);
     }
     const windLevel = !this.enabled
       ? 0.0001
       : this.theme === "grassland"
         ? 0.018
-        : this.theme === "miniboss"
+        : this.theme === "miniboss" || this.theme === "boss"
           ? 0.0001
           : 0.055;
     this._setWindLevel(windLevel);
@@ -347,12 +454,11 @@ export class QuestMusic {
 
     this.filter = this.ctx.createBiquadFilter();
     this.filter.type = "lowpass";
-    this.filter.frequency.value =
-      this.theme === "grassland" ? 3600 : this.theme === "miniboss" ? 1350 : 2100;
+    this.filter.frequency.value = this._themeFilterCutoff();
     this.filter.Q.value = 0.5;
 
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.enabled ? 0.24 : 0.0001;
+    this.masterGain.gain.value = this.enabled ? Math.max(0.0001, this.volume) : 0.0001;
 
     this.filter.connect(this.masterGain);
     this.masterGain.connect(this.ctx.destination);
@@ -446,25 +552,179 @@ export class QuestMusic {
     if (this.ctx.state === "suspended") return;
 
     const stepDuration =
-      this.theme === "grassland" ? 0.21 : this.theme === "miniboss" ? 0.225 : 0.44;
+      this.theme === "grassland"
+        ? 0.21
+        : this.theme === "miniboss"
+          ? 0.225
+          : this.theme === "boss"
+            ? 0.155
+            : 0.44;
     const loopLen =
       this.theme === "grassland"
         ? GRASS_LEAD.length
         : this.theme === "miniboss"
           ? MINIBOSS_LEAD.length
-          : TITLE_FLUTE.length;
+          : this.theme === "boss"
+            ? BOSS_LEAD.length
+            : TITLE_FLUTE.length;
 
     while (this.nextStepTime < this.ctx.currentTime + 0.18) {
       if (this.theme === "grassland") {
         this._scheduleGrasslandStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "miniboss") {
         this._scheduleMinibossStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
+      } else if (this.theme === "boss") {
+        this._scheduleBossStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else {
         this._scheduleTitleStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       }
       this.stepIndex = (this.stepIndex + 1) % loopLen;
       this.nextStepTime += stepDuration;
     }
+  }
+
+  _scheduleBossStep(idx, time, dur) {
+    // 1. Glorious orchestral brass/choir chord swells
+    const chord = BOSS_PADS[idx];
+    if (chord) {
+      for (const note of chord) {
+        if (NOTE_FREQ[note]) {
+          this._playPadVoice(NOTE_FREQ[note], time, dur * 8.1, 0.072);
+        }
+      }
+    }
+
+    // 2. Soaring heroic brass fanfare lead
+    const lead = BOSS_LEAD[idx];
+    if (lead && NOTE_FREQ[lead]) {
+      this._playHeroicBrass(NOTE_FREQ[lead], time, dur * 2.1, 0.19);
+    }
+
+    // 3. Relentless galloping spiccato string ostinato
+    const str = BOSS_STRINGS[idx];
+    if (str && NOTE_FREQ[str]) {
+      this._playStringSpiccato(NOTE_FREQ[str], time, dur * 0.85, 0.085);
+    }
+
+    // 4. Punchy, driving battle bass
+    const bass = BOSS_BASS[idx];
+    if (bass && NOTE_FREQ[bass]) {
+      this._playOminousBass(NOTE_FREQ[bass], time, dur * 1.4, 0.21);
+    }
+
+    // 5. Driving heroic timpani & marching battle snare
+    const beat = idx % 8;
+    const barBeat = idx % 16;
+    if (beat === 0 || beat === 3 || beat === 4 || beat === 6) {
+      this._playLowDrum(time, beat === 0 ? 0.24 : 0.15, beat === 0 ? 116 : 96);
+    }
+    if (beat === 2 || beat === 6) {
+      this._playBattleSnare(time, 0.11);
+    } else if (barBeat === 14 || barBeat === 15) {
+      // Heroic double-snare cadence fill into the next phrase!
+      this._playBattleSnare(time, 0.09);
+    }
+  }
+
+  _playHeroicBrass(freq, startTime, duration, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    // Commanding brass duo (detuned sawtooth + crisp harmonic fifth/octave shimmer)
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const hornFilter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc1.type = "sawtooth";
+    osc1.frequency.setValueAtTime(freq, startTime);
+    osc1.detune.setValueAtTime(-4, startTime);
+
+    osc2.type = "sawtooth";
+    osc2.frequency.setValueAtTime(freq, startTime);
+    osc2.detune.setValueAtTime(5, startTime);
+
+    hornFilter.type = "lowpass";
+    hornFilter.frequency.setValueAtTime(Math.min(3200, freq * 1.6), startTime);
+    hornFilter.frequency.linearRampToValueAtTime(Math.min(3600, freq * 4.2), startTime + 0.045);
+    hornFilter.frequency.exponentialRampToValueAtTime(Math.max(900, freq * 2.0), startTime + duration);
+    hornFilter.Q.value = 1.2;
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc1.connect(hornFilter);
+    osc2.connect(hornFilter);
+    hornFilter.connect(gain);
+    gain.connect(this.filter);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc1.stop(startTime + duration + 0.05);
+    osc2.stop(startTime + duration + 0.05);
+  }
+
+  _playStringSpiccato(freq, startTime, duration, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(Math.min(2400, freq * 3.0), startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(this.filter);
+
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.03);
+  }
+
+  _playBattleSnare(startTime, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter || !this.shakerBuffer) return;
+
+    // Crisp marching snare noise burst + tight drum body transient
+    const src = ctx.createBufferSource();
+    src.buffer = this.shakerBuffer;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(2100, startTime);
+    bp.Q.value = 0.85;
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(peakGain, startTime);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.075);
+
+    src.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(this.filter);
+    src.start(startTime);
+
+    const body = ctx.createOscillator();
+    const bGain = ctx.createGain();
+    body.type = "triangle";
+    body.frequency.setValueAtTime(210, startTime);
+    body.frequency.exponentialRampToValueAtTime(115, startTime + 0.045);
+    bGain.gain.setValueAtTime(peakGain * 0.7, startTime);
+    bGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.055);
+
+    body.connect(bGain);
+    bGain.connect(this.filter);
+    body.start(startTime);
+    body.stop(startTime + 0.065);
   }
 
   _scheduleTitleStep(idx, time, dur) {

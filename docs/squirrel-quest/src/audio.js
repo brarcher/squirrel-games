@@ -6,7 +6,96 @@
 
 /**
  * 100% locally synthesized Web Audio API sound effects for Squirrel Quest.
+ * Every SFX is registered in SFX_CATALOG so the soundboard stays automatically in sync
+ * as new sounds are added in future stages.
  */
+
+export const SFX_CATALOG = [
+  {
+    id: "jump",
+    method: "playJump",
+    label: "Hero Jump",
+    category: "Movement",
+    description: "Quick upward hop chirp when Pip leaps.",
+  },
+  {
+    id: "spring",
+    method: "playSpring",
+    label: "Spring Shroom Bounce",
+    category: "Movement",
+    description: "Elastic boing launch from bouncy grassland mushrooms.",
+  },
+  {
+    id: "sword",
+    method: "playSword",
+    label: "Sword Slash",
+    category: "Combat",
+    description: "Crisp melee blade swipe.",
+  },
+  {
+    id: "bow",
+    method: "playBow",
+    label: "Bow Shot",
+    category: "Combat",
+    description: "Tight bowstring release for ranged arrows.",
+  },
+  {
+    id: "hit",
+    method: "playHit",
+    label: "Enemy Hit",
+    category: "Combat",
+    description: "Punchy impact thud when an attack lands.",
+  },
+  {
+    id: "shield_clang",
+    method: "playShieldClang",
+    label: "Boss Shield Clang",
+    category: "Combat",
+    description: "Metallic deflect ring when hitting the boss's Defense Form.",
+  },
+  {
+    id: "hero_hurt",
+    method: "playHeroHurt",
+    label: "Hero Hurt / Spikes",
+    category: "Combat",
+    description: "Warning buzz when Pip takes enemy or spike damage.",
+  },
+  {
+    id: "pickup",
+    method: "playPickup",
+    label: "Acorn / Chest Pickup",
+    category: "Items & Pickups",
+    description: "Bright two-tone chime for acorns, chests, and perks.",
+  },
+  {
+    id: "potion",
+    method: "playPotion",
+    label: "Drink Healing Potion",
+    category: "Items & Pickups",
+    description: "Sparkling ascending triad when sipping a ruby healing flask.",
+  },
+  {
+    id: "enemy_defeat",
+    method: "playEnemyDefeat",
+    label: "Enemy Defeated",
+    category: "Milestones",
+    description: "Upbeat pop fanfare when a foe is vanquished.",
+  },
+  {
+    id: "boss_fall",
+    method: "playBossFall",
+    label: "Boss Defeated & Fall",
+    category: "Milestones",
+    description: "Heavy tumble rumble followed by a triumphant victory flourish.",
+  },
+  {
+    id: "portal",
+    method: "playPortal",
+    label: "Portal / Temple Door",
+    category: "Milestones",
+    description: "Magical harmonic swell when a door unlocks or stage portal opens.",
+  },
+];
 
 export class QuestSfx {
   constructor() {
@@ -16,6 +105,13 @@ export class QuestSfx {
 
   setEnabled(enabled) {
     this.enabled = Boolean(enabled);
+  }
+
+  playById(id) {
+    const entry = SFX_CATALOG.find((item) => item.id === id);
+    if (!entry || typeof this[entry.method] !== "function") return false;
+    this[entry.method]();
+    return true;
   }
 
   _ctx() {

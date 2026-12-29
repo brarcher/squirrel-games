@@ -27,7 +27,8 @@ import {
   loadSavedQuest,
   saveQuest,
 } from "../src/storage.js";
-import { QuestMusic } from "../src/music.js";
+import { QuestSfx, SFX_CATALOG } from "../src/audio.js";
+import { MUSIC_THEMES, QuestMusic } from "../src/music.js";
 
 function createMemoryStorage() {
   const store = new Map();
@@ -160,22 +161,49 @@ test("sanitizes corrupted save data and handles throwing storage gracefully", ()
   assert.equal(clearSavedQuest(brokenStorage), false);
 });
 
-test("QuestMusic supports switching cleanly between title, grassland, and miniboss themes", () => {
+test("QuestMusic supports every theme in MUSIC_THEMES including title, grassland, miniboss, and boss", () => {
   const music = new QuestMusic();
   assert.equal(music.enabled, false);
   assert.equal(music.theme, "title");
 
-  music.setTheme("grassland");
-  assert.equal(music.theme, "grassland");
+  const ids = MUSIC_THEMES.map((t) => t.id);
+  assert.ok(ids.includes("title"));
+  assert.ok(ids.includes("grassland"));
+  assert.ok(ids.includes("miniboss"));
+  assert.ok(ids.includes("boss"));
 
-  music.stepIndex = 12;
-  music.setTheme("miniboss");
-  assert.equal(music.theme, "miniboss");
-  assert.equal(music.stepIndex, 0);
-
-  music.setTheme("grassland");
-  assert.equal(music.theme, "grassland");
+  for (const theme of MUSIC_THEMES) {
+    assert.ok(theme.label && theme.mood && theme.description);
+    music.stepIndex = 12;
+    music.setTheme(theme.id);
+    assert.equal(music.theme, theme.id);
+    if (theme.id !== "title") {
+      assert.equal(music.stepIndex, 0);
+    }
+  }
 
   music.setTheme("unknown_theme");
   assert.equal(music.theme, "title");
+});
+
+test("SFX_CATALOG registers and labels every QuestSfx play method for the soundboard", () => {
+  const sfx = new QuestSfx();
+  const playMethods = Object.getOwnPropertyNames(QuestSfx.prototype).filter(
+    (name) => name.startsWith("play") && name !== "playById",
+  );
+  const catalogMethods = new Set(SFX_CATALOG.map((entry) => entry.method));
+
+  for (const method of playMethods) {
+    assert.ok(
+      catalogMethods.has(method),
+      `QuestSfx.${method} must be registered in SFX_CATALOG so it appears in the soundboard`,
+    );
+  }
+
+  for (const entry of SFX_CATALOG) {
+    assert.ok(entry.id && entry.label && entry.category && entry.description);
+    assert.equal(typeof sfx[entry.method], "function");
+    assert.equal(sfx.playById(entry.id), true);
+  }
+  assert.equal(sfx.playById("does_not_exist"), false);
 });

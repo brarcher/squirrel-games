@@ -404,7 +404,11 @@ class SquirrelQuestApp {
 
     if (this.mode === "playing") {
       const targetTheme =
-        info.activeBoss && info.activeBoss.kind === "miniboss" ? "miniboss" : "grassland";
+        info.activeBoss && info.activeBoss.kind === "boss"
+          ? "boss"
+          : info.activeBoss && info.activeBoss.kind === "miniboss"
+            ? "miniboss"
+            : "grassland";
       this.music.setTheme(targetTheme);
     }
   }
