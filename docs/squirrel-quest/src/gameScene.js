@@ -1245,7 +1245,7 @@ export class GrasslandGameScene {
 
   _updateZapBarnacle(zap, dt, distToHero, absDist, arenaFloorY) {
     zap.stateTimer += dt;
-    zap.facing = distToHero < 0 ? -1 : 1;
+    zap.facing = zap.wallMount === "right" ? -1 : distToHero < 0 ? -1 : 1;
     zap.x = zap.homeX;
     zap.y = arenaFloorY;
     if (zap.state !== "sway" && zap.state !== "zap") {
@@ -1254,37 +1254,65 @@ export class GrasslandGameScene {
     }
 
     if (zap.state === "sway") {
-      if (zap.stateTimer >= 1.9 && absDist < 220) {
+      if (zap.stateTimer >= 1.75 && absDist < 235) {
         zap.state = "zap";
         zap.stateTimer = 0;
-        zap.zapsFired = false;
+        zap.shotsFired = 0;
       }
     } else if (zap.state === "zap") {
-      if (!zap.zapsFired && zap.stateTimer >= 0.42) {
-        zap.zapsFired = true;
-        if (typeof this.sfx.playElectricZap === "function") {
-          this.sfx.playElectricZap();
-        }
-        const aimAngle = Math.atan2(this.hero.y - 8 - (zap.y - 26), this.hero.x - zap.x);
-        const spreads = [-0.26, 0, 0.26];
-        for (const off of spreads) {
-          const ang = aimAngle + off;
-          const spd = 82;
+      if (zap.wallMount === "right") {
+        // Mounted above the right exit door: fires a 3-shot horizontal electric bolt barrage LEFT!
+        const shotTimes = [0.28, 0.58, 0.88];
+        const cy = zap.y - Math.round((zap.h || 46) / 2);
+        const laneOffsets = [-14, 0, 14];
+        while (zap.shotsFired < shotTimes.length && zap.stateTimer >= shotTimes[zap.shotsFired]) {
+          const idx = zap.shotsFired;
+          zap.shotsFired += 1;
+          if (idx === 0 && typeof this.sfx.playElectricZap === "function") {
+            this.sfx.playElectricZap();
+          }
           this.projectiles.push({
             fromHero: false,
             kind: "zap",
-            x: zap.x,
-            y: zap.y - 26,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
+            x: zap.x - Math.round((zap.w || 40) / 2) - 2,
+            y: cy + laneOffsets[idx],
+            vx: -102,
+            vy: 0,
             damage: zap.attack,
-            life: 2.5,
+            life: 2.6,
           });
         }
-      }
-      if (zap.stateTimer >= 1.35) {
-        zap.state = "sway";
-        zap.stateTimer = 0;
+        if (zap.stateTimer >= 1.4) {
+          zap.state = "sway";
+          zap.stateTimer = 0;
+        }
+      } else {
+        if (!zap.shotsFired && zap.stateTimer >= 0.42) {
+          zap.shotsFired = 1;
+          if (typeof this.sfx.playElectricZap === "function") {
+            this.sfx.playElectricZap();
+          }
+          const aimAngle = Math.atan2(this.hero.y - 8 - (zap.y - 26), this.hero.x - zap.x);
+          const spreads = [-0.26, 0, 0.26];
+          for (const off of spreads) {
+            const ang = aimAngle + off;
+            const spd = 82;
+            this.projectiles.push({
+              fromHero: false,
+              kind: "zap",
+              x: zap.x,
+              y: zap.y - 26,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              damage: zap.attack,
+              life: 2.5,
+            });
+          }
+        }
+        if (zap.stateTimer >= 1.35) {
+          zap.state = "sway";
+          zap.stateTimer = 0;
+        }
       }
     }
   }

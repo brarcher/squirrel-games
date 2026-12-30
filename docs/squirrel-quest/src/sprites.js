@@ -1519,6 +1519,104 @@ function drawZapTheBarnacle(ctx, enemy, sx, sy, time, flash, blooms) {
   const zap = enemy.state === "zap";
   const defeated = enemy.defeated || enemy.dying || enemy.state === "defeated";
 
+  if (enemy.wallMount === "right") {
+    // Mounted sideways directly on the right coral wall right above the exit door!
+    // Barnacle base clings to the wall at wallX; stalks & electric arcs jut horizontally LEFT.
+    const wallX = Math.round(sx) + Math.round((enemy.w || 40) / 2);
+    const cy = y - Math.round((enemy.h || 46) / 2);
+
+    if (defeated) {
+      // Dormant cracked barnacle crusts flat against the wall above the open exit door!
+      px(ctx, wallX - 5, cy - 22, 5, 44, C.ink);
+      px(ctx, wallX - 4, cy - 21, 3, 42, C.barnacleBase);
+      for (const oy of [-16, -8, 0, 8, 16]) {
+        px(ctx, wallX - 9, cy + oy - 3, 6, 6, C.ink);
+        px(ctx, wallX - 8, cy + oy - 2, 4, 4, C.barnacleMid);
+        px(ctx, wallX - 7, cy + oy - 1, 1, 2, C.ink);
+      }
+      return;
+    }
+
+    // Vertical barnacle cluster base gripping the coral wall
+    px(ctx, wallX - 5, cy - 23, 5, 46, C.ink);
+    px(ctx, wallX - 4, cy - 22, 3, 44, C.barnacleBase);
+    px(ctx, wallX - 4, cy - 20, 1, 40, C.barnacleMid);
+
+    const stalks = [
+      { oy: -18, len: 23, ph: 0.0 },
+      { oy: -13, len: 29, ph: 0.9 },
+      { oy: -8, len: 22, ph: 1.8 },
+      { oy: -3, len: 31, ph: 2.6 },
+      { oy: 3, len: 26, ph: 0.5 },
+      { oy: 8, len: 30, ph: 1.4 },
+      { oy: 13, len: 23, ph: 2.2 },
+      { oy: 18, len: 27, ph: 3.1 },
+    ];
+    const tips = [];
+    stalks.forEach((st, idx) => {
+      let tipX = wallX - 4 - st.len;
+      let tipY = cy + st.oy;
+      for (let seg = 0; seg < st.len; seg += 2) {
+        const t = seg / st.len;
+        const sway = Math.round(Math.sin(time * (zap ? 8 : 3.2) + st.ph + seg * 0.22) * 2.4 * t);
+        const tx = wallX - 7 - seg;
+        const ty = cy + st.oy + sway;
+        px(ctx, tx, ty - 2, 3, 5, C.ink);
+        px(ctx, tx, ty - 1, 2, 3, flash ? C.white : idx % 2 === 0 ? C.barnacleMid : C.barnacleBase);
+        px(ctx, tx, ty - 1, 2, 1, C.barnacleHi);
+        if (seg >= st.len - 2) {
+          tipX = tx;
+          tipY = ty;
+        }
+      }
+      // Pointed electric spire tip pointing horizontally LEFT!
+      px(ctx, tipX - 3, tipY - 3, 4, 7, C.ink);
+      px(ctx, tipX - 6, tipY - 2, 4, 5, C.ink);
+      px(ctx, tipX - 9, tipY - 1, 4, 3, C.ink);
+      px(ctx, tipX - 2, tipY - 2, 2, 5, flash ? C.white : C.spireDark);
+      px(ctx, tipX - 5, tipY - 1, 4, 3, zap ? C.zapCyan : C.spireTip);
+      px(ctx, tipX - 8, tipY, 4, 1, zap ? C.white : C.zapCyan);
+      tips.push({ x: tipX - 7, y: tipY });
+    });
+
+    const boltStep = Math.floor(time * 14);
+    for (let i = 0; i < tips.length - 1; i += 1) {
+      if (zap || (i + boltStep) % 3 === 0) {
+        const a = tips[i];
+        const b = tips[i + 1];
+        const mx = Math.round((a.x + b.x) / 2) + ((boltStep + i) % 2 === 0 ? -2 : 2);
+        const my = Math.round((a.y + b.y) / 2);
+        px(ctx, Math.min(a.x, mx), a.y, Math.abs(mx - a.x) + 1, 1, C.zapCyan);
+        px(ctx, mx, Math.min(a.y, my), 1, Math.abs(my - a.y) + 1, C.white);
+        px(ctx, Math.min(b.x, mx), b.y, Math.abs(b.x - mx) + 1, 1, C.zapGold);
+      }
+    }
+    if (zap) {
+      // Surging horizontal leftward lightning lances telegraphing the horizontal bolt barrage!
+      for (const t of [tips[1], tips[3], tips[5]]) {
+        const zig = boltStep % 2 === 0 ? -1 : 1;
+        px(ctx, t.x - 18, t.y - 1, 18, 3, C.zapCyan);
+        px(ctx, t.x - 18, t.y + zig, 18, 1, C.white);
+        blooms.push({
+          x: t.x - 8,
+          y: t.y,
+          r: 24,
+          inner: "rgba(110, 245, 255, 0.72)",
+          outer: "rgba(110, 245, 255, 0)",
+        });
+      }
+    } else {
+      blooms.push({
+        x: wallX - 28,
+        y: cy,
+        r: 28,
+        inner: "rgba(110, 245, 255, 0.34)",
+        outer: "rgba(110, 245, 255, 0)",
+      });
+    }
+    return;
+  }
+
   if (defeated) {
     // Cracked dormant barnacles on seafloor so Pip swims cleanly right past!
     px(ctx, sx - 22, y - 5, 44, 5, C.ink);
@@ -1611,7 +1709,7 @@ function drawGulper(ctx, boss, sx, sy, time, flash, blooms) {
   const f = Math.floor(time * 8) % 4;
   const ox = Math.round(sx);
   const oy = Math.round(sy) - 17;
-  const vortex = boss.state === "vortex";
+  const vortex = boss.state === "vortex" || boss.state === "suction";
   const defeated = boss.defeated || boss.dying;
 
   if (defeated) {

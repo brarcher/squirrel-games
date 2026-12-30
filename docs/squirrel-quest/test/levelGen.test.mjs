@@ -337,17 +337,32 @@ test("Stage 3 Ocean generates a 2D underwater coral cavern with seed variation a
   const ghostSpikes = oceanA1.spikes.filter((sp) => sp.ghost === true);
   assert.ok(ghostSpikes.length >= 1, "Expected translucent harmless Ghost Spikes in Stage 3");
 
-  // 4. Zap the Barnacle Miniboss Sanctuary with sealing entry + unlockable exit coral doors
+  // 4. Zap the Barnacle Miniboss Sanctuary: mounted sideways right above the exit door!
   assert.equal(oceanA1.templeZone.style, "ocean");
   const zap = oceanA1.enemies.find((e) => e.id === "temple_miniboss");
+  const exitDoor = oceanA1.doors.find((d) => d.id === "temple_exit_door" && d.unlockOnEnemyId === "temple_miniboss");
   assert.ok(zap && zap.type === "zap_barnacle" && zap.active === false);
+  assert.equal(zap.wallMount, "right");
+  assert.ok(exitDoor);
+  assert.ok(zap.y <= exitDoor.y, `Expected Zap (y=${zap.y}) mounted above exit door (y=${exitDoor.y})`);
+  assert.ok(
+    Math.abs(zap.x + zap.w / 2 - exitDoor.x) <= 2,
+    "Expected Zap's base flush against the right exit door wall",
+  );
   assert.ok(oceanA1.doors.some((d) => d.id === "temple_entry_door" && d.closeOnZone === "temple"));
-  assert.ok(oceanA1.doors.some((d) => d.id === "temple_exit_door" && d.unlockOnEnemyId === "temple_miniboss"));
 
-  // 5. Post-Miniboss Ghost Blocks Vault with 3 Sunken Clam chests
+  // 5. Expanded Post-Miniboss stretch (>= 800px between Miniboss Sanctuary and Boss Arena) + 3-Clam Vault!
+  const postMinibossSpan = oceanA1.bossZone.x - (oceanA1.templeZone.x + oceanA1.templeZone.w);
+  assert.ok(
+    postMinibossSpan >= 800,
+    `Expected expanded post-miniboss stage span >= 800px, got ${postMinibossSpan}px`,
+  );
   assert.ok(oceanA1.ghostBlocks.some((g) => g.id === "ocean_post_ghost_wall"));
   const vaultChests = oceanA1.chests.filter(
-    (c) => c.x > oceanA1.templeZone.x + oceanA1.templeZone.w && c.y === oceanA1.groundY,
+    (c) =>
+      c.x > oceanA1.templeZone.x + oceanA1.templeZone.w &&
+      c.x < oceanA1.templeZone.x + oceanA1.templeZone.w + 300 &&
+      c.y === oceanA1.groundY,
   );
   assert.equal(vaultChests.length, 3);
 
@@ -356,10 +371,10 @@ test("Stage 3 Ocean generates a 2D underwater coral cavern with seed variation a
   assert.ok(gulper && gulper.type === "gulper" && gulper.active === false);
   assert.equal(oceanA1.portal.visible, false);
   assert.equal(oceanA1.portal.unlocked, false);
-  assert.ok(oceanA1.bubbleVents.length >= 3);
+  assert.ok(oceanA1.bubbleVents.length >= 5);
 });
 
-test("Stage 3 Ocean allows mid-water Mario-style swim kicks, disables Bow underwater, ignores Ghost Spikes, and locks/unlocks Ambush doors", () => {
+test("Stage 3 Ocean allows mid-water Mario-style swim kicks, disables Bow underwater, ignores Ghost Spikes, locks/unlocks Ambush doors, and Zap attacks horizontally", () => {
   const stage = generateOceanStage(2026);
   const qs = createInitialQuestState(2026);
   qs.stage = 3;
@@ -387,6 +402,7 @@ test("Stage 3 Ocean allows mid-water Mario-style swim kicks, disables Bow underw
       playSwimKick() {
         swimKicks += 1;
       },
+      playElectricZap() {},
       playJump() {},
       playSword() {},
       playBow() {},
@@ -439,4 +455,17 @@ test("Stage 3 Ocean allows mid-water Mario-style swim kicks, disables Bow underw
   assert.equal(stage.ambushZone.cleared, true);
   assert.ok(ambushDoors.every((d) => d.open === true));
   assert.ok(popups.includes("AMBUSH CLEARED!"));
+
+  // 5. Zap the Barnacle fires horizontal leftward electric bolts across its swim lane!
+  const zap = stage.enemies.find((e) => e.id === "temple_miniboss");
+  zap.active = true;
+  zap.state = "zap";
+  zap.stateTimer = 0;
+  zap.shotsFired = 0;
+  sceneStub.hero.x = zap.x - 60;
+  sceneStub.hero.y = zap.y - 18;
+  sceneStub.projectiles = [];
+  GrasslandGameScene.prototype._updateZapBarnacle.call(sceneStub, zap, 0.95, -60, 60, zap.homeY);
+  assert.equal(sceneStub.projectiles.length, 3);
+  assert.ok(sceneStub.projectiles.every((p) => p.kind === "zap" && p.vx < 0 && p.vy === 0));
 });
