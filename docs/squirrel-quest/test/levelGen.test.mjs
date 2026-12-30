@@ -255,3 +255,46 @@ test("King Acid Spitter flattens on defeat, remains flat on the floor, and lets 
   GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.1);
   assert.equal(heroDamaged, false);
 });
+
+test("Sausage Assassin remains on the ground as a grilled sausage after defeat while Portal opens", () => {
+  const stage = generateForestStage(2026);
+  const qs = createInitialQuestState(2026);
+  const boss = stage.enemies.find((e) => e.id === "stage_boss");
+  assert.equal(boss.type, "sausage_assassin");
+  boss.active = true;
+
+  let heroDamaged = false;
+  const sceneStub = {
+    stage: { ...stage, enemies: [boss] },
+    questState: qs,
+    shakeTimer: 0,
+    stageStats: { enemiesDefeated: 0, xpEarned: 0, acornsEarned: 0, potionsUsed: 0 },
+    hero: { x: boss.x, y: boss.homeY, invulnTimer: 0 },
+    sfx: {
+      playEnemyDefeat() {},
+      playBossFall() {},
+      playBossVictory() {},
+      playPortal() {},
+    },
+    _addPopup() {},
+    _damageHero() {
+      heroDamaged = true;
+    },
+  };
+
+  GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, boss);
+  assert.equal(boss.persistDefeated, true);
+  assert.equal(boss.dying, true);
+
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 1.7);
+  assert.equal(boss.defeated, true);
+  assert.equal(boss.dying, false);
+  assert.equal(boss.fallProgress, 1);
+  assert.equal(boss.persistDefeated, true);
+  assert.equal(stage.portal.visible, true);
+  assert.equal(stage.portal.unlocked, true);
+
+  // Walking past the steaming grilled sausage to the Portal deals zero damage!
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.1);
+  assert.equal(heroDamaged, false);
+});

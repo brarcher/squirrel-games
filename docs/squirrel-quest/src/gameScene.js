@@ -744,6 +744,9 @@ export class GrasslandGameScene {
       enemy.state = "final";
       enemy.fallProgress = 0;
       enemy.victoryJinglePlayed = false;
+      if (enemy.type === "sausage_assassin") {
+        enemy.persistDefeated = true;
+      }
       this.shakeTimer = 0.45;
       this.sfx.playBossFall();
       this._addPopup(enemy.x, enemy.y - 36, `+${enemy.xp} XP!`, "#7dff9b");
@@ -832,6 +835,8 @@ export class GrasslandGameScene {
             this.sfx.playBossVictory();
           }
           if (e.deathTimer >= 1.6) {
+            e.fallProgress = 1;
+            e.dying = false;
             e.defeated = true;
             this.stage.portal.visible = true;
             this.stage.portal.unlocked = true;

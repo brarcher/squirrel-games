@@ -1272,26 +1272,116 @@ function drawSausageAssassin(ctx, boss, sx, sy, time, flash, blooms) {
   const slash = boss.state === "slash";
   const fallP = Math.min(1, boss.fallProgress || 0);
 
-  if (boss.dying || fallP > 0.05) {
-    // Tips over into charred flop with sizzling steam when defeated!
-    const angle = fallP * fallP * (Math.PI / 2);
+  if (boss.dying || boss.defeated || fallP > 0.05) {
+    const p = boss.defeated ? 1 : fallP;
+
+    if (p < 0.86) {
+      // Tips over onto its side with sear marks forming as it hits the floor
+      const angle = p * p * (Math.PI / 2);
+      ctx.save();
+      ctx.translate(ox, oy - 3);
+      ctx.rotate(angle);
+      px(ctx, -3, -44, 6, 4, C.ink);
+      px(ctx, -2, -43, 4, 2, C.casing);
+      px(ctx, -7, -40, 14, 32, C.ink);
+      px(ctx, -6, -39, 12, 30, flash ? C.white : C.sausage);
+      px(ctx, -5, -39, 3, 30, C.sausageHi);
+      px(ctx, 3, -39, 3, 30, C.sausageDark);
+      // Grill marks emerging
+      px(ctx, -4, -31, 8, 2, C.grillMark);
+      px(ctx, -4, -23, 8, 2, C.grillMark);
+      px(ctx, -4, -15, 8, 2, C.grillMark);
+      px(ctx, -3, -8, 6, 4, C.ink);
+      px(ctx, -2, -7, 4, 2, C.casing);
+      ctx.restore();
+      blooms.push({
+        x: ox + Math.round(p * 14),
+        y: oy - 10,
+        r: 34,
+        inner: "rgba(255, 220, 135, 0.58)",
+        outer: "rgba(255, 220, 135, 0)",
+      });
+      return;
+    }
+
+    // Fully defeated: plump char-grilled sausage resting on the ground with curling steam!
+    const gx = ox + 6;
+    const y = oy;
+
+    // Ground contact shadow
     ctx.save();
-    ctx.translate(ox, oy - 2);
-    ctx.rotate(angle);
-    px(ctx, -7, -42, 14, 34, C.ink);
-    px(ctx, -6, -41, 12, 32, flash ? C.white : C.sausage);
-    px(ctx, -5, -41, 3, 32, C.sausageHi);
-    px(ctx, -4, -36, 3, 3, C.ink);
-    px(ctx, 1, -36, 3, 3, C.ink);
-    px(ctx, -3, -35, 1, 1, C.white);
-    px(ctx, 2, -35, 1, 1, C.white);
+    ctx.globalAlpha = 0.34;
+    px(ctx, gx - 19, y - 1, 38, 2, C.ink);
     ctx.restore();
+
+    // Dropped butcher cleaver planted blade-down in the moss nearby
+    px(ctx, gx - 25, y - 9, 5, 9, C.ink);
+    px(ctx, gx - 24, y - 8, 3, 7, C.blade);
+    px(ctx, gx - 24, y - 8, 1, 6, C.bladeHi);
+    px(ctx, gx - 26, y - 13, 6, 4, C.ink);
+    px(ctx, gx - 25, y - 12, 4, 2, C.hilt);
+
+    // Pinched twisted sausage casing knots on both ends
+    px(ctx, gx - 20, y - 8, 4, 5, C.ink);
+    px(ctx, gx - 19, y - 7, 2, 3, C.casing);
+    px(ctx, gx - 21, y - 7, 2, 3, C.ink);
+    px(ctx, gx + 16, y - 8, 4, 5, C.ink);
+    px(ctx, gx + 17, y - 7, 2, 3, C.casing);
+    px(ctx, gx + 19, y - 7, 2, 3, C.ink);
+
+    // Plump slightly arched grilled sausage link silhouette
+    px(ctx, gx - 17, y - 11, 34, 9, C.ink);
+    px(ctx, gx - 15, y - 12, 30, 11, C.ink);
+    px(ctx, gx - 12, y - 13, 24, 12, C.ink);
+
+    // Roasted golden-brown meat fill & curved shading
+    px(ctx, gx - 16, y - 10, 32, 7, C.sausage);
+    px(ctx, gx - 14, y - 11, 28, 9, C.sausage);
+    px(ctx, gx - 11, y - 12, 22, 10, C.sausage);
+
+    // Glossy roasted top highlight & hot glistening sheen spots
+    px(ctx, gx - 13, y - 11, 26, 3, C.sausageHi);
+    px(ctx, gx - 10, y - 12, 20, 2, C.sausageHi);
+    px(ctx, gx - 9, y - 11, 5, 1, "#ffd7b0");
+    px(ctx, gx + 3, y - 11, 6, 1, "#ffd7b0");
+
+    // Deep seared underside contour
+    px(ctx, gx - 15, y - 4, 30, 2, C.sausageDark);
+    px(ctx, gx - 12, y - 3, 24, 1, C.grillMark);
+
+    // 4 crisp diagonal char-grill sear stripes across the link!
+    for (const sxOff of [-11, -4, 3, 10]) {
+      px(ctx, gx + sxOff, y - 11, 2, 2, C.grillMark);
+      px(ctx, gx + sxOff - 1, y - 9, 2, 3, C.grillMark);
+      px(ctx, gx + sxOff - 2, y - 6, 2, 2, C.grillMark);
+      px(ctx, gx + sxOff - 1, y - 9, 1, 2, C.ink);
+    }
+
+    // Continuous animated curling steam wisps rising gently from the hot grilled sausage!
+    const steamCols = [-10, -3, 4, 11];
+    steamCols.forEach((offX, idx) => {
+      const cycle = (time * 0.72 + idx * 0.27) % 1;
+      const rise = Math.round(cycle * 18);
+      const sway = Math.round(Math.sin(time * 4.2 + idx * 1.9 + cycle * 4) * 2);
+      const alpha = cycle < 0.2 ? cycle / 0.2 : Math.max(0, 1 - (cycle - 0.2) / 0.8);
+      if (alpha > 0.08) {
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.78;
+        const stX = gx + offX + sway;
+        const stY = y - 14 - rise;
+        px(ctx, stX, stY, 2, 3, "#fff9ed");
+        px(ctx, stX + (sway >= 0 ? 1 : -1), stY - 2, 2, 2, "#e8f2f5");
+        ctx.restore();
+      }
+    });
+
+    // Subtle warm freshly-grilled ambient glow
     blooms.push({
-      x: ox + Math.round(fallP * 14),
-      y: oy - 10,
-      r: 36,
-      inner: "rgba(255, 235, 150, 0.65)",
-      outer: "rgba(255, 235, 150, 0)",
+      x: gx,
+      y: y - 9,
+      r: 22,
+      inner: "rgba(255, 196, 112, 0.3)",
+      outer: "rgba(255, 196, 112, 0)",
     });
     return;
   }
