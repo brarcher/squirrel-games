@@ -44,6 +44,9 @@ export const STAGE_THEMES = [
   },
 ];
 
+export const TOTAL_QUEST_STAGES = 10;
+export const MAX_PLAYABLE_STAGE = STAGE_THEMES.length;
+
 export const ENEMY_SPECS = {
   sprout_slime: {
     id: "sprout_slime",

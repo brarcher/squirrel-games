@@ -5,14 +5,16 @@
  */
 
 import {
+  MAX_PLAYABLE_STAGE,
   ROGUELIKE_PERKS,
   SAVE_KEY,
   SAVE_VERSION,
   STAGE_THEMES,
+  TOTAL_QUEST_STAGES,
   WORLD_CONFIG,
 } from "./constants.js";
 
-export { SAVE_KEY, SAVE_VERSION };
+export { MAX_PLAYABLE_STAGE, SAVE_KEY, SAVE_VERSION, TOTAL_QUEST_STAGES };
 
 export function xpForLevel(level) {
   return 70 + Math.max(0, level - 1) * 45;
@@ -205,19 +207,24 @@ export function resolveStageLevelUps(state) {
   };
 }
 
+export function isStageImplemented(stageNum) {
+  return Number.isInteger(stageNum) && stageNum >= 1 && stageNum <= MAX_PLAYABLE_STAGE;
+}
+
 /**
- * Advances questState to the start checkpoint of the next playable stage
+ * Advances questState to the start checkpoint of the next stage
  * with a fresh procedural run seed.
  */
-export function advanceToNextStage(state, maxAvailableStage = 2) {
-  const nextStage = Math.min(maxAvailableStage, Math.max(1, (state.stage || 1) + 1));
-  const theme = STAGE_THEMES[nextStage - 1] || STAGE_THEMES[STAGE_THEMES.length - 1];
+export function advanceToNextStage(state, totalStages = TOTAL_QUEST_STAGES) {
+  const nextStage = Math.min(totalStages, Math.max(1, (state.stage || 1) + 1));
+  const theme = STAGE_THEMES[nextStage - 1];
   state.stage = nextStage;
-  state.location = theme ? theme.name : state.location;
+  state.location = theme ? theme.name : "Coming Soon";
   state.runSeed = ((state.runSeed * 1664525 + 1013904223) >>> 0) || 1;
   return {
     stage: state.stage,
     location: state.location,
+    implemented: isStageImplemented(state.stage),
   };
 }
 

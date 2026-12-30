@@ -18,6 +18,7 @@ import {
   formatSaveSummary,
   getHeroBowDamage,
   getHeroSwordDamage,
+  isStageImplemented,
   pickRoguelikePerks,
   resolveStageLevelUps,
   sanitizeQuestState,
@@ -161,6 +162,20 @@ test("end-of-stage checkpoint advances and persists next stage so mid-stage relo
   assert.equal(midStage2Reload.hp, midStage2Reload.maxHp);
   assert.equal(midStage2Reload.potions, 1);
   assert.ok(midStage2Reload.perks.includes("keen_blade"));
+
+  // End of Stage 2 (last implemented stage): advances to Stage 3 ("Coming Soon") checkpoint!
+  const nextRes = advanceToNextStage(state);
+  assert.equal(nextRes.stage, 3);
+  assert.equal(nextRes.location, "Coming Soon");
+  assert.equal(nextRes.implemented, false);
+  assert.equal(isStageImplemented(1), true);
+  assert.equal(isStageImplemented(2), true);
+  assert.equal(isStageImplemented(3), false);
+
+  saveQuest(state, storage);
+  const stage3Reload = loadSavedQuest(storage);
+  assert.equal(stage3Reload.stage, 3);
+  assert.equal(stage3Reload.location, "Coming Soon");
 });
 
 test("sanitizes corrupted save data and handles throwing storage gracefully", () => {

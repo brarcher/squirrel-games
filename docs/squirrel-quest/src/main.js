@@ -10,10 +10,13 @@ import { generateStage } from "./levelGen.js";
 import { QuestMusic } from "./music.js";
 import { drawHeroSprite } from "./sprites.js";
 import {
+  MAX_PLAYABLE_STAGE,
+  TOTAL_QUEST_STAGES,
   advanceToNextStage,
   applyRoguelikePerk,
   createInitialQuestState,
   formatSaveSummary,
+  isStageImplemented,
   pickRoguelikePerks,
   resolveStageLevelUps,
   xpForLevel,
@@ -132,6 +135,11 @@ class SquirrelQuestApp {
       defeatStatsGrid: document.getElementById("defeat-stats-grid"),
       btnRetryRun: document.getElementById("btn-retry-run"),
       btnDefeatTitle: document.getElementById("btn-defeat-title"),
+
+      comingSoonModal: document.getElementById("coming-soon-modal"),
+      comingSoonSummary: document.getElementById("coming-soon-summary"),
+      comingSoonStatsGrid: document.getElementById("coming-soon-stats-grid"),
+      btnComingSoonTitle: document.getElementById("btn-coming-soon-title"),
     };
   }
 
@@ -195,6 +203,11 @@ class SquirrelQuestApp {
     });
     this.dom.btnDefeatTitle.addEventListener("click", () => {
       this.dom.defeatModal.classList.add("hidden");
+      this._returnToTitleScreen();
+    });
+
+    this.dom.btnComingSoonTitle.addEventListener("click", () => {
+      this.dom.comingSoonModal.classList.add("hidden");
       this._returnToTitleScreen();
     });
 
@@ -349,12 +362,18 @@ class SquirrelQuestApp {
 
   _startStagePlay() {
     this._stopClearAnimation();
+    if (!isStageImplemented(this.questState.stage)) {
+      this._showComingSoonScreen();
+      return;
+    }
+
     this.mode = "playing";
     this.dom.titleScreen.classList.remove("screen--active");
     this.dom.gameScreen.classList.add("screen--active");
     this.dom.pauseModal.classList.add("hidden");
     this.dom.stageClearModal.classList.add("hidden");
     this.dom.defeatModal.classList.add("hidden");
+    this.dom.comingSoonModal.classList.add("hidden");
 
     const stageData = generateStage(this.questState.stage, this.questState.runSeed);
     this.questState.location = stageData.name;
@@ -363,6 +382,40 @@ class SquirrelQuestApp {
     this.gameScene.loadStage(this.questState, stageData);
     this._syncAudioUi();
     this._syncTouchUi();
+  }
+
+  _showComingSoonScreen() {
+    this._stopClearAnimation();
+    this.mode = "playing";
+    this.dom.titleScreen.classList.remove("screen--active");
+    this.dom.gameScreen.classList.add("screen--active");
+    this.dom.pauseModal.classList.add("hidden");
+    this.dom.stageClearModal.classList.add("hidden");
+    this.dom.defeatModal.classList.add("hidden");
+
+    this.gameScene.clearInputs();
+    this.gameScene.finished = true;
+    this.gameScene.setPaused(true);
+
+    this.music.setTheme("intermission");
+    this.music.setSilent(false);
+
+    const s = this.questState;
+    const cleared = Math.min(MAX_PLAYABLE_STAGE, Math.max(s.stagesCleared || 0, MAX_PLAYABLE_STAGE));
+    this.dom.comingSoonSummary.textContent =
+      `Bravo! ${s.heroName} has cleared all ${cleared} currently built stages on the quest to Stage ${TOTAL_QUEST_STAGES}. Stage ${s.stage} and beyond are coming soon — your hero's progress is safely saved!`;
+    this._renderStatTiles(this.dom.comingSoonStatsGrid, [
+      ["Progress", `${cleared} / ${TOTAL_QUEST_STAGES} Stages`],
+      ["Level", `Lv.${s.level}`],
+      ["Health", `${s.hp} / ${s.maxHp}`],
+      ["Attack", `${s.attack}`],
+      ["Defense", `${s.defense}`],
+      ["Potions", `×${s.potions}`],
+      ["Acorns", `${s.acorns}`],
+      ["Next Up", `Stage ${s.stage}`],
+    ]);
+    this.dom.comingSoonModal.classList.remove("hidden");
+    this._syncAudioUi();
   }
 
   _returnToTitleScreen() {
@@ -374,6 +427,8 @@ class SquirrelQuestApp {
     this.gameScene.clearInputs();
     this.dom.pauseModal.classList.add("hidden");
     this.dom.stageClearModal.classList.add("hidden");
+    this.dom.defeatModal.classList.add("hidden");
+    this.dom.comingSoonModal.classList.add("hidden");
     this.dom.gameScreen.classList.remove("screen--active");
     this.dom.titleScreen.classList.add("screen--active");
     this._refreshTitleScreen();
@@ -477,7 +532,7 @@ class SquirrelQuestApp {
     // Resolve end-of-stage level-ups & advance checkpoint to the start of the next stage immediately,
     // so reloading or returning to Title at any point resumes cleanly at the next stage start!
     const lvlRes = resolveStageLevelUps(this.questState);
-    advanceToNextStage(this.questState, 2);
+    advanceToNextStage(this.questState);
     saveQuest(this.questState);
 
     // Switch to simple, stage-independent between-stages music!
@@ -842,10 +897,9 @@ class SquirrelQuestApp {
           new Set(["Health", "Attack", "Defense", "Potions"]),
         );
         this.dom.btnStageContinue.disabled = false;
-        this.dom.clearNextNote.textContent =
-          completedStage < 2
-            ? `Blessed with ${perk.name}! Click Continue to venture into Stage 2: The Forest!`
-            : `Blessed with ${perk.name}! Click Continue to explore a fresh procedural Forest run (Stage 3 coming next!).`;
+        this.dom.clearNextNote.textContent = isStageImplemented(this.questState.stage)
+          ? `Blessed with ${perk.name}! Click Continue to venture into Stage ${this.questState.stage}: ${this.questState.location}!`
+          : `Blessed with ${perk.name}! Click Continue to see what awaits beyond Stage ${completedStage}.`;
         this.dom.clearNextNote.classList.remove("hidden");
       });
 
