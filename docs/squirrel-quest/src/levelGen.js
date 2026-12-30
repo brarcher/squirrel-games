@@ -2244,7 +2244,7 @@ export function generateVolcanoStage(seed = 4) {
     }),
   );
 
-  // ==================== 4. POST-MINIBOSS VOLCANIC GAUNTLET ====================
+  // ==================== 4. POST-MINIBOSS VOLCANIC GAUNTLET (~1,400 px, matching Start->Miniboss!) ====================
   let postX = mbX + mbW;
   // Sketch's wide stepping-stone lava crossing right outside the miniboss exit door
   addLava(postX + 14, 72);
@@ -2254,15 +2254,39 @@ export function generateVolcanoStage(seed = 4) {
   pickups.push({ id: `vpost_ac_${++ctx.uid}`, type: "acorn", x: postX + 65, y: groundY - 28, collected: false });
   postX += 104;
 
-  // 2 brisk randomized chunks before Boss Arena
-  const postChunks = shuffle(rng, [
-    "iron_ladder_cliff",
-    "rock_worm_ridge",
-    "steam_vent_ascent",
-    "caldera_lava_bridge",
-  ]).slice(0, 2);
-  for (const ch of postChunks) {
-    postX += buildVolcanoChunk(ctx, ch, postX, 1) + randInt(rng, 10, 14);
+  // Full 6-chunk randomized volcanic gauntlet + mid-gauntlet Ladder Supply Outpost (~1,300+ px)
+  const postChunksA = shuffle(rng, VOLCANO_CHUNKS).slice(0, 3);
+  for (const ch of postChunksA) {
+    postX += buildVolcanoChunk(ctx, ch, postX, 1) + randInt(rng, 10, 16);
+  }
+
+  // Mid-gauntlet Obsidian Ladder Outpost (potion chest + steam vent high road!)
+  solids.push({ x: postX + 18, y: groundY - 42, w: 78, h: 42, style: "volcanic_rock" });
+  ladders.push({
+    id: `vpost_lad_${++ctx.uid}`,
+    x: postX + 4,
+    topY: groundY - 44,
+    bottomY: groundY,
+    w: 12,
+  });
+  chests.push({
+    id: `vpost_ch_${++ctx.uid}`,
+    x: postX + 56,
+    y: groundY - 42,
+    opened: false,
+    reward: "potion_bundle",
+  });
+  enemies.push(
+    spawnEnemy("rock_worm", postX + 82, groundY - 42, { uid: ++ctx.uid, patrolRange: 0 }),
+  );
+  addLava(postX + 102, 46);
+  platforms.push({ x: postX + 114, y: groundY - 20, w: 24, h: 6, style: "volcanic" });
+  enemies.push(spawnEnemy("fire_bat", postX + 124, groundY - 58, { uid: ++ctx.uid, patrolRange: 30 }));
+  postX += 164;
+
+  const postChunksB = shuffle(rng, VOLCANO_CHUNKS).slice(0, 3);
+  for (const ch of postChunksB) {
+    postX += buildVolcanoChunk(ctx, ch, postX, 1) + randInt(rng, 10, 16);
   }
 
   // ==================== 5. BIG ROCK BOSS ARENA & PORTAL ====================

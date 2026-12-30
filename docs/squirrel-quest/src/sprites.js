@@ -1912,11 +1912,13 @@ function drawBigRock(ctx, enemy, sx, sy, time, flash, blooms) {
   }
 
   const slam = enemy.state === "slam";
-  const windup = enemy.state === "windup";
+  const windup = enemy.state === "windup" || enemy.state === "charge_prep";
   const toss = enemy.state === "toss";
-  const bright = slam || windup || toss;
-  const bob = windup ? -5 : slam ? 3 : Math.round(Math.sin(time * 3.4) * 1.5);
-  const armY = windup ? -9 : slam ? 6 : toss ? -6 : Math.round(Math.sin(time * 3.4 + 0.7) * 2);
+  const charge = enemy.state === "charge";
+  const bright = slam || windup || toss || charge;
+  const bob = windup ? -5 : slam ? 3 : charge ? -2 : Math.round(Math.sin(time * 3.4) * 1.5);
+  const armY = windup ? -9 : slam ? 6 : charge ? 2 : toss ? -6 : Math.round(Math.sin(time * 3.4 + 0.7) * 2);
+  const armFwd = charge ? enemy.facing * 5 : 0;
 
   // 2 wide flat cracked boulder feet
   drawCrackedVolcanoBoulder(ctx, sx - 10, gy - 3, 7, 3, flash, slam);
@@ -1950,10 +1952,10 @@ function drawBigRock(ctx, enemy, sx, sy, time, flash, blooms) {
   px(ctx, sx + 2, by + 4, 2, 1, C.fang);
 
   // 4 floating stacked cracked rock fists!
-  drawCrackedVolcanoBoulder(ctx, sx - 21, by - 4 + armY, 5, 4, flash, bright);
-  drawCrackedVolcanoBoulder(ctx, sx - 25, by + 5 + Math.round(armY * 1.1), 5, 5, flash, bright);
-  drawCrackedVolcanoBoulder(ctx, sx + 21, by - 4 + armY, 5, 4, flash, bright);
-  drawCrackedVolcanoBoulder(ctx, sx + 25, by + 5 + Math.round(armY * 1.1), 5, 5, flash, bright);
+  drawCrackedVolcanoBoulder(ctx, sx - 21 + armFwd, by - 4 + armY, 5, 4, flash, bright);
+  drawCrackedVolcanoBoulder(ctx, sx - 25 + armFwd, by + 5 + Math.round(armY * 1.1), 5, 5, flash, bright);
+  drawCrackedVolcanoBoulder(ctx, sx + 21 + armFwd, by - 4 + armY, 5, 4, flash, bright);
+  drawCrackedVolcanoBoulder(ctx, sx + 25 + armFwd, by + 5 + Math.round(armY * 1.1), 5, 5, flash, bright);
 
   blooms.push({
     x: sx,

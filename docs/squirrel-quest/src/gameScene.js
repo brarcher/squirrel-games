@@ -228,10 +228,14 @@ export class GrasslandGameScene {
       if (boss.type === "big_rock") {
         bossTag =
           boss.state === "windup" || boss.state === "slam"
-            ? "QUAKE SLAM!"
-            : boss.state === "toss"
-              ? "BOULDER TOSS!"
-              : "MAGMA TITAN";
+            ? "QUAKE ERUPTION!"
+            : boss.state === "charge_prep" || boss.state === "charge"
+              ? "MAGMA RUSH!"
+              : boss.state === "toss"
+                ? "BOULDER BARRAGE!"
+                : boss.hp <= boss.maxHp * 0.55
+                  ? "ENRAGED TITAN"
+                  : "MAGMA TITAN";
       } else if (boss.type === "gulper") {
         bossTag =
           boss.state === "suction"
@@ -1994,77 +1998,143 @@ export class GrasslandGameScene {
     }
   }
 
-  /** Stage 4 Boss: Big Rock strides, winds up Quake Slams (shockwaves), and tosses magma boulders! */
+  /** Stage 4 Boss: Big Rock cycles through Quake Eruption, Magma Boulder Barrage, and Magma Fist Rush! */
   _updateBigRock(boss, dt, distToHero, absDist, arenaFloorY) {
     boss.stateTimer += dt;
     boss.y = arenaFloorY;
     const minX = boss.arenaMinX ?? boss.homeX - 64;
     const maxX = boss.arenaMaxX ?? boss.homeX + 64;
-    const enraged = boss.hp <= boss.maxHp * 0.5;
+    const enraged = boss.hp <= boss.maxHp * 0.55;
 
     if (boss.state === "normal") {
       boss.facing = distToHero < 0 ? -1 : 1;
-      boss.x = Math.max(minX, Math.min(maxX, boss.x + boss.facing * boss.speed * (enraged ? 1.1 : 0.85) * dt));
-      if (boss.stateTimer >= (enraged ? 1.7 : 2.2)) {
-        boss.nextAction = boss.nextAction === "toss" ? "windup" : "toss";
-        boss.state = boss.nextAction;
+      const moveSpeed = boss.speed * (enraged ? 1.45 : 1.15);
+      boss.x = Math.max(minX, Math.min(maxX, boss.x + boss.facing * moveSpeed * dt));
+      if (boss.stateTimer >= (enraged ? 0.78 : 1.15)) {
+        const cycle = ["windup", "toss", "charge_prep"];
+        boss.patternIdx = ((boss.patternIdx ?? -1) + 1) % cycle.length;
+        boss.state = cycle[boss.patternIdx];
         boss.stateTimer = 0;
         boss.actionFired = false;
         if (boss.state === "windup") {
-          this._addPopup(boss.x, boss.y - 40, "QUAKE SLAM!", "#ffca3a");
+          this._addPopup(boss.x, boss.y - 42, "QUAKE ERUPTION!", "#ffca3a");
+        } else if (boss.state === "charge_prep") {
+          boss.chargeDir = distToHero < 0 ? -1 : 1;
+          boss.facing = boss.chargeDir;
+          this._addPopup(boss.x, boss.y - 42, "MAGMA RUSH!", "#ff7a45");
+        } else if (boss.state === "toss") {
+          this._addPopup(boss.x, boss.y - 42, "BOULDER BARRAGE!", "#ffca3a");
         }
       }
     } else if (boss.state === "windup") {
       boss.facing = distToHero < 0 ? -1 : 1;
-      if (boss.stateTimer >= 0.72) {
+      if (boss.stateTimer >= (enraged ? 0.42 : 0.54)) {
         boss.state = "slam";
         boss.stateTimer = 0;
-        this.shakeTimer = 0.34;
+        this.shakeTimer = 0.38;
         if (typeof this.sfx.playBossSlam === "function") {
           this.sfx.playBossSlam();
         } else {
           this.sfx.playBossFall();
         }
-        // Send two low ground-hugging quake shockwaves left & right that Pip can jump over!
+        // 1. Fast ground-hugging quake shockwaves left & right!
         for (const dir of [-1, 1]) {
           this.projectiles.push({
             fromHero: false,
             kind: "quake_wave",
             x: boss.x + dir * 18,
             y: arenaFloorY - 3,
-            vx: dir * (enraged ? 105 : 88),
+            vx: dir * (enraged ? 142 : 115),
             vy: 0,
             damage: boss.attack,
-            life: 2.1,
+            life: 2.2,
             groundSkim: true,
+          });
+        }
+        // 2. Erupting fan of high-arcing magma boulders raining across the arena (keeps platform campers moving!)
+        const fanSpeeds = enraged ? [-86, -34, 34, 86] : [-68, 0, 68];
+        for (const vx of fanSpeeds) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "lava_boulder",
+            x: boss.x,
+            y: boss.y - 34,
+            vx,
+            vy: enraged ? -156 : -144,
+            damage: boss.attack - 2,
+            life: 2.8,
           });
         }
       }
     } else if (boss.state === "slam") {
-      if (boss.stateTimer >= 0.52) {
+      if (boss.stateTimer >= (enraged ? 0.36 : 0.44)) {
         boss.state = "normal";
         boss.stateTimer = 0;
       }
     } else if (boss.state === "toss") {
       boss.facing = distToHero < 0 ? -1 : 1;
-      if (!boss.actionFired && boss.stateTimer >= 0.38) {
+      if (!boss.actionFired && boss.stateTimer >= 0.28) {
         boss.actionFired = true;
         if (typeof this.sfx.playFireball === "function") this.sfx.playFireball();
-        const speeds = enraged ? [66, 98] : [80];
-        for (const sp of speeds) {
+        // Multi-arc magma boulder spread covering short, mid, and far ranges!
+        const arcs = enraged
+          ? [
+              { vx: 54, vy: -112 },
+              { vx: 88, vy: -124 },
+              { vx: 122, vy: -108 },
+              { vx: 148, vy: -92 },
+            ]
+          : [
+              { vx: 60, vy: -112 },
+              { vx: 98, vy: -122 },
+              { vx: 132, vy: -98 },
+            ];
+        for (const arc of arcs) {
           this.projectiles.push({
             fromHero: false,
             kind: "lava_boulder",
             x: boss.x + boss.facing * 20,
             y: boss.y - 24,
-            vx: boss.facing * sp,
-            vy: -102,
+            vx: boss.facing * arc.vx,
+            vy: arc.vy,
             damage: boss.attack,
-            life: 2.6,
+            life: 2.8,
           });
         }
       }
-      if (boss.stateTimer >= 0.9) {
+      if (boss.stateTimer >= (enraged ? 0.65 : 0.8)) {
+        boss.state = "normal";
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "charge_prep") {
+      boss.facing = boss.chargeDir || (distToHero < 0 ? -1 : 1);
+      if (boss.stateTimer >= (enraged ? 0.3 : 0.4)) {
+        boss.state = "charge";
+        boss.stateTimer = 0;
+        if (typeof this.sfx.playLavaSplash === "function") this.sfx.playLavaSplash();
+      }
+    } else if (boss.state === "charge") {
+      const dir = boss.chargeDir || boss.facing || -1;
+      const rushSpeed = boss.speed * (enraged ? 3.5 : 3.0);
+      const nextX = boss.x + dir * rushSpeed * dt;
+      const hitWall = nextX <= minX || nextX >= maxX;
+      boss.x = Math.max(minX, Math.min(maxX, nextX));
+      if (hitWall || boss.stateTimer >= 0.85) {
+        this.shakeTimer = 0.25;
+        if (typeof this.sfx.playRockShatter === "function") this.sfx.playRockShatter();
+        // Fireball splash when Big Rock brakes / slams into the arena edge!
+        for (const fdir of [-1, 1]) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "fireball",
+            x: boss.x + fdir * 14,
+            y: boss.y - 16,
+            vx: fdir * (enraged ? 82 : 68),
+            vy: -94,
+            damage: boss.attack - 2,
+            life: 2.0,
+          });
+        }
         boss.state = "normal";
         boss.stateTimer = 0;
       }
@@ -2076,13 +2146,18 @@ export class GrasslandGameScene {
     if (!this.stage.fallingLavaRocks) return;
     const h = this.hero;
     const tz = this.stage.templeZone;
+    const boss = this.stage.enemies.find((e) => e.isBoss);
+    const bossActive = Boolean(boss && boss.active && !boss.defeated && !boss.dying);
 
     // Don't rain lava rocks while deep inside the underground vault
     const underground = h.y > this.stage.groundY + 18;
     if (!underground) {
       this.lavaRockSpawnTimer -= dt;
-      if (this.lavaRockSpawnTimer <= 0 && this.fallingRocks.length < 3) {
-        this.lavaRockSpawnTimer = 2.4 + Math.random() * 1.3;
+      const maxRocks = bossActive ? 4 : 3;
+      if (this.lavaRockSpawnTimer <= 0 && this.fallingRocks.length < maxRocks) {
+        this.lavaRockSpawnTimer = bossActive
+          ? 1.35 + Math.random() * 0.75
+          : 2.4 + Math.random() * 1.3;
         // Pick an X in the visible sky that gives Pip a fair chance to dodge!
         let rx = this.cameraX + 18 + Math.random() * (PW - 36);
         if (Math.abs(rx - h.x) < 16) {

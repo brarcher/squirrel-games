@@ -601,14 +601,22 @@ test("Gulper suction pulls Pip at an angle in front (or slightly above) and has 
   assert.equal(sceneStub.hero.y, behindY, "Expected zero vertical suction behind Gulper");
 });
 
-test("Stage 4 Volcano matches Forest-scale length, includes sketched landmarks, ladders, lava pools, and varies across seeds", () => {
+test("Stage 4 Volcano balances Start->Miniboss and Miniboss->Boss lengths, includes sketched landmarks, ladders, lava pools, and varies across seeds", () => {
   const s1 = generateStage(4, 404);
   const s2 = generateStage(4, 909);
   assert.equal(s1.stage, 4);
   assert.equal(s1.theme, "volcano");
   assert.equal(s1.name, "The Volcano");
   assert.equal(s1.fallingLavaRocks, true);
-  assert.ok(s1.length >= 2150 && s1.length <= 2750, `Expected Forest-scale length, got ${s1.length}`);
+
+  // Start -> Miniboss and Miniboss Exit -> Boss Arena match ~1:1 (~1,410 px each!)
+  const startToMiniboss = s1.templeZone.x;
+  const minibossToBoss = s1.bossZone.x - (s1.templeZone.x + s1.templeZone.w);
+  assert.ok(startToMiniboss >= 1380 && startToMiniboss <= 1520, `Unexpected pre-miniboss length ${startToMiniboss}`);
+  assert.ok(
+    Math.abs(minibossToBoss - startToMiniboss) <= 140,
+    `Expected post-miniboss (${minibossToBoss}) to match pre-miniboss (${startToMiniboss})`,
+  );
 
   // Consistent opening landmarks: Lava Pools, Ghost Blocks underground vault + exit ladder, Sky Ladder + chest
   assert.ok(s1.lavaZones.length >= 6, "Expected multiple bubbling lava pools");
@@ -625,6 +633,7 @@ test("Stage 4 Volcano matches Forest-scale length, includes sketched landmarks, 
   assert.equal(miniboss.active, false);
   const boss = s1.enemies.find((e) => e.id === "stage_boss");
   assert.equal(boss.type, "big_rock");
+  assert.ok(boss.maxHp >= 500, `Expected tough Big Rock HP >= 500, got ${boss.maxHp}`);
   assert.equal(boss.active, false);
   assert.equal(s1.portal.visible, false);
 
@@ -725,14 +734,15 @@ test("Stage 4 climbable iron ladders lift Pip smoothly and Miniboss dome blocks 
   assert.ok(sceneStub.fallingRocks[0].y <= stage.templeZone.y, "Lava rock must not pass through dome roof");
 });
 
-test("Stage 4 Boss Big Rock unleashes Quake Slam shockwaves and persists crumbled upon defeat", () => {
+test("Stage 4 Boss Big Rock unleashes Quake Eruption shockwaves + magma fountain, Boulder Barrage, Magma Rush, and persists crumbled upon defeat", () => {
   const stage = generateVolcanoStage(404);
   const boss = stage.enemies.find((e) => e.id === "stage_boss");
   boss.active = true;
   boss.state = "windup";
-  boss.stateTimer = 0.7;
+  boss.stateTimer = 0.52;
 
   let slamSfx = 0;
+  let fireballSfx = 0;
   const sceneStub = {
     stage,
     questState: createInitialQuestState(404),
@@ -744,15 +754,38 @@ test("Stage 4 Boss Big Rock unleashes Quake Slam shockwaves and persists crumble
         slamSfx += 1;
       },
       playBossFall() {},
+      playFireball() {
+        fireballSfx += 1;
+      },
+      playLavaSplash() {},
+      playRockShatter() {},
     },
     _addPopup() {},
   };
 
-  GrasslandGameScene.prototype._updateBigRock.call(sceneStub, boss, 0.1, -60, 60, boss.homeY);
+  // 1. Quake Eruption spawns 2 ground shockwaves AND 3 erupting magma boulders!
+  GrasslandGameScene.prototype._updateBigRock.call(sceneStub, boss, 0.08, -60, 60, boss.homeY);
   assert.equal(boss.state, "slam");
   assert.equal(slamSfx, 1);
-  const waves = sceneStub.projectiles.filter((p) => p.kind === "quake_wave");
-  assert.equal(waves.length, 2, "Expected left and right quake shockwaves from Big Rock Slam");
+  assert.equal(sceneStub.projectiles.filter((p) => p.kind === "quake_wave").length, 2);
+  assert.equal(sceneStub.projectiles.filter((p) => p.kind === "lava_boulder").length, 3);
+
+  // 2. Boulder Barrage hurls a 3-boulder multi-arc spread!
+  sceneStub.projectiles = [];
+  boss.state = "toss";
+  boss.stateTimer = 0.25;
+  boss.actionFired = false;
+  GrasslandGameScene.prototype._updateBigRock.call(sceneStub, boss, 0.08, -90, 90, boss.homeY);
+  assert.equal(fireballSfx, 1);
+  assert.equal(sceneStub.projectiles.filter((p) => p.kind === "lava_boulder").length, 3);
+
+  // 3. Magma Rush bull-rushes across the arena!
+  boss.state = "charge";
+  boss.chargeDir = -1;
+  boss.stateTimer = 0;
+  const xBeforeRush = boss.x;
+  GrasslandGameScene.prototype._updateBigRock.call(sceneStub, boss, 0.2, -90, 90, boss.homeY);
+  assert.ok(boss.x < xBeforeRush - 15, "Expected fast Magma Rush movement across arena");
 
   GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, boss);
   assert.equal(boss.persistDefeated, true, "Big Rock should remain as a smoking boulder pile on defeat");
