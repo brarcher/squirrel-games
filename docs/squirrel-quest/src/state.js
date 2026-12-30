@@ -68,8 +68,10 @@ export function sanitizeQuestState(raw) {
         ? raw.chapter
         : base.stage;
 
-  const location =
-    typeof raw.location === "string" && raw.location.trim().length > 0
+  const stageTheme = STAGE_THEMES[stage - 1];
+  const location = stageTheme
+    ? stageTheme.name
+    : typeof raw.location === "string" && raw.location.trim().length > 0
       ? raw.location.trim().slice(0, 48)
       : base.location;
 
