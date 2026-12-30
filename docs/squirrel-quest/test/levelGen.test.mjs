@@ -456,16 +456,26 @@ test("Stage 3 Ocean allows mid-water Mario-style swim kicks, disables Bow underw
   assert.ok(ambushDoors.every((d) => d.open === true));
   assert.ok(popups.includes("AMBUSH CLEARED!"));
 
-  // 5. Zap the Barnacle fires horizontal leftward electric bolts across its swim lane!
+  // 5. Zap the Barnacle shoots its horizontal lightning beam ALL THE WAY across the Miniboss Sanctuary!
   const zap = stage.enemies.find((e) => e.id === "temple_miniboss");
   zap.active = true;
-  zap.state = "zap";
-  zap.stateTimer = 0;
-  zap.shotsFired = 0;
-  sceneStub.hero.x = zap.x - 60;
+  zap.state = "charge";
+  zap.stateTimer = 0.6;
+  let zapHits = 0;
+  sceneStub._damageHero = () => {
+    zapHits += 1;
+  };
+  // Place Pip all the way at the FAR LEFT side of the Miniboss Sanctuary, in Zap's horizontal lane!
+  sceneStub.hero.x = stage.templeZone.x + 12;
   sceneStub.hero.y = zap.y - 18;
-  sceneStub.projectiles = [];
-  GrasslandGameScene.prototype._updateZapBarnacle.call(sceneStub, zap, 0.95, -60, 60, zap.homeY);
-  assert.equal(sceneStub.projectiles.length, 3);
-  assert.ok(sceneStub.projectiles.every((p) => p.kind === "zap" && p.vx < 0 && p.vy === 0));
+  GrasslandGameScene.prototype._updateZapBarnacle.call(sceneStub, zap, 0.1, sceneStub.hero.x - zap.x, Math.abs(sceneStub.hero.x - zap.x), zap.homeY);
+  assert.equal(zap.state, "zap");
+  GrasslandGameScene.prototype._updateZapBarnacle.call(sceneStub, zap, 0.1, sceneStub.hero.x - zap.x, Math.abs(sceneStub.hero.x - zap.x), zap.homeY);
+  assert.equal(zapHits, 1, "Expected Zap horizontal beam to strike Pip all the way across the Miniboss Sanctuary");
+
+  // Ducking down near the sanctuary seabed safely dodges the horizontal beam!
+  zapHits = 0;
+  sceneStub.hero.y = stage.templeZone.y + stage.templeZone.h - 4;
+  GrasslandGameScene.prototype._updateZapBarnacle.call(sceneStub, zap, 0.1, sceneStub.hero.x - zap.x, Math.abs(sceneStub.hero.x - zap.x), zap.homeY);
+  assert.equal(zapHits, 0, "Expected Pip swimming below the beam to dodge cleanly");
 });

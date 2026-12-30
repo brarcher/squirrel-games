@@ -1517,11 +1517,12 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
 function drawZapTheBarnacle(ctx, enemy, sx, sy, time, flash, blooms) {
   const y = Math.round(sy);
   const zap = enemy.state === "zap";
+  const charging = enemy.state === "charge";
   const defeated = enemy.defeated || enemy.dying || enemy.state === "defeated";
 
   if (enemy.wallMount === "right") {
     // Mounted sideways directly on the right coral wall right above the exit door!
-    // Barnacle base clings to the wall at wallX; stalks & electric arcs jut horizontally LEFT.
+    // Barnacle base clings to the wall at wallX; stalks & electric beams shoot horizontally LEFT across the whole arena.
     const wallX = Math.round(sx) + Math.round((enemy.w || 40) / 2);
     const cy = y - Math.round((enemy.h || 46) / 2);
 
@@ -1558,7 +1559,7 @@ function drawZapTheBarnacle(ctx, enemy, sx, sy, time, flash, blooms) {
       let tipY = cy + st.oy;
       for (let seg = 0; seg < st.len; seg += 2) {
         const t = seg / st.len;
-        const sway = Math.round(Math.sin(time * (zap ? 8 : 3.2) + st.ph + seg * 0.22) * 2.4 * t);
+        const sway = Math.round(Math.sin(time * (zap || charging ? 9 : 3.2) + st.ph + seg * 0.22) * 2.4 * t);
         const tx = wallX - 7 - seg;
         const ty = cy + st.oy + sway;
         px(ctx, tx, ty - 2, 3, 5, C.ink);
@@ -1574,14 +1575,14 @@ function drawZapTheBarnacle(ctx, enemy, sx, sy, time, flash, blooms) {
       px(ctx, tipX - 6, tipY - 2, 4, 5, C.ink);
       px(ctx, tipX - 9, tipY - 1, 4, 3, C.ink);
       px(ctx, tipX - 2, tipY - 2, 2, 5, flash ? C.white : C.spireDark);
-      px(ctx, tipX - 5, tipY - 1, 4, 3, zap ? C.zapCyan : C.spireTip);
-      px(ctx, tipX - 8, tipY, 4, 1, zap ? C.white : C.zapCyan);
+      px(ctx, tipX - 5, tipY - 1, 4, 3, zap || charging ? C.zapCyan : C.spireTip);
+      px(ctx, tipX - 8, tipY, 4, 1, zap || charging ? C.white : C.zapCyan);
       tips.push({ x: tipX - 7, y: tipY });
     });
 
-    const boltStep = Math.floor(time * 14);
+    const boltStep = Math.floor(time * 16);
     for (let i = 0; i < tips.length - 1; i += 1) {
-      if (zap || (i + boltStep) % 3 === 0) {
+      if (zap || charging || (i + boltStep) % 3 === 0) {
         const a = tips[i];
         const b = tips[i + 1];
         const mx = Math.round((a.x + b.x) / 2) + ((boltStep + i) % 2 === 0 ? -2 : 2);
@@ -1591,20 +1592,62 @@ function drawZapTheBarnacle(ctx, enemy, sx, sy, time, flash, blooms) {
         px(ctx, Math.min(b.x, mx), b.y, Math.abs(b.x - mx) + 1, 1, C.zapGold);
       }
     }
-    if (zap) {
-      // Surging horizontal leftward lightning lances telegraphing the horizontal bolt barrage!
+
+    if (charging) {
+      // Bright crackling charge orbs at the tips telegraphing the incoming full-arena beam!
+      const pulse = boltStep % 2 === 0 ? 1 : 0;
       for (const t of [tips[1], tips[3], tips[5]]) {
-        const zig = boltStep % 2 === 0 ? -1 : 1;
-        px(ctx, t.x - 18, t.y - 1, 18, 3, C.zapCyan);
-        px(ctx, t.x - 18, t.y + zig, 18, 1, C.white);
+        px(ctx, t.x - 4 - pulse, t.y - 3 - pulse, 6 + pulse * 2, 6 + pulse * 2, C.zapCyan);
+        px(ctx, t.x - 2, t.y - 1, 3, 3, C.zapGold);
+        px(ctx, t.x - 1, t.y, 1, 1, C.white);
         blooms.push({
-          x: t.x - 8,
+          x: t.x - 2,
+          y: t.y,
+          r: 22,
+          inner: "rgba(255, 240, 120, 0.72)",
+          outer: "rgba(110, 245, 255, 0)",
+        });
+      }
+    } else if (zap) {
+      // Full-arena horizontal crackling lightning beams shooting ALL THE WAY to the left sanctuary wall!
+      const leftWallSx =
+        enemy.arenaMinX != null
+          ? Math.round(sx - (enemy.x - enemy.arenaMinX))
+          : Math.round(wallX - 240);
+      const beamSpireTips = [tips[1], tips[3], tips[5]];
+      beamSpireTips.forEach((t, bIdx) => {
+        const beamLen = Math.max(24, Math.round(t.x - leftWallSx));
+        const segW = 12;
+        // Soft outer horizontal glow band
+        ctx.save();
+        ctx.globalAlpha = 0.35;
+        px(ctx, leftWallSx, t.y - 3, beamLen, 7, C.zapCyan);
+        ctx.restore();
+        // Jagged animated lightning segments spanning the entire chamber!
+        for (let bx = leftWallSx; bx < t.x; bx += segW) {
+          const w = Math.min(segW, t.x - bx);
+          const jag = Math.round(Math.sin(bx * 0.19 + boltStep * 1.9 + bIdx * 2.1) * 2.1);
+          px(ctx, bx, t.y - 1 + jag, w, 3, C.zapCyan);
+          px(ctx, bx, t.y + jag, w, 1, (Math.floor(bx / segW) + boltStep) % 3 === 0 ? C.zapGold : C.white);
+        }
+        // Impact sparks where the lightning beam hits the far left wall!
+        px(ctx, leftWallSx, t.y - 4 + (boltStep % 2), 3, 8, C.zapCyan);
+        px(ctx, leftWallSx, t.y - 2, 2, 4, C.white);
+        blooms.push({
+          x: t.x - 10,
           y: t.y,
           r: 24,
           inner: "rgba(110, 245, 255, 0.72)",
           outer: "rgba(110, 245, 255, 0)",
         });
-      }
+        blooms.push({
+          x: Math.round((leftWallSx + t.x) / 2),
+          y: t.y,
+          r: 22,
+          inner: "rgba(110, 245, 255, 0.38)",
+          outer: "rgba(110, 245, 255, 0)",
+        });
+      });
     } else {
       blooms.push({
         x: wallX - 28,

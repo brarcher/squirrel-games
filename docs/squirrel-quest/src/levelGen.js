@@ -1607,7 +1607,7 @@ export function generateOceanStage(seed = 3) {
       h: 46,
       facing: -1,
       patrolRange: 0,
-      arenaMinX: tx(92),
+      arenaMinX: tx(91),
       arenaMaxX: tx(106),
     }),
   );
