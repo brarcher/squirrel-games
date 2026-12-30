@@ -747,6 +747,16 @@ export class GrasslandGameScene {
       this.shakeTimer = 0.45;
       this.sfx.playBossFall();
       this._addPopup(enemy.x, enemy.y - 36, `+${enemy.xp} XP!`, "#7dff9b");
+    } else if (enemy.type === "king_acid_spitter") {
+      enemy.state = "defeated";
+      enemy.fallProgress = 0;
+      enemy.persistDefeated = true;
+      enemy.vx = 0;
+      enemy.vy = 0;
+      enemy.y = enemy.homeY;
+      this.shakeTimer = 0.3;
+      this.sfx.playEnemyDefeat();
+      this._addPopup(enemy.x, enemy.y - 30, `+${enemy.xp} XP!`, "#86ff70");
     } else {
       this.sfx.playEnemyDefeat();
       this._addPopup(enemy.x, enemy.y - enemy.h - 10, `+${enemy.xp} XP`, "#9eeeff");
@@ -827,6 +837,14 @@ export class GrasslandGameScene {
             this.stage.portal.unlocked = true;
             this.sfx.playPortal();
             this._addPopup(this.stage.portal.x, this.stage.portal.y - 30, "PORTAL APPEARED!", "#7ceeff");
+          }
+        } else if (e.type === "king_acid_spitter") {
+          e.y = e.homeY;
+          e.fallProgress = Math.min(1, e.deathTimer / 0.72);
+          if (e.deathTimer >= 0.85) {
+            e.fallProgress = 1;
+            e.dying = false;
+            e.defeated = true;
           }
         } else if (e.deathTimer >= 0.35) {
           e.defeated = true;
@@ -1562,15 +1580,15 @@ export class GrasslandGameScene {
       }
     }
 
-    // 9. Active Enemies, Minibosses, & Stage Bosses
+    // 9. Active Enemies, Minibosses, & Stage Bosses (plus persistent flattened puddles like defeated King Acid Spitter)
     for (const e of this.stage.enemies) {
-      if (e.defeated || !e.active) continue;
+      if (!e.active || (e.defeated && !e.persistDefeated)) continue;
       const sx = e.x - camX;
       const sy = e.y - camY;
       if (sx < -44 || sx > PW + 44) continue;
       drawEnemySprite(pctx, e, sx, sy, this.time, blooms);
 
-      if (!e.isBoss && !e.isMiniboss && !e.dying && e.hp < e.maxHp) {
+      if (!e.isBoss && !e.isMiniboss && !e.dying && !e.defeated && e.hp < e.maxHp) {
         const bw = 14;
         const bx = Math.round(sx - bw / 2);
         const by = Math.round(sy - e.h - 5);

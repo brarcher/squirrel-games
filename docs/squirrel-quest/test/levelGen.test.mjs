@@ -205,3 +205,53 @@ test("Forest water hazard deals exact 5 damage and teleports Pip back to the las
   assert.ok(popups.includes("SPLASH!"));
   assert.ok(popups.includes("-5"));
 });
+
+test("King Acid Spitter flattens on defeat, remains flat on the floor, and lets Pip walk past safely", () => {
+  const stage = generateForestStage(2026);
+  const qs = createInitialQuestState(2026);
+  const king = stage.enemies.find((e) => e.id === "temple_miniboss");
+  assert.equal(king.type, "king_acid_spitter");
+  king.active = true;
+  king.y = king.homeY - 24; // mid-leap when defeated
+
+  let heroDamaged = false;
+  const sceneStub = {
+    stage: { ...stage, enemies: [king] },
+    questState: qs,
+    shakeTimer: 0,
+    stageStats: { enemiesDefeated: 0, xpEarned: 0, acornsEarned: 0, potionsUsed: 0 },
+    hero: { x: king.x, y: king.homeY, invulnTimer: 0 },
+    sfx: {
+      playEnemyDefeat() {},
+      playBossFall() {},
+      playBossVictory() {},
+      playPortal() {},
+    },
+    _addPopup() {},
+    _damageHero() {
+      heroDamaged = true;
+    },
+  };
+
+  GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, king);
+  assert.equal(king.dying, true);
+  assert.equal(king.state, "defeated");
+  assert.equal(king.persistDefeated, true);
+  assert.equal(king.y, king.homeY);
+
+  // Mid-melt animation progresses fallProgress smoothly
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.36);
+  assert.ok(king.fallProgress > 0.4 && king.fallProgress < 0.7);
+  assert.equal(king.defeated, false);
+
+  // Completes melt into flat puddle -> defeated=true (unlocks door), stays persistDefeated=true!
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.6);
+  assert.equal(king.fallProgress, 1);
+  assert.equal(king.dying, false);
+  assert.equal(king.defeated, true);
+  assert.equal(king.persistDefeated, true);
+
+  // Pip walks right over/past the flattened King Acid Spitter -> zero damage!
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.1);
+  assert.equal(heroDamaged, false);
+});

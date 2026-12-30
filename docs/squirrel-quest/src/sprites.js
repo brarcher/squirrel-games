@@ -414,7 +414,7 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
   const isAtk = enemy.state === "attack";
 
   ctx.save();
-  if (enemy.dying && !enemy.isBoss) {
+  if (enemy.dying && !enemy.isBoss && enemy.type !== "king_acid_spitter") {
     ctx.globalAlpha = Math.max(0.15, 1 - enemy.deathTimer * 2.5);
   }
 
@@ -1127,6 +1127,81 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
 function drawKingAcidSpitter(ctx, enemy, sx, sy, time, flash, blooms) {
   const f = Math.floor(time * 6) % 4;
   const y = Math.round(sy);
+  const isFlat = enemy.dying || enemy.defeated || enemy.state === "defeated";
+
+  if (isFlat) {
+    const p = enemy.defeated ? 1 : Math.min(1, Math.max(0, enemy.fallProgress || 0));
+    const ease = 1 - (1 - p) * (1 - p);
+
+    if (p < 0.72) {
+      // Smooth melting/squishing collapse from tall dome down into wide puddle!
+      const h = Math.max(7, Math.round(30 - ease * 24));
+      const halfW = Math.round(15 + ease * 7);
+      const topY = y - h - 2;
+
+      px(ctx, sx - halfW - 1, topY - 1, (halfW + 1) * 2, h + 3, C.ink);
+      px(ctx, sx - halfW, topY, halfW * 2, h + 1, flash ? C.white : C.acidCore);
+      px(ctx, sx - halfW + 2, topY, Math.max(6, halfW * 2 - 4), Math.max(2, Math.round(h * 0.28)), C.acidHi);
+      px(ctx, sx - halfW, y - 4, halfW * 2, 4, C.acidDark);
+
+      // Squinting eyes sliding down with the dome
+      const eyeY = Math.min(y - 6, topY + Math.round(h * 0.32));
+      px(ctx, sx - 8, eyeY, 4, 2, C.ink);
+      px(ctx, sx + 3, eyeY, 4, 2, C.ink);
+
+      // Golden crown settling downward onto the flattening slime!
+      const crY = topY - 8;
+      px(ctx, sx - 8, crY + 4, 16, 4, C.ink);
+      px(ctx, sx - 7, crY + 5, 14, 2, C.gold);
+      px(ctx, sx - 8, crY + 1, 3, 4, C.ink);
+      px(ctx, sx - 7, crY + 2, 1, 3, C.goldHi);
+      px(ctx, sx - 1, crY, 3, 5, C.ink);
+      px(ctx, sx, crY + 1, 1, 4, C.goldHi);
+      px(ctx, sx + 5, crY + 1, 3, 4, C.ink);
+      px(ctx, sx + 6, crY + 2, 1, 3, C.gold);
+      blooms.push({
+        x: sx,
+        y: y - Math.round(h / 2) - 4,
+        r: 26,
+        inner: "rgba(155, 255, 120, 0.42)",
+        outer: "rgba(155, 255, 120, 0)",
+      });
+      return;
+    }
+
+    // Fully defeated: flat melted royal puddle with dizzy eyes & golden crown resting on top!
+    const ripple = Math.sin(time * 2.5) > 0.4 ? 1 : 0;
+    px(ctx, sx - 22 - ripple, y - 6, 44 + ripple * 2, 6, C.ink);
+    px(ctx, sx - 20 - ripple, y - 5, 40 + ripple * 2, 4, C.acidDark);
+    px(ctx, sx - 16, y - 6, 32, 3, C.acidCore);
+    px(ctx, sx - 12, y - 6, 18, 1, C.acidHi);
+    // Flat dizzy eyes resting in the puddle
+    px(ctx, sx - 8, y - 5, 3, 2, C.ink);
+    px(ctx, sx - 7, y - 5, 1, 1, C.white);
+    px(ctx, sx + 2, y - 5, 3, 2, C.ink);
+    px(ctx, sx + 3, y - 5, 1, 1, C.white);
+    // Royal golden crown resting on the flattened slime!
+    const cy = y - 12;
+    px(ctx, sx - 7, cy + 4, 15, 4, C.ink);
+    px(ctx, sx - 6, cy + 5, 13, 2, C.gold);
+    px(ctx, sx - 6, cy + 6, 13, 1, C.crownShade);
+    px(ctx, sx - 7, cy + 1, 3, 4, C.ink);
+    px(ctx, sx - 6, cy + 2, 1, 3, C.goldHi);
+    px(ctx, sx - 1, cy, 3, 5, C.ink);
+    px(ctx, sx, cy + 1, 1, 4, C.goldHi);
+    px(ctx, sx + 5, cy + 1, 3, 4, C.ink);
+    px(ctx, sx + 6, cy + 2, 1, 3, C.gold);
+    px(ctx, sx, cy + 5, 1, 1, C.potionRed);
+    blooms.push({
+      x: sx,
+      y: y - 7,
+      r: 20,
+      inner: "rgba(255, 225, 110, 0.34)",
+      outer: "rgba(255, 225, 110, 0)",
+    });
+    return;
+  }
+
   const volley = enemy.state === "volley";
   const squash = volley ? (f === 1 ? 3 : -1) : f === 1 || f === 3 ? 1 : 0;
 
