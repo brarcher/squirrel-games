@@ -29,6 +29,7 @@ import {
   drawStagePortal,
   drawTempleBackdrop,
   drawTempleDoor,
+  drawWaterZone,
 } from "./sprites.js";
 
 const PW = WORLD_CONFIG.pixelWidth;
@@ -82,6 +83,8 @@ export class GrasslandGameScene {
     return {
       x: 28,
       y: WORLD_CONFIG.groundY,
+      lastSafeX: 28,
+      lastSafeY: WORLD_CONFIG.groundY,
       vx: 0,
       vy: 0,
       knockbackVx: 0,
@@ -113,6 +116,8 @@ export class GrasslandGameScene {
     this.shakeTimer = 0;
     this.hero = this._createHeroRuntime();
     this.hero.y = stageData.groundY;
+    this.hero.lastSafeX = this.hero.x;
+    this.hero.lastSafeY = stageData.groundY;
     this.projectiles = [];
     this.popups = [];
     this.stageStats = {
@@ -193,27 +198,48 @@ export class GrasslandGameScene {
     const boss = this.stage.enemies.find((e) => e.isBoss);
     let activeBoss = null;
     if (boss && boss.active && !boss.defeated && !boss.dying) {
+      let bossTag = "BOSS";
+      if (boss.type === "sausage_assassin") {
+        bossTag =
+          boss.state === "slash"
+            ? "CLEAVER SLASH"
+            : boss.state === "throw"
+              ? "CLEAVER THROW"
+              : boss.enraged
+                ? "SIZZLING!"
+                : "BOSS";
+      } else if (boss.state === "final") {
+        bossTag = "FINAL FORM";
+      } else if (boss.state === "defense") {
+        bossTag = "DEFENSE";
+      } else if (boss.state === "attack") {
+        bossTag = "ATTACK";
+      }
       activeBoss = {
         kind: "boss",
         name: boss.name,
         hp: boss.hp,
         maxHp: boss.maxHp,
-        tag:
-          boss.state === "final"
-            ? "FINAL FORM"
-            : boss.state === "defense"
-              ? "DEFENSE"
-              : boss.state === "attack"
-                ? "ATTACK"
-                : "BOSS",
+        tag: bossTag,
       };
     } else if (miniboss && miniboss.active && !miniboss.defeated && !miniboss.dying) {
+      let miniTag = "MINIBOSS";
+      if (miniboss.type === "king_acid_spitter") {
+        miniTag =
+          miniboss.state === "volley"
+            ? "ACID VOLLEY!"
+            : miniboss.state === "slam"
+              ? "ROYAL LEAP!"
+              : "MINIBOSS";
+      } else if (miniboss.state === "glitch") {
+        miniTag = "GLITCHING!";
+      }
       activeBoss = {
         kind: "miniboss",
         name: miniboss.name,
         hp: miniboss.hp,
         maxHp: miniboss.maxHp,
-        tag: miniboss.state === "glitch" ? "GLITCHING!" : "MINIBOSS",
+        tag: miniTag,
       };
     }
 
@@ -253,18 +279,19 @@ export class GrasslandGameScene {
       Math.min(this.stage.length - PW, this.hero.x - PW * 0.36),
     );
     let targetCamY = 0;
+    const minCamY = this.stage.worldMinY ?? WORLD_CONFIG.worldMinY;
     if (this.hero.y > this.stage.groundY + 12) {
       // Smoothly pan down into the underground secret chamber!
       targetCamY = Math.min(WORLD_CONFIG.worldMaxY - PH, this.hero.y - PH * 0.72);
-    } else if (this.hero.y < this.stage.groundY - 46) {
-      // Gently pan up when bouncing onto high sky platforms or climbing temple roof
-      targetCamY = Math.max(WORLD_CONFIG.worldMinY, this.hero.y - PH * 0.52);
+    } else if (this.hero.y < this.stage.groundY - 38) {
+      // Smoothly pan up when bouncing onto high sky platforms or scaling the Forest climbing tower!
+      targetCamY = Math.max(minCamY, this.hero.y - PH * 0.56);
     }
 
     this.cameraX += (targetCamX - this.cameraX) * Math.min(1, dt * 8.0);
     this.cameraY += (targetCamY - this.cameraY) * Math.min(1, dt * 6.5);
 
-    // Check Stage Exit Portal (appears & unlocks after Grassland Boss falls over!)
+    // Check Stage Exit Portal (appears & unlocks after Stage Boss falls over!)
     const portal = this.stage.portal;
     if (
       portal.unlocked &&
@@ -304,7 +331,7 @@ export class GrasslandGameScene {
   _checkZoneTriggers() {
     const h = this.hero;
 
-    // 1. Stone Temple entry trigger -> Lost Robot Miniboss spawns!
+    // 1. Stone Temple / Wood Fort entry trigger -> Stage Miniboss spawns!
     const tz = this.stage.templeZone;
     if (tz && !tz.entered && h.x > tz.x + 20 && h.x < tz.x + tz.w && h.y <= this.stage.groundY + 2) {
       tz.entered = true;
@@ -312,19 +339,19 @@ export class GrasslandGameScene {
       if (bot && !bot.defeated) {
         bot.active = true;
         this.shakeTimer = 0.22;
-        this._addPopup(bot.x, bot.y - 30, "LOST ROBOT!", "#7ceeff");
+        this._addPopup(bot.x, bot.y - 30, `${bot.name.toUpperCase()}!`, "#7ceeff");
       }
     }
 
-    // 2. Boss Arena entry trigger -> 4-Form Grassland Boss spawns!
+    // 2. Boss Arena entry trigger -> Stage Boss spawns!
     const bz = this.stage.bossZone;
-    if (bz && !bz.entered && h.x > bz.x + 14 && h.x < bz.x + bz.w) {
+    if (bz && !bz.entered && h.x > bz.x + 14 && h.x < bz.x + bz.w && h.y >= bz.y) {
       bz.entered = true;
       const boss = this.stage.enemies.find((e) => e.id === "stage_boss");
       if (boss && !boss.defeated) {
         boss.active = true;
         this.shakeTimer = 0.3;
-        this._addPopup(boss.x, boss.y - 34, "MEADOW GUARDIAN!", "#ff9eb0");
+        this._addPopup(boss.x, boss.y - 34, `${boss.name.toUpperCase()}!`, "#ff9eb0");
       }
     }
   }
@@ -502,21 +529,41 @@ export class GrasslandGameScene {
       }
     }
 
-    // Surface mossy ground (solid everywhere except over floorGaps like Ghost Blocks / Boss Arena!)
+    // Surface mossy ground (solid everywhere except over floorGaps like Ghost Blocks / Water / Boss Arena!)
     if (!this._isOverFloorGap(h.x) && h.vy >= 0 && prevY <= this.stage.groundY + 4 && h.y >= this.stage.groundY) {
       h.y = this.stage.groundY;
       h.vy = 0;
       h.onGround = true;
     }
 
+    // Record last safe land touched (for Forest Water teleport recovery!)
+    if (h.onGround && !this._isOverWater(h.x)) {
+      const overGhost = (this.stage.ghostBlocks || []).some(
+        (gb) => h.x >= gb.x && h.x <= gb.x + gb.w,
+      );
+      if (!overGhost) {
+        h.lastSafeX = h.x;
+        h.lastSafeY = h.y;
+      }
+    }
+
+    // Forest Water Hazard: deals flat 5 damage & teleports hero back to the last land they touched!
+    for (const wz of this.stage.waterZones || []) {
+      if (h.x + halfW > wz.x + 2 && h.x - halfW < wz.x + wz.w - 2 && h.y >= wz.y + 1) {
+        this._handleWaterFall(wz);
+        break;
+      }
+    }
+
     // Safety floor clamp in case anything ever drops deep
     if (h.y > WORLD_CONFIG.worldMaxY) {
-      h.y = this.stage.groundY;
+      h.x = h.lastSafeX;
+      h.y = h.lastSafeY;
       h.vy = 0;
       h.onGround = true;
     }
 
-    // Bouncy Spring Shrooms! (hero bounces high; enemies walk right past them!)
+    // Bouncy Spring Shrooms & Forest Glowshroom Pads! (hero bounces high; enemies walk right past!)
     for (const sp of this.stage.springs) {
       if (sp.bounceTimer > 0) sp.bounceTimer = Math.max(0, sp.bounceTimer - dt);
       if (
@@ -564,6 +611,48 @@ export class GrasslandGameScene {
     }
   }
 
+  _isOverWater(x) {
+    for (const wz of this.stage.waterZones || []) {
+      if (x >= wz.x && x <= wz.x + wz.w) return true;
+    }
+    return false;
+  }
+
+  _handleWaterFall(wz) {
+    const h = this.hero;
+    if (this.finished) return;
+    if (typeof this.sfx.playWaterSplash === "function") {
+      this.sfx.playWaterSplash();
+    } else {
+      this.sfx.playHeroHurt();
+    }
+    this._addPopup(h.x, wz.y - 8, "SPLASH!", "#7ceeff");
+
+    // Teleport hero cleanly back to the last safe land they touched
+    h.x = h.lastSafeX;
+    h.y = h.lastSafeY;
+    h.vx = 0;
+    h.vy = 0;
+    h.knockbackVx = 0;
+    h.knockbackTimer = 0;
+    h.onGround = true;
+
+    // Deal exact 5 water damage + brief invulnerability for soft-edge safety
+    const dmg = WORLD_CONFIG.waterDamage || 5;
+    this.questState.hp = Math.max(0, this.questState.hp - dmg);
+    h.invulnTimer = WORLD_CONFIG.invulnDuration;
+    this.shakeTimer = 0.22;
+    this._addPopup(h.x, h.y - 22, `-${dmg}`, "#7ceeff");
+
+    if (this.questState.hp <= 0) {
+      this.finished = true;
+      this._emitHud();
+      if (this.onHeroDefeated) {
+        this.onHeroDefeated({ ...this.stageStats });
+      }
+    }
+  }
+
   _checkHeroSwordHits() {
     const h = this.hero;
     const hitX1 = h.facing > 0 ? h.x + 2 : h.x - 24;
@@ -607,16 +696,35 @@ export class GrasslandGameScene {
     this.sfx.playHit();
     this._addPopup(enemy.x, enemy.y - enemy.h - 4, `-${dmg}`, "#fff6b0");
 
+    if (enemy.kind === "mimic" && enemy.state === "disguised") {
+      enemy.state = "attack";
+      this._addPopup(enemy.x, enemy.y - 22, "MIMIC!", "#ffe082");
+    }
+
     if (!enemy.isBoss && !enemy.isMiniboss) {
       enemy.x = Math.max(16, Math.min(this.stage.length - 20, enemy.x + knockbackX * 0.16));
     }
 
-    if (enemy.isBoss && enemy.state !== "final" && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.32) {
+    if (
+      enemy.type === "grassland_boss" &&
+      enemy.state !== "final" &&
+      enemy.hp > 0 &&
+      enemy.hp <= enemy.maxHp * 0.32
+    ) {
       enemy.state = "final";
       enemy.stateTimer = 0;
       enemy.h = 40;
       this.shakeTimer = 0.35;
       this._addPopup(enemy.x, enemy.y - 44, "FINAL FORM!", "#9ceeff");
+    } else if (
+      enemy.type === "sausage_assassin" &&
+      !enemy.enraged &&
+      enemy.hp > 0 &&
+      enemy.hp <= enemy.maxHp * 0.35
+    ) {
+      enemy.enraged = true;
+      this.shakeTimer = 0.3;
+      this._addPopup(enemy.x, enemy.y - 46, "SIZZLING FURY!", "#ff9eb0");
     }
 
     if (enemy.hp <= 0) {
@@ -670,11 +778,13 @@ export class GrasslandGameScene {
     }
   }
 
-  /** Finds supporting surface Y under a ground enemy at x (grass hill or surface ground). */
+  /** Finds supporting surface Y under a ground enemy at x (grass hill, forest cliff/boss, or surface ground). */
   _getSupportYForEnemy(x, currentY) {
     let bestY = this._isOverFloorGap(x) ? currentY : this.stage.groundY;
     for (const s of this.stage.solids || []) {
-      if (s.style === "grass_hill" && x >= s.x + 2 && x <= s.x + s.w - 2) {
+      const walkable =
+        s.style === "grass_hill" || s.style === "forest_cliff" || s.style === "forest_boss";
+      if (walkable && x >= s.x + 2 && x <= s.x + s.w - 2) {
         if (s.y <= bestY && Math.abs(s.y - currentY) <= 16) {
           bestY = s.y;
         }
@@ -685,8 +795,8 @@ export class GrasslandGameScene {
 
   _isBlockedForNormalMob(x) {
     if (x < 16 || x > this.stage.portal.x - 36) return true;
-    if (this._isOverFloorGap(x)) return true;
-    // Keep normal mobs out of the Stone Temple and Boss Arena!
+    if (this._isOverFloorGap(x) || this._isOverWater(x)) return true;
+    // Keep normal mobs out of the Stone Temple / Wooden Arena and Boss Arena!
     // (Enemies are allowed to walk freely through spikes; only the hero takes spike damage.)
     const tz = this.stage.templeZone;
     if (tz && x >= tz.x - 10 && x <= tz.x + tz.w + 10) return true;
@@ -730,14 +840,63 @@ export class GrasslandGameScene {
       if (!e.isBoss && !e.isMiniboss && absDist > 195) continue;
 
       if (e.isMiniboss) {
-        this._updateLostRobot(e, dt, distToHero, absDist, groundY);
+        if (e.type === "king_acid_spitter") {
+          this._updateKingAcidSpitter(e, dt, distToHero, absDist, e.homeY);
+        } else {
+          this._updateLostRobot(e, dt, distToHero, absDist, groundY);
+        }
       } else if (e.isBoss) {
-        this._updateGrasslandBoss(e, dt, distToHero, absDist, e.homeY);
+        if (e.type === "sausage_assassin") {
+          this._updateSausageAssassin(e, dt, distToHero, absDist, e.homeY);
+        } else {
+          this._updateGrasslandBoss(e, dt, distToHero, absDist, e.homeY);
+        }
       } else if (e.kind === "flying") {
         e.stateTimer += dt;
         e.facing = distToHero < 0 ? -1 : 1;
         e.x = e.homeX + Math.sin(e.stateTimer * 1.6) * e.patrolRange;
         e.y = e.homeY + Math.sin(e.stateTimer * 3.8) * 7;
+      } else if (e.kind === "swooper") {
+        e.facing = distToHero < 0 ? -1 : 1;
+        if (e.state === "perch") {
+          if (absDist < 115 && Math.abs(h.y - e.y) < 88) {
+            e.state = "swoop";
+            e.stateTimer = 0;
+          }
+        } else {
+          e.stateTimer += dt;
+          e.x = e.homeX + Math.sin(e.stateTimer * 2.1) * (e.patrolRange || 32);
+          e.y = e.homeY + Math.sin(e.stateTimer * 3.0) * 14 + 6;
+        }
+      } else if (e.kind === "mimic") {
+        e.facing = distToHero < 0 ? -1 : 1;
+        if (e.state === "disguised") {
+          if (absDist < 52 && Math.abs(h.y - e.y) < 28) {
+            e.state = "attack";
+            e.vy = -88;
+            this._addPopup(e.x, e.y - 22, "MIMIC!", "#ffe082");
+          }
+        } else {
+          const floorY = this._getSupportYForEnemy(e.x, e.y);
+          e.aiTimer -= dt;
+          if (e.y >= floorY && e.aiTimer <= 0) {
+            e.vy = -96;
+            e.vx = e.facing * e.speed * 1.45;
+            e.aiTimer = 1.25;
+          }
+          e.vy += WORLD_CONFIG.gravity * dt;
+          const nextX = e.x + e.vx * dt;
+          if (!this._isBlockedForNormalMob(nextX)) {
+            e.x = nextX;
+          }
+          e.y += e.vy * dt;
+          const landY = this._getSupportYForEnemy(e.x, e.y);
+          if (e.y >= landY) {
+            e.y = landY;
+            e.vy = 0;
+            e.vx = 0;
+          }
+        }
       } else if (e.kind === "hopper") {
         const floorY = this._getSupportYForEnemy(e.x, e.y);
         e.aiTimer -= dt;
@@ -760,22 +919,23 @@ export class GrasslandGameScene {
           e.vx = 0;
           e.state = "patrol";
         }
-      } else if (e.kind === "ranged_ground") {
+      } else if (e.kind === "ranged_ground" || e.kind === "ranged_acid") {
+        const isAcid = e.kind === "ranged_acid";
         e.facing = distToHero < 0 ? -1 : 1;
         e.attackCooldown -= dt;
-        if (absDist < 120 && e.attackCooldown <= 0) {
+        if (absDist < 130 && e.attackCooldown <= 0) {
           e.state = "attack";
-          e.stateTimer = 0.35;
-          e.attackCooldown = 2.4;
+          e.stateTimer = 0.38;
+          e.attackCooldown = isAcid ? 2.15 : 2.4;
           this.projectiles.push({
             fromHero: false,
-            kind: "spore",
-            x: e.x + e.facing * 8,
-            y: e.y - 9,
-            vx: e.facing * 68,
-            vy: 0,
+            kind: isAcid ? "acid" : "spore",
+            x: e.x + e.facing * 9,
+            y: e.y - 10,
+            vx: e.facing * (isAcid ? 76 : 68),
+            vy: isAcid ? -64 : 0,
             damage: e.attack,
-            life: 2.0,
+            life: 2.1,
           });
         } else {
           if (e.stateTimer > 0) e.stateTimer -= dt;
@@ -797,7 +957,8 @@ export class GrasslandGameScene {
         }
       }
 
-      // Hero contact check
+      // Hero contact check (disguised Mimic wakes first before dealing contact damage)
+      if (e.kind === "mimic" && e.state === "disguised") continue;
       const hx1 = h.x - 5;
       const hx2 = h.x + 5;
       const hy1 = h.y - 15;
@@ -808,6 +969,125 @@ export class GrasslandGameScene {
       const ey2 = e.y;
       if (hx1 < ex2 && hx2 > ex1 && hy1 < ey2 && hy2 > ey1) {
         this._damageHero(e.attack, h.x < e.x ? -1 : 1);
+      }
+    }
+  }
+
+  _updateKingAcidSpitter(king, dt, distToHero, absDist, arenaFloorY) {
+    king.stateTimer += dt;
+    king.facing = distToHero < 0 ? -1 : 1;
+    if (king.state !== "glide" && king.state !== "volley" && king.state !== "slam") {
+      king.state = "glide";
+      king.stateTimer = 0;
+    }
+
+    if (king.state === "glide") {
+      king.y = arenaFloorY;
+      const desiredX = this.hero.x + (distToHero < 0 ? 58 : -58);
+      const clampedX = Math.max(king.arenaMinX, Math.min(king.arenaMaxX, desiredX));
+      king.x += Math.sign(clampedX - king.x) * Math.min(Math.abs(clampedX - king.x), king.speed * dt);
+      if (king.stateTimer >= 1.85 && absDist < 185) {
+        king.state = "volley";
+        king.stateTimer = 0;
+        king.shotsFired = 0;
+      }
+    } else if (king.state === "volley") {
+      king.y = arenaFloorY;
+      const shotTimes = [0.32, 0.68, 1.04];
+      while (king.shotsFired < shotTimes.length && king.stateTimer >= shotTimes[king.shotsFired]) {
+        const idx = king.shotsFired;
+        king.shotsFired += 1;
+        this.projectiles.push({
+          fromHero: false,
+          kind: "acid",
+          x: king.x + king.facing * 18,
+          y: king.y - 18,
+          vx: king.facing * (66 + idx * 18),
+          vy: -68 - idx * 14,
+          damage: king.attack,
+          life: 2.2,
+        });
+      }
+      if (king.stateTimer >= 1.55) {
+        king.volleyCount = (king.volleyCount || 0) + 1;
+        if (king.volleyCount % 2 === 0) {
+          king.state = "slam";
+          king.vy = -126;
+          king.vx = king.facing * 42;
+          this._addPopup(king.x, king.y - 40, "ROYAL LEAP!", "#86ff70");
+        } else {
+          king.state = "glide";
+        }
+        king.stateTimer = 0;
+      }
+    } else if (king.state === "slam") {
+      king.vy += WORLD_CONFIG.gravity * dt;
+      king.x = Math.max(king.arenaMinX, Math.min(king.arenaMaxX, king.x + king.vx * dt));
+      king.y += king.vy * dt;
+      if (king.y >= arenaFloorY) {
+        king.y = arenaFloorY;
+        king.vy = 0;
+        king.vx = 0;
+        this.shakeTimer = 0.22;
+        king.state = "glide";
+        king.stateTimer = 0;
+      }
+    }
+  }
+
+  _updateSausageAssassin(boss, dt, distToHero, absDist, arenaFloorY) {
+    boss.stateTimer += dt;
+    boss.facing = distToHero < 0 ? -1 : 1;
+    boss.y = arenaFloorY;
+    const speedBoost = boss.enraged ? 1.28 : 1.0;
+
+    if (boss.state !== "strut" && boss.state !== "slash" && boss.state !== "throw") {
+      boss.state = "strut";
+      boss.stateTimer = 0;
+    }
+
+    if (boss.state === "strut") {
+      boss.x += boss.facing * boss.speed * speedBoost * dt;
+      boss.x = Math.max(boss.arenaMinX, Math.min(boss.arenaMaxX, boss.x));
+      if (absDist < 54 && boss.stateTimer >= 0.75) {
+        boss.state = "slash";
+        boss.stateTimer = 0;
+        boss.lungeDir = boss.facing;
+      } else if (boss.stateTimer >= (boss.enraged ? 1.55 : 2.15)) {
+        boss.state = "throw";
+        boss.stateTimer = 0;
+        boss.cleaverThrown = false;
+      }
+    } else if (boss.state === "slash") {
+      if (boss.stateTimer >= 0.24 && boss.stateTimer <= 0.72) {
+        boss.x += (boss.lungeDir || boss.facing) * boss.speed * 2.15 * speedBoost * dt;
+        boss.x = Math.max(boss.arenaMinX, Math.min(boss.arenaMaxX, boss.x));
+      }
+      if (boss.stateTimer >= 0.95) {
+        boss.state = "strut";
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "throw") {
+      if (!boss.cleaverThrown && boss.stateTimer >= 0.36) {
+        boss.cleaverThrown = true;
+        const speed = boss.enraged ? 112 : 96;
+        const spread = boss.enraged ? [-16, 0] : [0];
+        for (const vy of spread) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "cleaver",
+            x: boss.x + boss.facing * 16,
+            y: boss.y - 24,
+            vx: boss.facing * speed,
+            vy,
+            damage: boss.attack,
+            life: 2.3,
+          });
+        }
+      }
+      if (boss.stateTimer >= (boss.enraged ? 0.9 : 1.15)) {
+        boss.state = "strut";
+        boss.stateTimer = 0;
       }
     }
   }
@@ -926,6 +1206,9 @@ export class GrasslandGameScene {
     const remaining = [];
 
     for (const p of this.projectiles) {
+      if (p.kind === "acid") {
+        p.vy += 170 * dt;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
@@ -1044,42 +1327,117 @@ export class GrasslandGameScene {
     const groundScreenY = groundY - camY;
     const blooms = [];
 
+    const isForest = this.stage.theme === "forest";
+
     pctx.clearRect(0, 0, PW, PH);
 
-    // 1. Sunlit sky bands (shift gently with vertical camera)
+    // 1. Sky & Parallax Background (Sunlit Grassland vs. Deep Twilight-Emerald Forest!)
     const skyShift = Math.round(-camY * 0.25);
-    pctx.fillStyle = "#fff5cc";
-    pctx.fillRect(0, 0, PW, Math.max(0, 28 + skyShift));
-    pctx.fillStyle = "#bce9f7";
-    pctx.fillRect(0, Math.max(0, 28 + skyShift), PW, 34);
-    pctx.fillStyle = "#7ccce6";
-    pctx.fillRect(0, Math.max(0, 62 + skyShift), PW, PH);
+    if (isForest) {
+      // Deep twilight-emerald woodland sky bands
+      pctx.fillStyle = "#274c52";
+      pctx.fillRect(0, 0, PW, PH);
+      pctx.fillStyle = "#1c363d";
+      pctx.fillRect(0, Math.max(0, 26 + skyShift), PW, PH);
+      pctx.fillStyle = "#14242b";
+      pctx.fillRect(0, Math.max(0, 60 + skyShift), PW, PH);
 
-    // Parallax fluffy pixel clouds
-    for (let i = 0; i < 6; i += 1) {
-      const cx = Math.round(
-        (((i * 68 + this.time * 2 - camX * 0.14) % (PW + 44)) + (PW + 44)) % (PW + 44) - 22,
-      );
-      const cy = 10 + (i % 3) * 11 + skyShift;
-      pctx.fillStyle = "#ffffff";
-      pctx.fillRect(cx, cy, 22, 6);
-      pctx.fillRect(cx + 4, cy - 3, 14, 4);
+      // Far parallax giant forest tree trunks & canopy silhouettes ("trees in the background")
+      const farSpacing = 34;
+      const farOff = Math.floor(camX * 0.22);
+      for (let i = -1; i < Math.ceil(PW / farSpacing) + 2; i += 1) {
+        const tx = i * farSpacing - (farOff % farSpacing);
+        const tw = 9 + ((i * 7 + 100) % 5);
+        pctx.fillStyle = "#183035";
+        pctx.fillRect(tx, 0, tw, PH);
+        pctx.fillStyle = "#1e3c40";
+        pctx.fillRect(tx + 1, 0, 2, PH);
+      }
+
+      // Mid-ground parallax forest tree trunks, roots & overhanging canopy foliage
+      const midSpacing = 54;
+      const midOff = Math.floor(camX * 0.42);
+      for (let i = -1; i < Math.ceil(PW / midSpacing) + 2; i += 1) {
+        const tx = i * midSpacing - (midOff % midSpacing);
+        const tw = 12 + ((i * 11 + 100) % 6);
+        pctx.fillStyle = "#102126";
+        pctx.fillRect(tx, 0, tw, PH);
+        pctx.fillStyle = "#193338";
+        pctx.fillRect(tx + 1, 0, 3, PH);
+        // Leafy canopy clumps across the upper sky
+        const cy = 6 + ((i * 13 + 100) % 12) + Math.round(skyShift * 0.4);
+        pctx.fillStyle = "#153636";
+        pctx.fillRect(tx - 12, Math.max(-16, cy - 10), tw + 24, 16);
+        pctx.fillStyle = "#1d4a44";
+        pctx.fillRect(tx - 8, Math.max(-12, cy - 6), tw + 16, 8);
+      }
+
+      // Distant misty woodland hills
+      for (let x = 0; x < PW; x += 1) {
+        const wxNear = x + camX * 0.38;
+        const hNear = Math.round(14 + Math.sin(wxNear * 0.045) * 6 + Math.cos(wxNear * 0.09) * 3);
+        pctx.fillStyle = "#173330";
+        pctx.fillRect(x, groundScreenY - hNear, 1, hNear);
+      }
+
+      // Drifting bioluminescent emerald/cyan forest fireflies!
+      for (let i = 0; i < 12; i += 1) {
+        const fx = Math.round(
+          (((i * 37 + Math.sin(this.time * 0.9 + i) * 10 - camX * 0.55) % (PW + 20)) + (PW + 20)) %
+            (PW + 20) -
+            10,
+        );
+        const fy = Math.round(18 + ((i * 23) % 72) + Math.cos(this.time * 1.6 + i * 1.3) * 5 - camY * 0.3);
+        if (fy >= 2 && fy < PH - 8) {
+          const pulse = 0.55 + Math.sin(this.time * 3.5 + i * 1.7) * 0.45;
+          pctx.fillStyle = i % 2 === 0 ? "#8ef7b4" : "#80eeff";
+          pctx.fillRect(fx, fy, 1, 1);
+          if (pulse > 0.72) {
+            blooms.push({
+              x: fx,
+              y: fy,
+              r: 10,
+              inner: i % 2 === 0 ? "rgba(130, 255, 175, 0.36)" : "rgba(115, 240, 255, 0.34)",
+              outer: "rgba(115, 240, 255, 0)",
+            });
+          }
+        }
+      }
+    } else {
+      // Sunlit Grassland sky bands (shift gently with vertical camera)
+      pctx.fillStyle = "#fff5cc";
+      pctx.fillRect(0, 0, PW, Math.max(0, 28 + skyShift));
+      pctx.fillStyle = "#bce9f7";
+      pctx.fillRect(0, Math.max(0, 28 + skyShift), PW, 34);
+      pctx.fillStyle = "#7ccce6";
+      pctx.fillRect(0, Math.max(0, 62 + skyShift), PW, PH);
+
+      // Parallax fluffy pixel clouds
+      for (let i = 0; i < 6; i += 1) {
+        const cx = Math.round(
+          (((i * 68 + this.time * 2 - camX * 0.14) % (PW + 44)) + (PW + 44)) % (PW + 44) - 22,
+        );
+        const cy = 10 + (i % 3) * 11 + skyShift;
+        pctx.fillStyle = "#ffffff";
+        pctx.fillRect(cx, cy, 22, 6);
+        pctx.fillRect(cx + 4, cy - 3, 14, 4);
+      }
+
+      // Parallax rolling emerald hills
+      for (let x = 0; x < PW; x += 1) {
+        const wxFar = x + camX * 0.22;
+        const hFar = Math.round(18 + Math.sin(wxFar * 0.032) * 8 + Math.cos(wxFar * 0.06) * 4);
+        pctx.fillStyle = "#6bb384";
+        pctx.fillRect(x, groundScreenY - hFar, 1, hFar);
+
+        const wxNear = x + camX * 0.45;
+        const hNear = Math.round(10 + Math.sin(wxNear * 0.055 + 1.2) * 5);
+        pctx.fillStyle = "#48995d";
+        pctx.fillRect(x, groundScreenY - hNear, 1, hNear);
+      }
     }
 
-    // Parallax rolling emerald hills
-    for (let x = 0; x < PW; x += 1) {
-      const wxFar = x + camX * 0.22;
-      const hFar = Math.round(18 + Math.sin(wxFar * 0.032) * 8 + Math.cos(wxFar * 0.06) * 4);
-      pctx.fillStyle = "#6bb384";
-      pctx.fillRect(x, groundScreenY - hFar, 1, hFar);
-
-      const wxNear = x + camX * 0.45;
-      const hNear = Math.round(10 + Math.sin(wxNear * 0.055 + 1.2) * 5);
-      pctx.fillStyle = "#48995d";
-      pctx.fillRect(x, groundScreenY - hNear, 1, hNear);
-    }
-
-    // 2. Temple interior & Underground Secret Room backdrops
+    // 2. Temple / Wooden Arena interior backdrop
     if (this.stage.templeZone) {
       const tz = this.stage.templeZone;
       if (tz.x + tz.w > camX - 20 && tz.x < camX + PW + 20) {
@@ -1087,25 +1445,32 @@ export class GrasslandGameScene {
       }
     }
 
-    // 3. Background grassland scenery props
+    // 3. Background scenery props
     for (const prop of this.stage.scenery) {
       const sx = prop.x - camX;
       if (sx < -24 || sx > PW + 24) continue;
       drawSceneryProp(pctx, prop, sx, prop.y - camY);
     }
 
-    // 4. Surface mossy earth (skipping floorGaps so secret room drop & Boss Arena basin open cleanly!)
+    // 4. Surface mossy earth (skipping floorGaps so secret room drop, water & Boss Arena open cleanly!)
     for (let x = 0; x < PW; x += 1) {
       const worldX = x + camX;
       if (this._isOverFloorGap(worldX)) continue;
-      pctx.fillStyle = "#5e3e28";
+      pctx.fillStyle = isForest ? "#291e1a" : "#5e3e28";
       pctx.fillRect(x, groundScreenY, 1, PH - groundScreenY + 20);
-      pctx.fillStyle = "#52c25e";
+      pctx.fillStyle = isForest ? "#2d7d4e" : "#52c25e";
       pctx.fillRect(x, groundScreenY, 1, 4);
-      pctx.fillStyle = "#90f088";
+      pctx.fillStyle = isForest ? "#62d482" : "#90f088";
       pctx.fillRect(x, groundScreenY, 1, 1);
-      pctx.fillStyle = "#2f6b3a";
+      pctx.fillStyle = isForest ? "#1b4a33" : "#2f6b3a";
       pctx.fillRect(x, groundScreenY + 4, 1, 1);
+    }
+
+    // 4b. Shimmering Forest Water Zones (flat 5 damage + teleport to last safe land!)
+    for (const wz of this.stage.waterZones || []) {
+      const sx = wz.x - camX;
+      if (sx + wz.w < -4 || sx > PW + 4) continue;
+      drawWaterZone(pctx, wz, sx, wz.y - camY, this.time, blooms);
     }
 
     // Draw underground secret room cavity right on top of deep soil
@@ -1116,7 +1481,7 @@ export class GrasslandGameScene {
       }
     }
 
-    // 5. Solid blocks (hills, Ancient Temple Bricks, underground walls, Boss Arena flagstones)
+    // 5. Solid blocks (hills, cliffs, Ancient Temple Bricks, Wooden Arena logs, underground walls, Boss Arena flagstones)
     for (const b of this.stage.solids || []) {
       const sx = b.x - camX;
       const sy = b.y - camY;
@@ -1124,7 +1489,7 @@ export class GrasslandGameScene {
       drawSolidBlock(pctx, b, sx, sy);
     }
 
-    // 6. One-way walls, sliding Temple Exit Door, & shimmering Ghost Blocks
+    // 6. One-way walls, sliding Temple/Wooden Exit Door, & shimmering Ghost Blocks
     for (const wall of this.stage.oneWayWalls || []) {
       const sx = wall.x - camX;
       if (sx + wall.w < -4 || sx > PW + 4) continue;
@@ -1151,16 +1516,16 @@ export class GrasslandGameScene {
       } else {
         pctx.fillStyle = "#1f1610";
         pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
-        pctx.fillStyle = "#62d46a";
+        pctx.fillStyle = isForest ? "#3ea666" : "#62d46a";
         pctx.fillRect(sx, sy, plat.w, 2);
-        pctx.fillStyle = "#90f088";
+        pctx.fillStyle = isForest ? "#7ef0a2" : "#90f088";
         pctx.fillRect(sx, sy, plat.w, 1);
-        pctx.fillStyle = "#7d5536";
+        pctx.fillStyle = isForest ? "#5c3b28" : "#7d5536";
         pctx.fillRect(sx, sy + 2, plat.w, plat.h - 2);
       }
     }
 
-    // 8. Spikes, Spring Shrooms, Chests, Pickups, & Boss-Unlocked Portal
+    // 8. Spikes, Spring Shrooms / Glowshroom Pads, Chests, Pickups, & Boss-Unlocked Portal
     for (const sp of this.stage.spikes || []) {
       const sx = sp.x - camX;
       if (sx + sp.w < -8 || sx > PW + 8) continue;
@@ -1169,7 +1534,7 @@ export class GrasslandGameScene {
     for (const sp of this.stage.springs) {
       const sx = sp.x - camX;
       if (sx < -16 || sx > PW + 16) continue;
-      drawSpringShroom(pctx, sx, sp.y - camY, sp.bounceTimer);
+      drawSpringShroom(pctx, sx, sp.y - camY, sp.bounceTimer, sp.style || "red", blooms);
     }
     for (const ch of this.stage.chests) {
       const sx = ch.x - camX;
@@ -1197,7 +1562,7 @@ export class GrasslandGameScene {
       }
     }
 
-    // 9. Active Enemies, Lost Robot Miniboss, & 4-Form Grassland Boss
+    // 9. Active Enemies, Minibosses, & Stage Bosses
     for (const e of this.stage.enemies) {
       if (e.defeated || !e.active) continue;
       const sx = e.x - camX;
@@ -1252,15 +1617,20 @@ export class GrasslandGameScene {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(this.pixCanvas, 0, 0, PW, PH, shakeX, shakeY, W, H);
 
-    // Sunlit HD god-rays (soften gently when underground!)
+    // Sunlit / Dappled Forest Canopy HD god-rays (soften gently when underground!)
     const surfaceVis = Math.max(0, 1 - camY / 45);
     ctx.globalCompositeOperation = "screen";
     if (surfaceVis > 0.05) {
       for (let i = 0; i < 3; i += 1) {
         const rx = (((i * 340 - camX * 1.1) % 1020) + 1020) % 1020 - 80;
         const rayGrad = ctx.createLinearGradient(rx, 0, rx + 110, H * 0.85);
-        rayGrad.addColorStop(0, `rgba(255, 246, 185, ${0.24 * surfaceVis})`);
-        rayGrad.addColorStop(1, "rgba(255, 246, 185, 0)");
+        if (isForest) {
+          rayGrad.addColorStop(0, `rgba(128, 240, 200, ${0.14 * surfaceVis})`);
+          rayGrad.addColorStop(1, "rgba(128, 240, 200, 0)");
+        } else {
+          rayGrad.addColorStop(0, `rgba(255, 246, 185, ${0.24 * surfaceVis})`);
+          rayGrad.addColorStop(1, "rgba(255, 246, 185, 0)");
+        }
         ctx.fillStyle = rayGrad;
         ctx.beginPath();
         ctx.moveTo(rx, 0);

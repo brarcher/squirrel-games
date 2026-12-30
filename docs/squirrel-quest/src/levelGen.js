@@ -571,11 +571,13 @@ export function generateGrasslandStage(seed = 1) {
 
   return {
     stage: 1,
+    theme: "grassland",
     name: "The Grassland",
     seed: seed >>> 0,
     length: stageLength,
     maxHeroX,
     groundY,
+    worldMinY: WORLD_CONFIG.worldMinY,
     minibossMarkerX: minibossX,
     bossMarkerX: bossX,
     templeZone,
@@ -584,6 +586,7 @@ export function generateGrasslandStage(seed = 1) {
     platforms,
     solids,
     floorGaps,
+    waterZones: [],
     ghostBlocks,
     oneWayWalls,
     doors,
@@ -595,4 +598,611 @@ export function generateGrasslandStage(seed = 1) {
     scenery,
     portal,
   };
+}
+
+/* ==================== STAGE 2: THE FOREST ==================== */
+
+const FOREST_CHUNK_TYPES = [
+  "water_shroom_pillar",
+  "swamp_ooze_islands",
+  "mimic_hollow",
+  "canopy_fire_bridge",
+  "glowshroom_ascent",
+  "beetle_creek",
+];
+
+function appendForestChunk(ctx, chunkType, startX, difficulty) {
+  const {
+    rng,
+    groundY,
+    platforms,
+    solids,
+    floorGaps,
+    waterZones,
+    springs,
+    pickups,
+    chests,
+    enemies,
+    scenery,
+  } = ctx;
+
+  const groundPool =
+    difficulty === 0
+      ? ["acidic_spitter", "blob", "thorn_beetle"]
+      : ["acidic_spitter", "blob", "hunger", "thorn_beetle"];
+  const airPool = ["eye_bat", "lantern_wisp", "flame_skull"];
+  const uid = () => ++ctx.uid;
+
+  const addWaterGap = (wx, ww) => {
+    floorGaps.push({ x: wx, w: ww });
+    waterZones.push({ x: wx, y: groundY + 4, w: ww, h: 24 });
+  };
+
+  if (chunkType === "water_shroom_pillar") {
+    // Directly inspired by Branden's sketch: floating platforms with Glowshrooms over water + tall cliff pillar!
+    const w = 198;
+    addWaterGap(startX + 14, 92);
+    platforms.push({ x: startX + 24, y: groundY - 12, w: 32, h: 6 });
+    springs.push({ x: startX + 40, y: groundY - 12, bounceTimer: 0, style: "glowshroom" });
+    platforms.push({ x: startX + 64, y: groundY - 30, w: 30, h: 6 });
+    springs.push({ x: startX + 79, y: groundY - 30, bounceTimer: 0, style: "glowshroom" });
+    // Tall mossy forest cliff pillar rising out of the water
+    solids.push({ x: startX + 106, y: groundY - 46, w: 30, h: 66, style: "forest_cliff" });
+    pickups.push({ id: `fac_${uid()}`, type: "acorn", x: startX + 121, y: groundY - 56, collected: false });
+    addWaterGap(startX + 136, 36);
+    platforms.push({ x: startX + 142, y: groundY - 14, w: 24, h: 6 });
+    enemies.push(spawnEnemy("eye_bat", startX + 90, groundY - 54, { uid: uid(), patrolRange: 28 }));
+    enemies.push(spawnEnemy(pick(rng, groundPool), startX + 184, groundY, { uid: uid() }));
+    scenery.push({ kind: "forest_tree", x: startX + 186, y: groundY, variant: 0 });
+    return w;
+  }
+
+  if (chunkType === "swamp_ooze_islands") {
+    const w = 202;
+    addWaterGap(startX + 18, 32);
+    // Middle mossy swamp island guarded by Blob & Hunger!
+    scenery.push({ kind: "forest_tree", x: startX + 86, y: groundY, variant: 1 });
+    platforms.push({ x: startX + 66, y: groundY - 32, w: 46, h: 6 });
+    pickups.push({ id: `fac_${uid()}`, type: "acorn", x: startX + 89, y: groundY - 40, collected: false });
+    enemies.push(spawnEnemy("blob", startX + 76, groundY, { uid: uid() }));
+    enemies.push(spawnEnemy("lantern_wisp", startX + 108, groundY - 44, { uid: uid(), patrolRange: 26 }));
+    addWaterGap(startX + 122, 34);
+    enemies.push(spawnEnemy("hunger", startX + 178, groundY, { uid: uid() }));
+    return w;
+  }
+
+  if (chunkType === "mimic_hollow") {
+    const w = 188;
+    solids.push({ x: startX + 20, y: groundY - 12, w: 46, h: 12, style: "forest_cliff" });
+    platforms.push({ x: startX + 76, y: groundY - 36, w: 44, h: 6 });
+    // Perched Hollow Owl on upper canopy branch + disguised Moss Mimic & real treasure!
+    enemies.push(
+      spawnEnemy("hollow_owl", startX + 98, groundY - 36, {
+        uid: uid(),
+        state: "perch",
+        patrolRange: 34,
+      }),
+    );
+    enemies.push(
+      spawnEnemy("moss_mimic", startX + 92, groundY, {
+        uid: uid(),
+        state: "disguised",
+      }),
+    );
+    chests.push({
+      id: `fch_${uid()}`,
+      x: startX + 42,
+      y: groundY - 12,
+      opened: false,
+      reward: rng() < 0.45 ? "potion" : "acorn_cache",
+    });
+    addWaterGap(startX + 132, 30);
+    enemies.push(spawnEnemy(pick(rng, groundPool), startX + 174, groundY, { uid: uid() }));
+    scenery.push({ kind: "forest_tree", x: startX + 168, y: groundY, variant: 0 });
+    return w;
+  }
+
+  if (chunkType === "canopy_fire_bridge") {
+    const w = 196;
+    addWaterGap(startX + 22, 86);
+    platforms.push({ x: startX + 28, y: groundY - 10, w: 34, h: 6 });
+    platforms.push({ x: startX + 70, y: groundY - 16, w: 34, h: 6 });
+    platforms.push({ x: startX + 48, y: groundY - 40, w: 44, h: 6 });
+    pickups.push({
+      id: `fpot_${uid()}`,
+      type: rng() < 0.5 ? "potion" : "acorn",
+      x: startX + 70,
+      y: groundY - 48,
+      collected: false,
+    });
+    enemies.push(spawnEnemy("flame_skull", startX + 86, groundY - 46, { uid: uid(), patrolRange: 32 }));
+    enemies.push(spawnEnemy("thorn_beetle", startX + 148, groundY, { uid: uid() }));
+    scenery.push({ kind: "forest_tree", x: startX + 172, y: groundY, variant: 1 });
+    return w;
+  }
+
+  if (chunkType === "glowshroom_ascent") {
+    const w = 186;
+    springs.push({ x: startX + 26, y: groundY, bounceTimer: 0, style: "glowshroom" });
+    platforms.push({ x: startX + 46, y: groundY - 38, w: 42, h: 6 });
+    springs.push({ x: startX + 68, y: groundY - 38, bounceTimer: 0, style: "glowshroom" });
+    platforms.push({ x: startX + 96, y: groundY - 68, w: 50, h: 6 });
+    chests.push({
+      id: `fch_${uid()}`,
+      x: startX + 122,
+      y: groundY - 68,
+      opened: false,
+      reward: "potion",
+    });
+    enemies.push(spawnEnemy(pick(rng, airPool), startX + 92, groundY - 52, { uid: uid(), patrolRange: 26 }));
+    enemies.push(spawnEnemy("acidic_spitter", startX + 114, groundY, { uid: uid() }));
+    enemies.push(spawnEnemy(pick(rng, groundPool), startX + 162, groundY, { uid: uid() }));
+    return w;
+  }
+
+  // "beetle_creek": stepped forest hills framing a glowing creek crossing
+  const w = 188;
+  solids.push({ x: startX + 14, y: groundY - 12, w: 38, h: 12, style: "forest_cliff" });
+  addWaterGap(startX + 54, 48);
+  platforms.push({ x: startX + 64, y: groundY - 16, w: 28, h: 6 });
+  solids.push({ x: startX + 104, y: groundY - 14, w: 44, h: 14, style: "forest_cliff" });
+  pickups.push({ id: `fac_${uid()}`, type: "acorn", x: startX + 78, y: groundY - 26, collected: false });
+  enemies.push(spawnEnemy("thorn_beetle", startX + 126, groundY - 14, { uid: uid() }));
+  enemies.push(spawnEnemy("hollow_owl", startX + 78, groundY - 42, { uid: uid(), state: "perch", patrolRange: 26 }));
+  enemies.push(spawnEnemy(pick(rng, groundPool), startX + 166, groundY, { uid: uid() }));
+  return w;
+}
+
+/**
+ * Generates Stage 2: The Forest following Branden's 4-page stitched layout blueprint:
+ * 1. Start island -> water gap -> Early Ghost Block Underground Secret Room (Chest + Glowshroom bounce!)
+ *    -> ~5 shuffled procedural Forest chunks so Start-to-Miniboss distance matches Stage 1 (~1,390 px!)
+ * 2. Rising hillside ramp -> Wooden Miniboss Arena (one-way entrance, interior water trough,
+ *    King Acid Spitter spawns inside, wooden exit door opens when defeated)
+ * 3. Post-miniboss water islands with Glowshrooms -> stepped water crossing -> medium cliff ->
+ *    HUGE vertical Sky-Climbing Tower (zigzag platforms up left face, tall summit one-way wall,
+ *    zigzag platforms down right face!)
+ * 4. Narrow water moat -> Boss Arena (Sausage Assassin spawns on entry -> defeated -> Portal spawns!)
+ *    with far-right water boundary behind the Portal.
+ */
+export function generateForestStage(seed = 2) {
+  const rng = createSeededRng(seed);
+  const groundY = WORLD_CONFIG.groundY;
+
+  const platforms = [];
+  const solids = [];
+  const springs = [];
+  const spikes = [];
+  const ghostBlocks = [];
+  const oneWayWalls = [];
+  const doors = [];
+  const pickups = [];
+  const chests = [];
+  const enemies = [];
+  const scenery = [];
+  const floorGaps = [];
+  const waterZones = [];
+
+  const ctx = {
+    rng,
+    groundY,
+    platforms,
+    solids,
+    floorGaps,
+    waterZones,
+    springs,
+    pickups,
+    chests,
+    enemies,
+    scenery,
+    uid: 1,
+  };
+
+  const addWaterGap = (wx, ww) => {
+    floorGaps.push({ x: wx, w: ww });
+    waterZones.push({ x: wx, y: groundY + 4, w: ww, h: 24 });
+  };
+
+  // ==================== SECTION 1: START ISLAND & EARLY SECRET ROOM ====================
+  scenery.push({ kind: "forest_tree", x: 18, y: groundY, variant: 0 });
+  scenery.push({ kind: "sign", x: 46, y: groundY, variant: 0 });
+  scenery.push({ kind: "forest_tree", x: 64, y: groundY, variant: 1 });
+
+  // First signature water gap right near the start (matching Page 1 sketch!)
+  addWaterGap(78, 32);
+
+  // Early Ghost Block Underground Secret Room Island (matching Page 1!)
+  const secretStartX = 114;
+  const secretRoomW = 118;
+  const secretFloorY = groundY + 56;
+  const dropHoleX = secretStartX + 26;
+  const dropHoleW = 24;
+  const exitShaftX = secretStartX + secretRoomW - 26;
+  const exitShaftW = 22;
+
+  floorGaps.push({ x: dropHoleX, w: dropHoleW });
+  floorGaps.push({ x: exitShaftX, w: exitShaftW });
+
+  ghostBlocks.push({
+    id: "forest_ghost_entry",
+    x: dropHoleX,
+    y: groundY,
+    w: dropHoleW,
+    h: 8,
+    kind: "drop",
+  });
+
+  platforms.push({
+    x: exitShaftX,
+    y: groundY,
+    w: exitShaftW,
+    h: 6,
+    style: "ghost_return",
+  });
+
+  // Underground carved earth chamber walls & floor
+  solids.push({
+    x: secretStartX - 6,
+    y: groundY + 8,
+    w: 10,
+    h: secretFloorY - (groundY + 8) + 14,
+    style: "underground_earth",
+  });
+  solids.push({
+    x: secretStartX + secretRoomW,
+    y: groundY + 8,
+    w: 12,
+    h: secretFloorY - (groundY + 8) + 14,
+    style: "underground_earth",
+  });
+  solids.push({
+    x: secretStartX + 4,
+    y: groundY + 8,
+    w: dropHoleX - (secretStartX + 4),
+    h: 10,
+    style: "underground_earth",
+  });
+  solids.push({
+    x: dropHoleX + dropHoleW,
+    y: groundY + 8,
+    w: exitShaftX - (dropHoleX + dropHoleW),
+    h: 10,
+    style: "underground_earth",
+  });
+  solids.push({
+    x: secretStartX - 6,
+    y: secretFloorY,
+    w: secretRoomW + 18,
+    h: 18,
+    style: "underground_earth",
+  });
+
+  // Underground Secret Treasure Chest + far-right Glowshroom bouncing Pip back to surface!
+  chests.push({
+    id: "secret_potion_chest",
+    x: secretStartX + 64,
+    y: secretFloorY,
+    opened: false,
+    reward: "potion_bundle",
+  });
+  pickups.push({
+    id: `forest_sec_ac_${++ctx.uid}`,
+    type: "acorn",
+    x: secretStartX + 40,
+    y: secretFloorY - 8,
+    collected: false,
+  });
+  springs.push({
+    x: exitShaftX + Math.floor(exitShaftW / 2),
+    y: secretFloorY,
+    bounceTimer: 0,
+    velocity: -245,
+    style: "glowshroom",
+  });
+
+  const secretRoom = {
+    x: secretStartX,
+    y: groundY + 8,
+    w: secretRoomW,
+    h: secretFloorY - (groundY + 8),
+  };
+
+  // ==================== PROCEDURAL FOREST INTRO CHUNKS (~matching Grassland length!) ====================
+  // Always include the signature "water_shroom_pillar" chunk from Page 1 + 4 shuffled others!
+  const remainingPool = shuffle(
+    rng,
+    FOREST_CHUNK_TYPES.filter((t) => t !== "water_shroom_pillar"),
+  ).slice(0, 4);
+  const introChunks = shuffle(rng, ["water_shroom_pillar", ...remainingPool]);
+
+  let cursorX = secretStartX + secretRoomW + 30;
+  for (let i = 0; i < introChunks.length; i += 1) {
+    const difficulty = i < 2 ? 0 : 1;
+    const w = appendForestChunk(ctx, introChunks[i], cursorX, difficulty);
+    cursorX += w + randInt(rng, 12, 20);
+  }
+
+  // Rising forest approach ramp climbing cleanly up to the elevated Wooden Miniboss Arena!
+  const approachX = cursorX + 6;
+  solids.push({ x: approachX, y: groundY - 12, w: 32, h: 12, style: "forest_cliff" });
+  solids.push({ x: approachX + 32, y: groundY - 24, w: 34, h: 24, style: "forest_cliff" });
+  solids.push({ x: approachX + 66, y: groundY - 34, w: 32, h: 34, style: "forest_cliff" });
+
+  // ==================== SECTION 2: WOODEN MINIBOSS ARENA (KING ACID SPITTER) ====================
+  const woodX = approachX + 98;
+  const woodW = 228;
+  const woodRoofY = groundY - 98;
+  const woodDoorTopY = groundY - 64;
+  const woodLedgeY = groundY - 34;
+
+  // Thick timber log roof
+  solids.push({ x: woodX, y: woodRoofY, w: woodW, h: 18, style: "forest_wood" });
+  // Left wall above entrance & solid timber entrance ledge
+  solids.push({
+    x: woodX,
+    y: woodRoofY + 18,
+    w: 16,
+    h: woodDoorTopY - (woodRoofY + 18),
+    style: "forest_wood",
+  });
+  solids.push({
+    x: woodX,
+    y: woodLedgeY,
+    w: 28,
+    h: groundY - woodLedgeY,
+    style: "forest_wood",
+  });
+  // Right wall above exit door
+  solids.push({
+    x: woodX + woodW - 16,
+    y: woodRoofY + 18,
+    w: 16,
+    h: groundY - 30 - (woodRoofY + 18),
+    style: "forest_wood",
+  });
+
+  // One-way left entrance wall
+  oneWayWalls.push({
+    id: "temple_entrance",
+    x: woodX + 6,
+    y: woodDoorTopY,
+    w: 8,
+    h: woodLedgeY - woodDoorTopY,
+    allowDir: 1,
+  });
+
+  // Interior water trough right under the entrance ledge (matching Page 2 sketch!)
+  addWaterGap(woodX + 28, 36);
+  // Broad solid timber fight floor to the right of the interior water trough
+  solids.push({
+    x: woodX + 64,
+    y: groundY - 2,
+    w: woodW - 80,
+    h: 22,
+    style: "forest_wood",
+  });
+  // Helpful interior wooden dodge branch
+  platforms.push({ x: woodX + 94, y: groundY - 34, w: 42, h: 6 });
+
+  // Wooden right exit door: opens when King Acid Spitter is defeated!
+  doors.push({
+    id: "temple_exit_door",
+    x: woodX + woodW - 16,
+    y: groundY - 30,
+    w: 16,
+    h: 30,
+    style: "wood",
+    open: false,
+    openProgress: 0,
+    unlockOnEnemyId: "temple_miniboss",
+  });
+
+  const templeZone = {
+    x: woodX,
+    y: woodRoofY,
+    w: woodW,
+    h: groundY - woodRoofY,
+    style: "wood",
+    entered: false,
+  };
+
+  // King Acid Spitter Miniboss — ONLY miniboss spawns inside upon entering!
+  const minibossX = woodX + 162;
+  enemies.push(
+    spawnEnemy("king_acid_spitter", minibossX, groundY - 2, {
+      id: "temple_miniboss",
+      active: false,
+      patrolRange: 42,
+      arenaMinX: woodX + 78,
+      arenaMaxX: woodX + woodW - 28,
+    }),
+  );
+
+  // ==================== SECTION 3: POST-MINIBOSS WATER ISLANDS & HUGE SKY-CLIMBING TOWER ====================
+  let postX = woodX + woodW;
+
+  // Water moat right past the wooden exit door -> low island with two Glowshroom Pads (Page 2/3!)
+  addWaterGap(postX + 4, 34);
+  const lowIslandX = postX + 38;
+  springs.push({ x: lowIslandX + 24, y: groundY, bounceTimer: 0, style: "glowshroom" });
+  springs.push({ x: lowIslandX + 54, y: groundY, bounceTimer: 0, style: "glowshroom" });
+  enemies.push(spawnEnemy("acidic_spitter", lowIslandX + 40, groundY, { uid: ++ctx.uid }));
+
+  // Rising forest rock hill -> stepped floating platforms over water -> medium cliff tower (Page 3!)
+  const hillX = lowIslandX + 74;
+  solids.push({ x: hillX, y: groundY - 14, w: 28, h: 14, style: "forest_cliff" });
+  solids.push({ x: hillX + 28, y: groundY - 26, w: 30, h: 26, style: "forest_cliff" });
+
+  const creek1X = hillX + 58;
+  addWaterGap(creek1X, 92);
+  platforms.push({ x: creek1X + 10, y: groundY - 32, w: 24, h: 6 });
+  platforms.push({ x: creek1X + 42, y: groundY - 40, w: 24, h: 6 });
+  pickups.push({ id: `fpost_ac_${++ctx.uid}`, type: "acorn", x: creek1X + 54, y: groundY - 48, collected: false });
+  enemies.push(spawnEnemy("eye_bat", creek1X + 54, groundY - 62, { uid: ++ctx.uid, patrolRange: 26 }));
+
+  // Mid-height forest cliff tower
+  const midCliffX = creek1X + 92;
+  solids.push({ x: midCliffX, y: groundY - 46, w: 58, h: 68, style: "forest_cliff" });
+  enemies.push(spawnEnemy("flame_skull", midCliffX + 30, groundY - 66, { uid: ++ctx.uid, patrolRange: 26 }));
+  chests.push({
+    id: `fcliff_ch_${++ctx.uid}`,
+    x: midCliffX + 28,
+    y: groundY - 46,
+    opened: false,
+    reward: "potion",
+  });
+
+  // Water gap before the HUGE Sky-Climbing Tower!
+  const creek2X = midCliffX + 58;
+  addWaterGap(creek2X, 58);
+
+  // MASSIVE VERTICAL SKY-CLIMBING TOWER (Pages 3 & 4 centerpiece!)
+  const towerX = creek2X + 58;
+  const towerW = 64;
+  const towerTopY = groundY - 126; // dramatic sky-high woodland cliff tower!
+  solids.push({
+    x: towerX,
+    y: towerTopY,
+    w: towerW,
+    h: groundY - towerTopY + 26,
+    style: "forest_cliff",
+  });
+
+  // Zigzag ascending stepped platforms climbing up the LEFT face of the Sky-Climbing Tower!
+  // Every step is 18-20px higher (well within Pip's 32px jump height!)
+  const leftSteps = [
+    { x: creek2X + 18, y: groundY - 56, w: 30 },
+    { x: towerX - 30, y: groundY - 74, w: 28 },
+    { x: creek2X + 16, y: groundY - 92, w: 28 },
+    { x: towerX - 30, y: groundY - 110, w: 28 },
+    { x: creek2X + 18, y: groundY - 126, w: 30 },
+  ];
+  for (const st of leftSteps) {
+    platforms.push({ x: st.x, y: st.y, w: st.w, h: 6 });
+  }
+  pickups.push({
+    id: `ftower_ac_${++ctx.uid}`,
+    type: "acorn",
+    x: towerX - 16,
+    y: groundY - 118,
+    collected: false,
+  });
+  enemies.push(spawnEnemy("lantern_wisp", towerX - 24, groundY - 96, { uid: ++ctx.uid, patrolRange: 18 }));
+
+  // Iconic tall glowing ONE-WAY WALL perched right on top of the Sky-Climbing Tower!
+  oneWayWalls.push({
+    id: "tower_summit_seal",
+    x: towerX + towerW - 12,
+    y: towerTopY - 58,
+    w: 10,
+    h: 58,
+    allowDir: 1, // cross summit left->right, sealed behind!
+  });
+
+  // Water moat between the Sky-Climbing Tower and the Boss Arena
+  const moatX = towerX + towerW;
+  const moatW = 48;
+  addWaterGap(moatX, moatW);
+
+  // Zigzag descending stepped platforms going down the RIGHT face of the Sky-Climbing Tower!
+  const rightSteps = [
+    { x: moatX + 4, y: groundY - 108, w: 24 },
+    { x: moatX + 20, y: groundY - 88, w: 24 },
+    { x: moatX + 4, y: groundY - 68, w: 24 },
+    { x: moatX + 20, y: groundY - 48, w: 24 },
+    { x: moatX + 4, y: groundY - 28, w: 26 },
+  ];
+  for (const st of rightSteps) {
+    platforms.push({ x: st.x, y: st.y, w: st.w, h: 6 });
+  }
+
+  // ==================== SECTION 4: FOREST BOSS ARENA (SAUSAGE ASSASSIN) & PORTAL ====================
+  const bossArenaX = moatX + moatW;
+  const bossArenaW = 252;
+  const bossFloorY = groundY - 8; // broad elevated woodland platform matching Page 4!
+
+  floorGaps.push({ x: bossArenaX, w: bossArenaW + 64 });
+  solids.push({
+    x: bossArenaX,
+    y: bossFloorY,
+    w: bossArenaW,
+    h: 36,
+    style: "forest_boss",
+  });
+
+  // Helpful elevated branch platforms inside the Boss Arena for dodging cleavers
+  platforms.push({ x: bossArenaX + 42, y: bossFloorY - 32, w: 38, h: 6 });
+  platforms.push({ x: bossArenaX + 156, y: bossFloorY - 32, w: 38, h: 6 });
+
+  const bossZone = {
+    x: bossArenaX,
+    y: bossFloorY - 76,
+    w: bossArenaW,
+    h: 82,
+    entered: false,
+  };
+
+  // Sausage Assassin Stage Boss — spawns when hero enters the Boss Arena!
+  const bossX = bossArenaX + 178;
+  enemies.push(
+    spawnEnemy("sausage_assassin", bossX, bossFloorY, {
+      id: "stage_boss",
+      active: false,
+      patrolRange: 64,
+      arenaMinX: bossArenaX + 24,
+      arenaMaxX: bossArenaX + bossArenaW - 36,
+    }),
+  );
+
+  // Portal spawns on the far right of the Boss Arena once Sausage Assassin is defeated!
+  const portal = {
+    x: bossArenaX + bossArenaW - 18,
+    y: bossFloorY,
+    unlocked: false,
+    visible: false,
+  };
+
+  // Water past the far-right edge of the Boss Arena (matching Page 4 sketch!)
+  const rightWaterX = bossArenaX + bossArenaW;
+  waterZones.push({ x: rightWaterX, y: groundY + 4, w: 68, h: 24 });
+
+  const stageLength = rightWaterX + 64;
+  const maxHeroX = rightWaterX + 10;
+
+  return {
+    stage: 2,
+    theme: "forest",
+    name: "The Forest",
+    seed: seed >>> 0,
+    length: stageLength,
+    maxHeroX,
+    groundY,
+    worldMinY: -156, // extra vertical headroom so the camera smoothly follows Pip up the Sky-Climbing Tower!
+    minibossMarkerX: minibossX,
+    bossMarkerX: bossX,
+    templeZone,
+    secretRoom,
+    bossZone,
+    platforms,
+    solids,
+    floorGaps,
+    waterZones,
+    ghostBlocks,
+    oneWayWalls,
+    doors,
+    springs,
+    spikes,
+    pickups,
+    chests,
+    enemies,
+    scenery,
+    portal,
+  };
+}
+
+export function generateStage(stageNum = 1, seed = 1) {
+  if (stageNum === 2) {
+    return generateForestStage(seed);
+  }
+  return generateGrasslandStage(seed);
 }

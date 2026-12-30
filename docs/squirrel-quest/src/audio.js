@@ -61,6 +61,13 @@ export const SFX_CATALOG = [
     description: "Warning buzz when Pip takes enemy or spike damage.",
   },
   {
+    id: "water_splash",
+    method: "playWaterSplash",
+    label: "Forest Water Splash",
+    category: "Movement",
+    description: "Bubbly splash and rescue chime when Pip tumbles into Forest water.",
+  },
+  {
     id: "pickup",
     method: "playPickup",
     label: "Acorn / Chest Pickup",
@@ -197,6 +204,14 @@ export class QuestSfx {
 
   playHeroHurt() {
     this._tone(240, 110, 0.18, "sawtooth", 0.12);
+  }
+
+  playWaterSplash() {
+    // Bubbly water plunge + soft splash ripples
+    this._tone(360, 115, 0.16, "sine", 0.14);
+    this._tone(240, 520, 0.08, "sine", 0.09, 0.07);
+    this._tone(310, 620, 0.09, "triangle", 0.08, 0.13);
+    this._tone(180, 95, 0.14, "triangle", 0.09, 0.03);
   }
 
   playPickup() {

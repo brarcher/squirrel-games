@@ -102,6 +102,46 @@ export const PALETTE = {
   acornCap: "#7a4420",
   portalCyan: "#5ce6ff",
   portalGold: "#ffe680",
+  // Stage 2: The Forest
+  acidCore: "#64e858",
+  acidHi: "#b8ff7a",
+  acidMid: "#36b848",
+  acidDark: "#1c6b34",
+  acidGlow: "#d9ff99",
+  crownShade: "#b87a1c",
+  wingDark: "#382852",
+  wingMid: "#5b4182",
+  wingHi: "#8968b8",
+  eyeAmber: "#ff9e2c",
+  eyeRim: "#d9483b",
+  bone: "#f2ece1",
+  boneShade: "#b8b0a4",
+  oozeDark: "#2d1d42",
+  oozeMid: "#55367d",
+  oozeHi: "#865bc2",
+  oozeTeal: "#46d9a8",
+  hungerDark: "#381c2b",
+  hungerMid: "#662c44",
+  hungerHi: "#944663",
+  mawInner: "#260b16",
+  fang: "#fff7e8",
+  sausage: "#c95b3e",
+  sausageHi: "#e88461",
+  sausageDark: "#873322",
+  grillMark: "#592016",
+  casing: "#a8442c",
+  drool: "#9ef2ff",
+  wispCyan: "#6ef0ff",
+  wispCore: "#e8ffff",
+  beetleShell: "#5e468f",
+  beetleHi: "#977ad4",
+  owlMid: "#735746",
+  owlDark: "#45342b",
+  owlLight: "#b8967d",
+  shroomTeal: "#3de0c8",
+  shroomHi: "#a6fff0",
+  shroomStem: "#e6dff5",
+  shroomViolet: "#6c4db8",
 };
 
 const C = PALETTE;
@@ -660,11 +700,489 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
       break;
     }
 
+    /* ==================== STAGE 2: FOREST MONSTERS, MINIBOSS & BOSS ==================== */
+
+    case "acidic_spitter": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const y = Math.round(sy);
+        const squash = isAtk ? (f === 1 ? 2 : f === 2 ? -1 : 0) : (f === 1 || f === 3 ? 1 : 0);
+        const wOff = f % 2 === 0 ? 0 : 1;
+        px(ctx, -8, y - 4, 16, 4, C.ink);
+        px(ctx, -7, y - 5, 14, 4, flash ? C.white : C.acidDark);
+        px(ctx, -6 + wOff, y - 2, 3, 2, flash ? C.white : C.acidMid);
+        px(ctx, -1, y - 2, 3, 2, flash ? C.white : C.acidCore);
+        px(ctx, 4 - wOff, y - 2, 3, 2, flash ? C.white : C.acidMid);
+
+        const topY = y - 16 + squash;
+        px(ctx, -6, topY, 12, 13 - squash, C.ink);
+        px(ctx, -7, topY + 2, 14, 11 - squash, C.ink);
+        px(ctx, -5, topY + 1, 10, 11 - squash, flash ? C.white : C.acidCore);
+        px(ctx, -6, topY + 3, 12, 9 - squash, flash ? C.white : C.acidCore);
+        px(ctx, -4, topY + 1, 7, 3, flash ? C.white : C.acidHi);
+        px(ctx, 2, topY + 4, 4, 7 - squash, flash ? C.white : C.acidMid);
+
+        px(ctx, -4, topY + 4, 3, 3, C.ink);
+        px(ctx, -3, topY + 5, 1, 1, C.white);
+        px(ctx, 1, topY + 3, 3, 3, C.ink);
+        px(ctx, 2, topY + 4, 1, 1, C.white);
+
+        const ext = isAtk ? 2 : 0;
+        px(ctx, -10 - ext, topY + 6, 6 + ext, 4, C.ink);
+        px(ctx, -9 - ext, topY + 7, 5 + ext, 2, flash ? C.white : C.acidHi);
+        px(ctx, -10 - ext, topY + 7, 2, 2, C.ink);
+      });
+      blooms.push({
+        x: sx,
+        y: sy - 9,
+        r: 16,
+        inner: "rgba(110, 240, 90, 0.34)",
+        outer: "rgba(110, 240, 90, 0)",
+      });
+      break;
+    }
+
+    case "eye_bat": {
+      const hoverY = Math.round(sy) - 6;
+      const lift = Math.round(Math.sin(time * 11) * 4);
+      for (const dir of [-1, 1]) {
+        const wx1 = sx + dir * 4;
+        const wy1 = hoverY - 2 - Math.round(lift * 0.4);
+        px(ctx, dir < 0 ? wx1 - 6 : wx1, wy1 - 2, 6, 7, C.ink);
+        px(ctx, dir < 0 ? wx1 - 5 : wx1 + 1, wy1 - 1, 4, 5, flash ? C.white : C.wingMid);
+        const wx2 = sx + dir * 10;
+        const wy2 = hoverY - 5 - lift;
+        px(ctx, dir < 0 ? wx2 - 7 : wx2, wy2, 7, 8, C.ink);
+        px(ctx, dir < 0 ? wx2 - 6 : wx2 + 1, wy2 + 1, 5, 6, flash ? C.white : C.wingDark);
+        px(ctx, dir < 0 ? wx2 - 5 : wx2 + 1, wy2 + 1, 4, 2, flash ? C.white : C.wingHi);
+        px(ctx, dir < 0 ? wx2 - 7 : wx2 + 5, wy2 - 2, 2, 3, C.ink);
+        px(ctx, dir < 0 ? wx2 - 5 : wx2 + 3, wy2 + 7, 2, 2, C.ink);
+      }
+      px(ctx, sx - 5, hoverY - 5, 10, 10, C.ink);
+      px(ctx, sx - 4, hoverY - 4, 8, 8, flash ? C.white : C.eyeWhite);
+      const gaze = enemy.facing < 0 ? -1 : 1;
+      px(ctx, sx - 3 + gaze, hoverY - 3, 5, 6, C.eyeRim);
+      px(ctx, sx - 2 + gaze, hoverY - 2, 3, 4, C.eyeAmber);
+      px(ctx, sx - 1 + gaze, hoverY - 2, 1, 4, C.ink);
+      px(ctx, sx - 2 + gaze, hoverY - 2, 1, 1, C.white);
+      blooms.push({
+        x: sx,
+        y: hoverY,
+        r: 15,
+        inner: "rgba(255, 165, 60, 0.38)",
+        outer: "rgba(255, 165, 60, 0)",
+      });
+      break;
+    }
+
+    case "flame_skull": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const oy = Math.round(sy) - 7;
+        for (let i = 0; i < 4; i += 1) {
+          const wave = Math.round(Math.sin(time * 14 + i * 1.4) * 2);
+          const fh = Math.max(3, 11 - i * 2 + (f % 2));
+          px(ctx, 5 + i * 3, oy - Math.floor(fh / 2) + wave - 1, 5, fh + 2, C.flameOut);
+          px(ctx, 5 + i * 3, oy - Math.floor(fh / 2) + wave, 3, fh, C.flameMid);
+          if (i < 2) px(ctx, 5 + i * 3, oy - Math.floor(fh / 2) + wave + 2, 2, Math.max(2, fh - 4), C.flameCore);
+        }
+        px(ctx, -6, oy - 7, 12, 10, C.ink);
+        px(ctx, -7, oy - 5, 14, 7, C.ink);
+        px(ctx, -5, oy - 6, 10, 8, flash ? C.white : C.bone);
+        px(ctx, -6, oy - 4, 12, 5, flash ? C.white : C.bone);
+        px(ctx, 3, oy - 4, 3, 5, C.boneShade);
+        px(ctx, -5, oy - 3, 3, 3, C.ink);
+        px(ctx, 0, oy - 3, 3, 3, C.ink);
+        px(ctx, -2, oy, 2, 2, C.ink);
+        px(ctx, -5, oy + 2, 9, 4, C.ink);
+        px(ctx, -4, oy + 2, 7, 3, flash ? C.white : C.bone);
+        px(ctx, -4, oy + 3, 7, 1, C.ink);
+        px(ctx, -2, oy + 2, 1, 3, C.ink);
+        px(ctx, 1, oy + 2, 1, 3, C.ink);
+      });
+      blooms.push({
+        x: sx - enemy.facing * 4,
+        y: sy - 7,
+        r: 20,
+        inner: "rgba(255, 145, 50, 0.48)",
+        outer: "rgba(255, 100, 30, 0)",
+      });
+      break;
+    }
+
+    case "blob": {
+      const y = Math.round(sy);
+      const tentBases = [-8, 0, 8];
+      tentBases.forEach((offX, idx) => {
+        const height = idx === 1 ? 12 : 14;
+        for (let seg = 0; seg < height; seg += 2) {
+          const t = seg / height;
+          const sway = Math.round(Math.sin(time * (isAtk ? 10 : 4.5) + idx * 1.8 + seg * 0.45) * 2.2 * t);
+          const tw = seg > height - 4 ? 2 : 3;
+          const tx = sx + offX + sway - Math.floor(tw / 2);
+          const ty = y - 6 - seg;
+          px(ctx, tx - 1, ty, tw + 2, 3, C.ink);
+          px(ctx, tx, ty, tw, 2, flash ? C.white : seg > height - 5 ? C.oozeTeal : C.oozeHi);
+        }
+      });
+      px(ctx, sx - 13, y - 6, 26, 6, C.ink);
+      px(ctx, sx - 11, y - 8, 22, 8, C.ink);
+      px(ctx, sx - 12, y - 5, 24, 4, flash ? C.white : C.oozeDark);
+      px(ctx, sx - 10, y - 7, 20, 5, flash ? C.white : C.oozeMid);
+      for (const [ex, ey, ph] of [[-8, -4, 0], [-3, -6, 1.3], [1, -3, 2.5], [6, -6, 0.7], [9, -4, 3.1]]) {
+        if (Math.sin(time * 2.2 + ph) > 0.88) {
+          px(ctx, sx + ex - 1, y + ey, 3, 1, C.ink);
+        } else {
+          px(ctx, sx + ex - 1, y + ey - 1, 3, 2, C.eyeWhite);
+          px(ctx, sx + ex, y + ey - 1, 1, 2, C.ink);
+        }
+      }
+      blooms.push({
+        x: sx,
+        y: y - 7,
+        r: 18,
+        inner: "rgba(70, 225, 175, 0.25)",
+        outer: "rgba(70, 225, 175, 0)",
+      });
+      break;
+    }
+
+    case "hunger": {
+      const y = Math.round(sy);
+      const lift = isAtk ? -2 : f % 2 === 0 ? 0 : -1;
+      const by = y - 11 + lift;
+      const stepL = f % 2 === 0 ? -1 : 1;
+      px(ctx, sx - 12, by - 1, 6, 4, C.ink);
+      px(ctx, sx - 13 + stepL, by + 2, 4, 8 - lift, C.ink);
+      px(ctx, sx - 12 + stepL, by + 3, 2, 6 - lift, flash ? C.white : C.hungerHi);
+      px(ctx, sx - 15 + stepL, y - 2, 5, 2, C.ink);
+      px(ctx, sx + 6, by - 1, 6, 4, C.ink);
+      px(ctx, sx + 9 - stepL, by + 2, 4, 8 - lift, C.ink);
+      px(ctx, sx + 10 - stepL, by + 3, 2, 6 - lift, flash ? C.white : C.hungerMid);
+      px(ctx, sx + 10 - stepL, y - 2, 5, 2, C.ink);
+
+      px(ctx, sx - 7, by - 7, 14, 14, C.ink);
+      px(ctx, sx - 6, by - 6, 12, 12, flash ? C.white : C.hungerMid);
+      const chomp = isAtk ? (f === 2 ? 2 : 0) : f === 1 ? 1 : 0;
+      px(ctx, sx - 5, by - 4 + chomp, 10, 8 - chomp * 2, C.mawInner);
+      for (let tx = -4; tx <= 3; tx += 2) {
+        px(ctx, sx + tx, by - 4 + chomp, 1, 2, C.fang);
+        px(ctx, sx + tx + 1, by + 2 - chomp, 1, 2, C.fang);
+      }
+      break;
+    }
+
+    case "lantern_wisp": {
+      const dy = Math.round(sy) - 7;
+      px(ctx, sx - 4, dy - 7, 8, 3, C.ink);
+      px(ctx, sx - 3, dy - 6, 6, 1, C.bark);
+      px(ctx, sx - 1, dy - 9, 2, 2, C.gold);
+      px(ctx, sx - 4, dy - 4, 8, 9, C.ink);
+      px(ctx, sx - 3, dy - 3, 6, 7, flash ? C.white : C.wispCyan);
+      px(ctx, sx - 2, dy - 2, 4, 4, C.wispCore);
+      px(ctx, sx - 2, dy, 1, 2, C.ink);
+      px(ctx, sx + 1, dy, 1, 2, C.ink);
+      px(ctx, sx - 1 + Math.round(Math.sin(time * 9)), dy + 5, 2, 3, C.wispCyan);
+      blooms.push({
+        x: sx,
+        y: dy,
+        r: 20,
+        inner: "rgba(110, 240, 255, 0.52)",
+        outer: "rgba(110, 240, 255, 0)",
+      });
+      break;
+    }
+
+    case "thorn_beetle": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const y = Math.round(sy);
+        const step = f % 2;
+        px(ctx, -7 + step, y - 3, 2, 3, C.ink);
+        px(ctx, -2 - step, y - 3, 2, 3, C.ink);
+        px(ctx, 4 + step, y - 3, 2, 3, C.ink);
+        px(ctx, -9, y - 12, 18, 10, C.ink);
+        px(ctx, -8, y - 11, 16, 8, flash ? C.white : C.beetleShell);
+        px(ctx, -6, y - 11, 12, 3, C.beetleHi);
+        px(ctx, -4, y - 11, 6, 2, C.moss);
+        px(ctx, -2, y - 14, 2, 3, C.ink);
+        px(ctx, 3, y - 13, 2, 2, C.ink);
+        px(ctx, -13, y - 10, 5, 3, C.ink);
+        px(ctx, -12, y - 9, 3, 1, C.gold);
+        px(ctx, -7, y - 7, 2, 2, C.eyeAmber);
+      });
+      break;
+    }
+
+    case "hollow_owl": {
+      const oy = Math.round(sy);
+      const swoop = enemy.state === "swoop" || enemy.state === "attack";
+      if (swoop) {
+        // Hinged 2-segment owl wings anchored directly into the torso (never detach!)
+        const lift = Math.round(Math.sin(time * 10) * 4);
+        const shoulderLift = Math.round(lift * 0.35);
+        for (const dir of [-1, 1]) {
+          const ix = dir < 0 ? sx - 10 : sx + 4;
+          const iy = oy - 8 - shoulderLift;
+          px(ctx, ix, iy, 6, 6, C.ink);
+          px(ctx, ix + (dir < 0 ? 1 : 0), iy + 1, 5, 4, flash ? C.white : C.owlMid);
+          px(ctx, ix + (dir < 0 ? 1 : 0), iy + 1, 4, 1, C.owlLight);
+
+          const ox = dir < 0 ? sx - 16 : sx + 9;
+          const oy2 = oy - 8 - lift;
+          px(ctx, ox, oy2, 7, 6, C.ink);
+          px(ctx, ox + 1, oy2 + 1, 5, 4, flash ? C.white : C.owlDark);
+          px(ctx, ox + 1, oy2 + 1, 5, 2, flash ? C.white : C.owlMid);
+          px(ctx, ox + (dir < 0 ? 1 : 2), oy2 + 1, 4, 1, C.owlLight);
+        }
+      }
+      px(ctx, sx - 6, oy - 12, 12, 13, C.ink);
+      px(ctx, sx - 5, oy - 11, 10, 11, flash ? C.white : C.owlMid);
+      px(ctx, sx - 3, oy - 6, 6, 6, C.owlLight);
+      px(ctx, sx - 6, oy - 14, 3, 3, C.ink);
+      px(ctx, sx + 3, oy - 14, 3, 3, C.ink);
+      px(ctx, sx - 4, oy - 9, 3, 3, C.ink);
+      px(ctx, sx - 3, oy - 8, 2, 2, C.gold);
+      px(ctx, sx + 1, oy - 9, 3, 3, C.ink);
+      px(ctx, sx + 1, oy - 8, 2, 2, C.gold);
+      px(ctx, sx - 1, oy - 6, 2, 2, C.eyeAmber);
+      blooms.push({
+        x: sx,
+        y: oy - 8,
+        r: 13,
+        inner: "rgba(255, 215, 90, 0.3)",
+        outer: "rgba(255, 215, 90, 0)",
+      });
+      break;
+    }
+
+    case "moss_mimic": {
+      const y = Math.round(sy);
+      const awake = enemy.state !== "disguised";
+      if (!awake) {
+        px(ctx, sx - 8, y - 12, 16, 12, C.ink);
+        px(ctx, sx - 7, y - 11, 14, 10, flash ? C.white : C.wood);
+        px(ctx, sx - 7, y - 11, 14, 3, C.moss);
+        px(ctx, sx - 5, y - 11, 2, 10, C.gold);
+        px(ctx, sx + 3, y - 11, 2, 10, C.gold);
+        if (Math.sin(time * 2.5) > 0.35) {
+          px(ctx, sx - 3, y - 7, 2, 1, C.gold);
+          px(ctx, sx + 1, y - 7, 2, 1, C.gold);
+        }
+      } else {
+        px(ctx, sx - 5, y - 2, 3, 3, C.ink);
+        px(ctx, sx + 2, y - 2, 3, 3, C.ink);
+        px(ctx, sx - 8, y - 16, 16, 14, C.ink);
+        px(ctx, sx - 7, y - 15, 14, 4, C.woodHi);
+        px(ctx, sx - 7, y - 15, 14, 2, C.moss);
+        px(ctx, sx - 7, y - 11, 14, 5, C.mawInner);
+        px(ctx, sx - 5, y - 11, 2, 2, C.fang);
+        px(ctx, sx - 1, y - 11, 2, 2, C.fang);
+        px(ctx, sx + 3, y - 11, 2, 2, C.fang);
+        px(ctx, sx - 7, y - 6, 14, 4, flash ? C.white : C.wood);
+        px(ctx, sx - 4, y - 10, 2, 2, C.gold);
+        px(ctx, sx + 2, y - 10, 2, 2, C.gold);
+      }
+      break;
+    }
+
+    case "king_acid_spitter": {
+      drawKingAcidSpitter(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
+    case "sausage_assassin": {
+      drawSausageAssassin(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
     default:
       break;
   }
 
   ctx.restore();
+}
+
+function drawKingAcidSpitter(ctx, enemy, sx, sy, time, flash, blooms) {
+  const f = Math.floor(time * 6) % 4;
+  const y = Math.round(sy);
+  const volley = enemy.state === "volley";
+  const squash = volley ? (f === 1 ? 3 : -1) : f === 1 || f === 3 ? 1 : 0;
+
+  drawFlipped(ctx, sx, -enemy.facing, () => {
+    const topY = y - 34 + squash;
+    const wOff = f % 2 === 0 ? 0 : 1;
+    px(ctx, -17, y - 7, 34, 7, C.ink);
+    px(ctx, -16, y - 6, 32, 5, flash ? C.white : C.acidDark);
+    for (let lx = -14; lx <= 10; lx += 8) {
+      px(ctx, lx + wOff, y - 3, 5, 3, flash ? C.white : C.acidMid);
+      px(ctx, lx + 1 + wOff, y - 3, 3, 2, flash ? C.white : C.acidCore);
+    }
+
+    px(ctx, -13, topY, 26, 30 - squash, C.ink);
+    px(ctx, -15, topY + 4, 30, 26 - squash, C.ink);
+    px(ctx, -12, topY + 1, 24, 28 - squash, flash ? C.white : C.acidCore);
+    px(ctx, -14, topY + 5, 28, 24 - squash, flash ? C.white : C.acidCore);
+    px(ctx, -10, topY + 2, 16, 6, C.acidHi);
+    px(ctx, 6, topY + 6, 8, 22 - squash, C.acidMid);
+
+    // 3-point royal golden crown perched on top!
+    const crY = topY - 9;
+    px(ctx, -9, crY + 5, 18, 5, C.ink);
+    px(ctx, -8, crY + 6, 16, 3, C.gold);
+    px(ctx, -8, crY + 8, 16, 1, C.crownShade);
+    px(ctx, -10, crY + 1, 4, 6, C.ink);
+    px(ctx, -9, crY + 2, 2, 5, C.goldHi);
+    px(ctx, -2, crY - 1, 4, 8, C.ink);
+    px(ctx, -1, crY, 2, 7, C.goldHi);
+    px(ctx, 6, crY + 1, 4, 6, C.ink);
+    px(ctx, 7, crY + 2, 2, 5, C.gold);
+    px(ctx, -1, crY + 6, 2, 2, C.potionRed);
+
+    // Wide staring eyes & long tubular royal snout
+    px(ctx, -9, topY + 8, 5, 5, C.ink);
+    px(ctx, -8, topY + 9, 3, 3, C.white);
+    px(ctx, -8, topY + 10, 2, 2, C.ink);
+    px(ctx, 1, topY + 9, 5, 5, C.ink);
+    px(ctx, 2, topY + 10, 3, 3, C.white);
+    px(ctx, 2, topY + 11, 2, 2, C.ink);
+
+    const puff = volley ? 3 : 0;
+    px(ctx, -22 - puff, topY + 13, 12 + puff, 6, C.ink);
+    px(ctx, -21 - puff, topY + 14, 11 + puff, 4, flash ? C.white : C.acidHi);
+    px(ctx, -22 - puff, topY + 14, 3, 4, C.ink);
+  });
+
+  blooms.push({
+    x: sx,
+    y: y - 18,
+    r: 30,
+    inner: "rgba(110, 245, 95, 0.34)",
+    outer: "rgba(110, 245, 95, 0)",
+  });
+  blooms.push({
+    x: sx,
+    y: y - 38,
+    r: 16,
+    inner: "rgba(255, 232, 120, 0.42)",
+    outer: "rgba(255, 232, 120, 0)",
+  });
+}
+
+function drawSausageAssassin(ctx, boss, sx, sy, time, flash, blooms) {
+  const f = Math.floor(time * 8) % 4;
+  const ox = Math.round(sx);
+  const oy = Math.round(sy);
+  const slash = boss.state === "slash";
+  const fallP = Math.min(1, boss.fallProgress || 0);
+
+  if (boss.dying || fallP > 0.05) {
+    // Tips over into charred flop with sizzling steam when defeated!
+    const angle = fallP * fallP * (Math.PI / 2);
+    ctx.save();
+    ctx.translate(ox, oy - 2);
+    ctx.rotate(angle);
+    px(ctx, -7, -42, 14, 34, C.ink);
+    px(ctx, -6, -41, 12, 32, flash ? C.white : C.sausage);
+    px(ctx, -5, -41, 3, 32, C.sausageHi);
+    px(ctx, -4, -36, 3, 3, C.ink);
+    px(ctx, 1, -36, 3, 3, C.ink);
+    px(ctx, -3, -35, 1, 1, C.white);
+    px(ctx, 2, -35, 1, 1, C.white);
+    ctx.restore();
+    blooms.push({
+      x: ox + Math.round(fallP * 14),
+      y: oy - 10,
+      r: 36,
+      inner: "rgba(255, 235, 150, 0.65)",
+      outer: "rgba(255, 235, 150, 0)",
+    });
+    return;
+  }
+
+  drawFlipped(ctx, ox, -boss.facing, () => {
+    const y = oy + (f === 1 || f === 3 ? -1 : 0);
+    const step = f % 2 === 0 ? 0 : 2;
+
+    // Skinny L-shaped cartoon legs + bottom casing knot
+    px(ctx, -8, y - 10, 3, 9, C.ink);
+    px(ctx, -7, y - 9, 1, 7, C.sausageHi);
+    px(ctx, -11 - step, y - 3, 6, 3, C.ink);
+    px(ctx, -10 - step, y - 2, 4, 1, C.sausage);
+    px(ctx, 2, y - 10, 3, 9, C.ink);
+    px(ctx, 3, y - 9, 1, 7, C.sausage);
+    px(ctx, 2 + step, y - 3, 6, 3, C.ink);
+    px(ctx, 3 + step, y - 2, 4, 1, C.sausage);
+    px(ctx, -4, y - 11, 5, 4, C.ink);
+    px(ctx, -3, y - 10, 3, 2, C.casing);
+
+    // Tall curved grilled sausage body + top casing knot
+    const slices = [
+      { dx: -4, dy: -15, w: 12 },
+      { dx: -3, dy: -19, w: 13 },
+      { dx: -2, dy: -23, w: 13 },
+      { dx: -1, dy: -27, w: 13 },
+      { dx: 0, dy: -31, w: 13 },
+      { dx: 0, dy: -35, w: 13 },
+      { dx: -1, dy: -39, w: 12 },
+      { dx: 0, dy: -42, w: 10 },
+    ];
+    for (const s of slices) px(ctx, s.dx - 1, y + s.dy, s.w + 2, 5, C.ink);
+    for (const s of slices) {
+      px(ctx, s.dx, y + s.dy + 1, s.w, 4, flash ? C.white : C.sausage);
+      px(ctx, s.dx + 1, y + s.dy + 1, 3, 4, C.sausageHi);
+      px(ctx, s.dx + s.w - 3, y + s.dy + 1, 3, 4, C.sausageDark);
+    }
+    px(ctx, 1, y - 22, 6, 1, C.grillMark);
+    px(ctx, 0, y - 18, 6, 1, C.grillMark);
+    px(ctx, 2, y - 45, 5, 4, C.ink);
+    px(ctx, 3, y - 44, 3, 2, C.casing);
+
+    // Angry V-brow, slit eyes, wide toothy snarling grin & drool!
+    px(ctx, 2, y - 38, 2, 2, C.ink);
+    px(ctx, 4, y - 36, 2, 2, C.ink);
+    px(ctx, 6, y - 38, 2, 2, C.ink);
+    px(ctx, 2, y - 35, 1, 3, C.ink);
+    px(ctx, 8, y - 35, 1, 3, C.ink);
+    px(ctx, 1, y - 32, 9, 6, C.ink);
+    px(ctx, 2, y - 31, 7, 4, C.white);
+    px(ctx, 2, y - 29, 7, 1, C.ink);
+    px(ctx, 4, y - 31, 1, 4, C.ink);
+    px(ctx, 6, y - 31, 1, 4, C.ink);
+    px(ctx, 3, y - 25 + (f % 2), 1, 2, C.drool);
+    px(ctx, 6, y - 24 - (f % 2), 1, 2, C.drool);
+
+    // Right 3-fingered arm
+    px(ctx, 11, y - 29, 6, 3, C.ink);
+    px(ctx, 15, y - 28, 3, 9, C.ink);
+    px(ctx, 16, y - 27, 1, 7, C.sausageHi);
+    px(ctx, 14, y - 19, 5, 3, C.ink);
+
+    // Weapon arm & gleaming curved butcher cleaver!
+    const armY = y - 29 + (slash && f === 1 ? -3 : slash && f === 2 ? 3 : 0);
+    px(ctx, -12, armY, 12, 3, C.ink);
+    px(ctx, -11, armY + 1, 10, 1, C.sausageHi);
+    if (slash && f === 2) {
+      px(ctx, -25, armY - 4, 14, 7, C.ink);
+      px(ctx, -24, armY - 3, 12, 5, C.blade);
+      px(ctx, -28, armY - 8, 4, 14, C.bladeHi);
+    } else {
+      const kx = -15;
+      const ky = armY - 12;
+      px(ctx, kx + 2, armY - 1, 4, 7, C.ink);
+      px(ctx, kx + 3, armY, 2, 5, C.hilt);
+      px(ctx, kx - 3, ky, 9, 12, C.ink);
+      px(ctx, kx - 1, ky - 2, 7, 14, C.ink);
+      px(ctx, kx - 2, ky + 1, 7, 10, C.blade);
+      px(ctx, kx, ky - 1, 5, 12, C.blade);
+      px(ctx, kx - 2, ky + 1, 2, 9, C.bladeHi);
+    }
+  });
+
+  blooms.push({
+    x: ox + boss.facing * 14,
+    y: oy - 32,
+    r: slash ? 24 : 15,
+    inner: "rgba(220, 248, 255, 0.45)",
+    outer: "rgba(220, 248, 255, 0)",
+  });
 }
 
 function drawGrasslandBoss(ctx, boss, sx, sy, time, flash, blooms) {
@@ -810,8 +1328,27 @@ function drawGrasslandBoss(ctx, boss, sx, sy, time, flash, blooms) {
 
 /* ==================== PROPS, PICKUPS & PROJECTILES ==================== */
 
-export function drawSpringShroom(ctx, sx, sy, bounceTimer) {
+export function drawSpringShroom(ctx, sx, sy, bounceTimer, style = "red", blooms = null) {
   const squash = bounceTimer > 0 ? 2 : 0;
+  if (style === "glowshroom") {
+    px(ctx, sx - 4, sy - 7 + squash, 8, 7 - squash, C.ink);
+    px(ctx, sx - 3, sy - 6 + squash, 6, 6 - squash, C.shroomStem);
+    px(ctx, sx - 9, sy - 13 + squash, 18, 7, C.ink);
+    px(ctx, sx - 8, sy - 12 + squash, 16, 5, C.shroomViolet);
+    px(ctx, sx - 7, sy - 12 + squash, 14, 3, C.shroomTeal);
+    px(ctx, sx - 5, sy - 11 + squash, 3, 2, C.shroomHi);
+    px(ctx, sx + 1, sy - 12 + squash, 4, 2, C.shroomHi);
+    if (blooms) {
+      blooms.push({
+        x: sx,
+        y: sy - 10 + squash,
+        r: bounceTimer > 0 ? 22 : 16,
+        inner: "rgba(80, 245, 225, 0.5)",
+        outer: "rgba(80, 245, 225, 0)",
+      });
+    }
+    return;
+  }
   px(ctx, sx - 3, sy - 7 + squash, 6, 7 - squash, C.ink);
   px(ctx, sx - 2, sy - 6 + squash, 4, 6 - squash, "#fff1d6");
   px(ctx, sx - 8, sy - 12 + squash, 16, 6, C.ink);
@@ -989,6 +1526,33 @@ export function drawProjectile(ctx, proj, sx, sy, blooms) {
       inner: "rgba(115, 235, 255, 0.72)",
       outer: "rgba(115, 235, 255, 0)",
     });
+  } else if (proj.kind === "acid") {
+    px(ctx, x - 2, y - 2, 5, 4, C.ink);
+    px(ctx, x - 1, y - 1, 3, 2, C.acidGlow);
+    px(ctx, x, y - 1, 1, 1, C.white);
+    blooms.push({
+      x,
+      y,
+      r: 14,
+      inner: "rgba(165, 255, 110, 0.72)",
+      outer: "rgba(165, 255, 110, 0)",
+    });
+  } else if (proj.kind === "cleaver") {
+    const rot = Math.floor((proj.life || 0) * 20) % 2;
+    if (rot === 0) {
+      px(ctx, x - 4, y - 2, 9, 5, C.ink);
+      px(ctx, x - 3, y - 1, 7, 3, C.bladeHi);
+    } else {
+      px(ctx, x - 2, y - 4, 5, 9, C.ink);
+      px(ctx, x - 1, y - 3, 3, 7, C.bladeHi);
+    }
+    blooms.push({
+      x,
+      y,
+      r: 14,
+      inner: "rgba(220, 248, 255, 0.65)",
+      outer: "rgba(220, 248, 255, 0)",
+    });
   }
 }
 
@@ -1000,6 +1564,12 @@ export function drawSceneryProp(ctx, prop, sx, sy) {
     px(ctx, sx - 11, y - 30, 22, 14, "#2f7a44");
     px(ctx, sx - 9, y - 34, 18, 12, "#46a85c");
     px(ctx, sx - 6, y - 34, 10, 5, "#7be07e");
+  } else if (prop.kind === "forest_tree") {
+    px(ctx, sx - 4, y - 26, 8, 26, "#3b2317");
+    px(ctx, sx - 3, y - 26, 3, 26, "#5c3926");
+    px(ctx, sx - 14, y - 44, 28, 20, "#174233");
+    px(ctx, sx - 11, y - 50, 22, 16, "#226147");
+    px(ctx, sx - 8, y - 50, 12, 6, "#3ca370");
   } else if (prop.kind === "bush") {
     px(ctx, sx - 8, y - 6, 16, 6, "#2c7340");
     px(ctx, sx - 6, y - 9, 12, 6, "#49ad5e");
@@ -1021,13 +1591,43 @@ export function drawSceneryProp(ctx, prop, sx, sy) {
   }
 }
 
-/* ==================== TEMPLE, SECRET ROOM, GHOST BLOCKS & SPIKES ==================== */
+/* ==================== TEMPLE, WOOD ARENA, SECRET ROOM, WATER & SPIKES ==================== */
 
 export function drawTempleBackdrop(ctx, zone, camX, camY, time, blooms) {
   const sx = Math.round(zone.x - camX);
   const sy = Math.round(zone.y - camY);
   const w = zone.w;
   const h = zone.h;
+
+  if (zone.style === "wood") {
+    // Cozy shadowed timber/log fort interior for Stage 2's King Acid Spitter Miniboss!
+    px(ctx, sx + 6, sy + 14, w - 12, h - 14, "#261812");
+    px(ctx, sx + 12, sy + 18, w - 24, h - 18, "#362218");
+    ctx.fillStyle = "#1f130d";
+    for (let col = 0; col < w - 24; col += 12) {
+      ctx.fillRect(sx + 12 + col, sy + 18, 1, h - 18);
+    }
+    for (let row = 16; row < h - 18; row += 22) {
+      ctx.fillRect(sx + 12, sy + 18 + row, w - 24, 2);
+    }
+    // Hanging emerald-gold forest lanterns inside the wooden arena!
+    const flicker = Math.floor(time * 7) % 2;
+    for (const txOff of [72, w - 58]) {
+      const tx = sx + txOff;
+      const ty = sy + 32;
+      px(ctx, tx, sy + 18, 1, 14, C.ink);
+      px(ctx, tx - 3, ty, 7, 8, C.ink);
+      px(ctx, tx - 2, ty + 1, 5, 6, flicker === 0 ? "#8cf5b8" : "#ffe680");
+      blooms.push({
+        x: tx,
+        y: ty + 4,
+        r: 32,
+        inner: "rgba(155, 250, 175, 0.45)",
+        outer: "rgba(155, 250, 175, 0)",
+      });
+    }
+    return;
+  }
 
   // Deep atmospheric ancient stone interior
   px(ctx, sx + 6, sy + 14, w - 12, h - 14, "#242a38");
@@ -1111,6 +1711,40 @@ export function drawSolidBlock(ctx, block, sx, sy) {
     ctx.strokeStyle = C.ink;
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  } else if (block.style === "forest_wood") {
+    // Timber log walls & roof for the Forest Wooden Miniboss Arena!
+    px(ctx, x, y, w, h, "#704326");
+    px(ctx, x, y, w, 2, "#a86d42");
+    px(ctx, x, y + h - 2, w, 2, "#472916");
+    ctx.fillStyle = "#3d2312";
+    if (w >= h) {
+      for (let row = 5; row < h; row += 6) ctx.fillRect(x, y + row, w, 1);
+      for (let col = 16; col < w; col += 24) ctx.fillRect(x + col, y, 1, h);
+    } else {
+      for (let col = 5; col < w; col += 5) ctx.fillRect(x + col, y, 1, h);
+      for (let row = 14; row < h; row += 18) ctx.fillRect(x, y + row, w, 1);
+    }
+    for (let mx = 4; mx < w - 8; mx += 20) {
+      px(ctx, x + mx, y, 6, 2, "#359457");
+      px(ctx, x + mx + 1, y, 3, 1, "#62d482");
+    }
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  } else if (block.style === "forest_cliff" || block.style === "forest_boss") {
+    // Deep woodland earth & mossy forest cliff / tall climbing tower!
+    px(ctx, x, y, w, h, "#453027");
+    px(ctx, x, y, w, 4, "#2d8a52");
+    px(ctx, x, y, w, 1, "#66e08c");
+    px(ctx, x, y + 4, w, 1, "#1a4f32");
+    for (let py = 8; py < h - 4; py += 12) {
+      for (let px2 = (py % 24 === 8 ? 4 : 10); px2 < w - 5; px2 += 14) {
+        px(ctx, x + px2, y + py, 4, 2, "#2f1f18");
+      }
+    }
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   } else if (block.style === "underground_earth") {
     px(ctx, x, y, w, h, "#4d3322");
     px(ctx, x, y, w, 2, "#6b4831");
@@ -1144,6 +1778,40 @@ export function drawSolidBlock(ctx, block, sx, sy) {
     ctx.strokeStyle = C.ink;
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  }
+}
+
+export function drawWaterZone(ctx, water, sx, sy, time, blooms) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(water.w);
+  const h = Math.round(water.h);
+
+  // Shimmering deep forest creek/pond water with animated foam wave crest!
+  px(ctx, x, y + 2, w, Math.max(4, h - 2), "#1a567d");
+  px(ctx, x, y + 5, w, Math.max(2, h - 5), "#123b59");
+  px(ctx, x, y + 1, w, 3, "#2e8bc2");
+
+  // Animated wavy surface ripples & foam glints
+  const shift = Math.floor(time * 8) % 8;
+  for (let wx = 0; wx < w; wx += 8) {
+    const waveY = ((wx + shift) % 16 < 8) ? 0 : 1;
+    px(ctx, x + wx, y + waveY, Math.min(6, w - wx), 2, "#59c4f2");
+    px(ctx, x + wx + 1, y + waveY, Math.min(3, Math.max(0, w - wx - 1)), 1, "#cff6ff");
+  }
+  for (let wx = 4; wx < w - 6; wx += 14) {
+    const subX = x + ((wx + shift) % Math.max(1, w - 4));
+    px(ctx, subX, y + 6, 4, 1, "#3aa3d6");
+  }
+
+  if (blooms) {
+    blooms.push({
+      x: x + w / 2,
+      y: y + 3,
+      r: Math.min(28, Math.max(14, w * 0.4)),
+      inner: "rgba(90, 210, 255, 0.24)",
+      outer: "rgba(90, 210, 255, 0)",
+    });
   }
 }
 
@@ -1209,9 +1877,10 @@ export function drawTempleDoor(ctx, door, sx, sy, time, blooms) {
 
   const x = Math.round(sx);
   const y = Math.round(sy);
-  px(ctx, x, y, door.w, drawH, "#4f4a45");
-  px(ctx, x + 1, y + 1, door.w - 2, Math.max(0, drawH - 2), "#7a6f64");
-  px(ctx, x + 3, y + 2, door.w - 6, Math.max(0, drawH - 4), "#595048");
+  const isWood = door.style === "wood";
+  px(ctx, x, y, door.w, drawH, isWood ? "#472916" : "#4f4a45");
+  px(ctx, x + 1, y + 1, door.w - 2, Math.max(0, drawH - 2), isWood ? "#7d4a28" : "#7a6f64");
+  px(ctx, x + 3, y + 2, door.w - 6, Math.max(0, drawH - 4), isWood ? "#5c341b" : "#595048");
   // Glowing golden lock seal in center while closed
   if (!door.open && drawH > 12) {
     const cy = y + Math.floor(drawH / 2) - 2;

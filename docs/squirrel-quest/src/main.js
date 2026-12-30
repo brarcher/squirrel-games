@@ -5,8 +5,9 @@
  */
 
 import { QuestSfx } from "./audio.js";
+import { STAGE_THEMES } from "./constants.js";
 import { GrasslandGameScene } from "./gameScene.js";
-import { generateGrasslandStage } from "./levelGen.js";
+import { generateStage } from "./levelGen.js";
 import { QuestMusic } from "./music.js";
 import { drawHeroSprite } from "./sprites.js";
 import {
@@ -180,7 +181,11 @@ class SquirrelQuestApp {
     // Stage Clear & Defeat buttons
     this.dom.btnStageContinue.addEventListener("click", () => {
       this.dom.stageClearModal.classList.add("hidden");
-      // Generate a fresh procedural Grassland seed for continued playtesting until Stage 2 is built
+      if (this.questState.stage < 2) {
+        this.questState.stage = 2;
+        this.questState.location = STAGE_THEMES[1]?.name || "The Forest";
+      }
+      // Roll a fresh procedural seed for the next stage run
       this.questState.runSeed = ((this.questState.runSeed * 1664525 + 1013904223) >>> 0) || 1;
       saveQuest(this.questState);
       this._startStagePlay();
@@ -357,9 +362,10 @@ class SquirrelQuestApp {
     this.dom.stageClearModal.classList.add("hidden");
     this.dom.defeatModal.classList.add("hidden");
 
+    const stageData = generateStage(this.questState.stage, this.questState.runSeed);
+    this.questState.location = stageData.name;
     this.music.setSilent(false);
-    this.music.setTheme("grassland");
-    const stageData = generateGrasslandStage(this.questState.runSeed);
+    this.music.setTheme(stageData.theme === "forest" ? "forest" : "grassland");
     this.gameScene.loadStage(this.questState, stageData);
     this._syncAudioUi();
     this._syncTouchUi();
@@ -424,12 +430,13 @@ class SquirrelQuestApp {
         this.music.setSilent(true);
       } else {
         this.music.setSilent(false);
+        const exploreTheme = this.gameScene.stage?.theme === "forest" ? "forest" : "grassland";
         const targetTheme =
           info.activeBoss && info.activeBoss.kind === "boss"
             ? "boss"
             : info.activeBoss && info.activeBoss.kind === "miniboss"
               ? "miniboss"
-              : "grassland";
+              : exploreTheme;
         this.music.setTheme(targetTheme);
       }
     }
@@ -837,7 +844,9 @@ class SquirrelQuestApp {
         );
         this.dom.btnStageContinue.disabled = false;
         this.dom.clearNextNote.textContent =
-          `Blessed with ${perk.name}! Click Continue to enter a fresh procedural Grassland run (Stage 2 coming next!).`;
+          this.questState.stage < 2
+            ? `Blessed with ${perk.name}! Click Continue to venture into Stage 2: The Forest!`
+            : `Blessed with ${perk.name}! Click Continue to explore a fresh procedural Forest run (Stage 3 coming next!).`;
         this.dom.clearNextNote.classList.remove("hidden");
       });
 

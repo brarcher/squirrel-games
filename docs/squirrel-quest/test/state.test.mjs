@@ -169,6 +169,7 @@ test("QuestMusic supports every theme in MUSIC_THEMES including title, grassland
   const ids = MUSIC_THEMES.map((t) => t.id);
   assert.ok(ids.includes("title"));
   assert.ok(ids.includes("grassland"));
+  assert.ok(ids.includes("forest"));
   assert.ok(ids.includes("miniboss"));
   assert.ok(ids.includes("boss"));
   assert.ok(ids.includes("intermission"));

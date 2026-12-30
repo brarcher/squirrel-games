@@ -7,8 +7,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { generateGrasslandStage } from "../src/levelGen.js";
+import { generateForestStage, generateGrasslandStage, generateStage } from "../src/levelGen.js";
 import { GrasslandGameScene } from "../src/gameScene.js";
+import { createInitialQuestState } from "../src/state.js";
 
 test("procedurally generates deterministic ~4x Grassland stages with distinct modular layouts across seeds", () => {
   const a1 = generateGrasslandStage(42);
@@ -70,11 +71,12 @@ test("Stage 1 blueprint includes Stone Temple (miniboss only), Ghost Block Secre
   assert.ok(stage.maxHeroX < stage.length);
 });
 
-test("normal enemies can walk through stage spikes while staying out of temple and boss arena", () => {
+test("normal enemies can walk through stage spikes while staying out of temple, boss arena, and water", () => {
   const stage = generateGrasslandStage(2026);
   const sceneStub = {
     stage,
     _isOverFloorGap: GrasslandGameScene.prototype._isOverFloorGap,
+    _isOverWater: GrasslandGameScene.prototype._isOverWater,
   };
 
   const fieldSpikes = stage.spikes.filter((s) => s.x < stage.bossZone.x);
@@ -97,4 +99,109 @@ test("normal enemies can walk through stage spikes while staying out of temple a
     GrasslandGameScene.prototype._isBlockedForNormalMob.call(sceneStub, stage.bossZone.x + 20),
     true,
   );
+});
+
+test("Stage 2 Forest matches Stage 1 start-to-miniboss pacing and follows the stitched Forest blueprint", () => {
+  const grass = generateStage(1, 2026);
+  const forestA1 = generateStage(2, 2026);
+  const forestA2 = generateForestStage(2026);
+  const forestB = generateForestStage(7777);
+
+  assert.equal(forestA1.stage, 2);
+  assert.equal(forestA1.theme, "forest");
+  assert.equal(forestA1.name, "The Forest");
+  assert.deepEqual(forestA1.platforms, forestA2.platforms);
+  assert.notEqual(JSON.stringify(forestA1.platforms), JSON.stringify(forestB.platforms));
+
+  // Start-to-Miniboss distance roughly matches Stage 1 Grassland (~1,390px)
+  const distDiff = Math.abs(forestA1.templeZone.x - grass.templeZone.x);
+  assert.ok(
+    distDiff <= 220,
+    `Expected Forest start-to-miniboss (${forestA1.templeZone.x}) near Grassland (${grass.templeZone.x}), diff=${distDiff}`,
+  );
+
+  // 1. Early Ghost Block underground Secret Room near the start (before Wooden Miniboss Arena)
+  assert.ok(forestA1.secretRoom && forestA1.secretRoom.x < forestA1.templeZone.x);
+  assert.ok(forestA1.ghostBlocks.some((g) => g.id === "forest_ghost_entry"));
+  const secretGlowshroom = forestA1.springs.find(
+    (s) =>
+      s.style === "glowshroom" &&
+      s.x >= forestA1.secretRoom.x &&
+      s.x <= forestA1.secretRoom.x + forestA1.secretRoom.w &&
+      s.y > forestA1.groundY,
+  );
+  assert.ok(secretGlowshroom, "Expected underground Glowshroom bounce pad in Forest Secret Room");
+
+  // 2. Wooden Miniboss Arena: one-way entrance, interior water trough, ONLY King Acid Spitter spawns inside
+  assert.equal(forestA1.templeZone.style, "wood");
+  const woodDoor = forestA1.doors.find((d) => d.id === "temple_exit_door");
+  assert.ok(woodDoor && woodDoor.style === "wood" && woodDoor.unlockOnEnemyId === "temple_miniboss");
+  const interiorWater = forestA1.waterZones.find(
+    (w) => w.x >= forestA1.templeZone.x && w.x <= forestA1.templeZone.x + forestA1.templeZone.w,
+  );
+  assert.ok(interiorWater, "Expected interior water trough inside Wooden Miniboss Arena");
+
+  const enemiesInWoodArena = forestA1.enemies.filter(
+    (e) => e.x >= forestA1.templeZone.x && e.x <= forestA1.templeZone.x + forestA1.templeZone.w,
+  );
+  assert.equal(enemiesInWoodArena.length, 1);
+  assert.equal(enemiesInWoodArena[0].type, "king_acid_spitter");
+  assert.equal(enemiesInWoodArena[0].active, false);
+
+  // 3. Huge vertical Sky-Climbing Tower + summit one-way wall + vertical camera headroom
+  assert.ok(forestA1.worldMinY <= -120, `Expected high camera headroom worldMinY <= -120, got ${forestA1.worldMinY}`);
+  const summitWall = forestA1.oneWayWalls.find((w) => w.id === "tower_summit_seal");
+  assert.ok(summitWall && summitWall.allowDir === 1 && summitWall.y < 0);
+
+  // 4. Forest Boss Arena (Sausage Assassin), hidden Portal until defeated, far-right water boundary
+  const boss = forestA1.enemies.find((e) => e.id === "stage_boss");
+  assert.ok(boss && boss.type === "sausage_assassin" && boss.active === false);
+  assert.equal(forestA1.portal.visible, false);
+  assert.equal(forestA1.portal.unlocked, false);
+  assert.ok(forestA1.waterZones.some((w) => w.x >= forestA1.bossZone.x + forestA1.bossZone.w));
+});
+
+test("Forest water hazard deals exact 5 damage and teleports Pip back to the last safe land touched", () => {
+  const qs = createInitialQuestState(11);
+  let splashed = false;
+  const popups = [];
+  const sceneStub = {
+    finished: false,
+    questState: qs,
+    shakeTimer: 0,
+    hero: {
+      x: 92,
+      y: 112,
+      lastSafeX: 60,
+      lastSafeY: 106,
+      vx: 40,
+      vy: 90,
+      knockbackVx: 0,
+      knockbackTimer: 0,
+      onGround: false,
+      invulnTimer: 0,
+    },
+    sfx: {
+      playWaterSplash() {
+        splashed = true;
+      },
+      playHeroHurt() {},
+    },
+    _addPopup(x, y, text) {
+      popups.push(text);
+    },
+    _emitHud() {},
+    onHeroDefeated: null,
+  };
+
+  GrasslandGameScene.prototype._handleWaterFall.call(sceneStub, { x: 78, y: 110, w: 32, h: 24 });
+
+  assert.equal(splashed, true);
+  assert.equal(qs.hp, 25, "Expected flat 5 water damage (30 -> 25)");
+  assert.equal(sceneStub.hero.x, 60);
+  assert.equal(sceneStub.hero.y, 106);
+  assert.equal(sceneStub.hero.onGround, true);
+  assert.ok(sceneStub.hero.invulnTimer > 0);
+  assert.ok(popups.includes("SPLASH!"));
+  assert.ok(popups.includes("-5"));
 });

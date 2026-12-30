@@ -24,10 +24,16 @@ export const MUSIC_THEMES = [
     description: "Wide-open daytime overworld melody with acoustic lute, walking bass, and light travel pulse.",
   },
   {
+    id: "forest",
+    label: "Stage 2 — Deep Woodland",
+    mood: "Mysterious & Adventurous",
+    description: "Dappled A-Dorian woodland trek with echoing forest flute, shimmering harp, mossy bass, and soft woodland percussion.",
+  },
+  {
     id: "miniboss",
-    label: "Stage 1 Miniboss — Lost Robot",
+    label: "Miniboss — Temple & Wood Fort",
     mood: "Dark & Ominous",
-    description: "Heavy stone-temple dread with minor/diminished drones, creeping pulse, and subterranean war drums.",
+    description: "Heavy dread with minor/diminished drones, creeping pulse, and subterranean war drums.",
   },
   {
     id: "boss",
@@ -223,6 +229,60 @@ const GRASS_BASS = [
   "A2", null, "E3", null, "D3", null, "A2", null,
   "G2", null, "D3", null, "G2", null, null, null,
 ];
+
+/* ==================== THEME 2B: DEEP WOODLAND ADVENTURE (STAGE 2: THE FOREST) ==================== */
+
+// 64 evocative eighth-notes (~0.23s each = ~130 BPM mysterious yet brave A Dorian woodland trek!)
+const FOREST_LEAD = [
+  // Bars 1-2: Stepping beneath towering mossy trunks (Am -> D/F# -> G -> Em)
+  "E5", null, "A5", null, "G5", "Fs5", "E5", null,
+  "D5", null, "E5", "Fs5", "D5", null, null, null,
+  "C5", null, "D5", "E5", "G5", null, "Fs5", "E5",
+  "D5", null, "B4", null, "E5", null, null, null,
+
+  // Bars 3-4: Glowing creeks & ancient branches (Am -> C -> D -> Bm -> Am)
+  "A5", null, "G5", "E5", "C6", null, "B5", "A5",
+  "G5", null, "E5", null, "Fs5", null, "A5", null,
+  "G5", null, "Fs5", "E5", "D5", null, "C5", "B4",
+  "A4", null, "C5", "E5", "A5", null, null, null,
+];
+
+// Shimmering forest harp arpeggios weaving through the canopy
+const FOREST_HARP = [
+  "A3", "E4", "A4", "C5", "A3", "E4", "B4", "E4",
+  "D4", "Fs4", "A4", "D5", "D4", "Fs4", "A4", "Fs4",
+  "G3", "D4", "G4", "B4", "E3", "B3", "E4", "G4",
+  "B3", "D4", "Fs4", "B4", "E3", "B3", "E4", null,
+
+  "A3", "E4", "A4", "C5", "C4", "G4", "C5", "E4",
+  "G3", "D4", "G4", "B4", "D4", "Fs4", "A4", "D5",
+  "G3", "B3", "D4", "G4", "E3", "B3", "E4", "G4",
+  "A3", "E4", "A4", "C5", "A4", "E4", null, null,
+];
+
+// Deep mossy woodland bass
+const FOREST_BASS = [
+  "A2", null, null, "E3", "A2", null, "C3", null,
+  "D3", null, null, "A2", "D3", null, "Fs3", null,
+  "G2", null, null, "D3", "E3", null, "B2", null,
+  "B2", null, "Fs3", null, "E3", null, "B2", null,
+
+  "A2", null, null, "E3", "C3", null, "G2", null,
+  "G2", null, null, "D3", "D3", null, "A2", null,
+  "G2", null, "D3", null, "E3", null, "B2", null,
+  "A2", null, "E3", null, "A2", null, null, null,
+];
+
+const FOREST_PADS = {
+  0: ["A2", "E3", "C4"],
+  8: ["D3", "A3", "Fs4"],
+  16: ["G2", "D3", "B3"],
+  24: ["E3", "B3", "G4"],
+  32: ["A2", "E3", "C4"],
+  40: ["G2", "D3", "B3"],
+  48: ["E3", "B3", "G4"],
+  56: ["A2", "E3", "C4"],
+};
 
 /* ==================== THEME 3: DARK OMINOUS MINIBOSS (LOST ROBOT) ==================== */
 
@@ -483,6 +543,7 @@ export class QuestMusic {
 
   _themeFilterCutoff() {
     if (this.theme === "grassland") return 3600;
+    if (this.theme === "forest") return 2650;
     if (this.theme === "boss") return 3500;
     if (this.theme === "intermission") return 2600;
     if (this.theme === "miniboss") return 1350;
@@ -500,9 +561,11 @@ export class QuestMusic {
         ? 0.0001
         : this.theme === "grassland"
           ? 0.018
-          : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
-            ? 0.0001
-            : 0.055;
+          : this.theme === "forest"
+            ? 0.028
+            : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
+              ? 0.0001
+              : 0.055;
     this._setWindLevel(windLevel);
   }
 
@@ -617,27 +680,33 @@ export class QuestMusic {
     const stepDuration =
       this.theme === "grassland"
         ? 0.21
-        : this.theme === "miniboss"
-          ? 0.225
-          : this.theme === "boss"
-            ? 0.155
-            : this.theme === "intermission"
-              ? 0.28
-              : 0.44;
+        : this.theme === "forest"
+          ? 0.23
+          : this.theme === "miniboss"
+            ? 0.225
+            : this.theme === "boss"
+              ? 0.155
+              : this.theme === "intermission"
+                ? 0.28
+                : 0.44;
     const loopLen =
       this.theme === "grassland"
         ? GRASS_LEAD.length
-        : this.theme === "miniboss"
-          ? MINIBOSS_LEAD.length
-          : this.theme === "boss"
-            ? BOSS_LEAD.length
-            : this.theme === "intermission"
-              ? INTERMISSION_LEAD.length
-              : TITLE_FLUTE.length;
+        : this.theme === "forest"
+          ? FOREST_LEAD.length
+          : this.theme === "miniboss"
+            ? MINIBOSS_LEAD.length
+            : this.theme === "boss"
+              ? BOSS_LEAD.length
+              : this.theme === "intermission"
+                ? INTERMISSION_LEAD.length
+                : TITLE_FLUTE.length;
 
     while (this.nextStepTime < this.ctx.currentTime + 0.18) {
       if (this.theme === "grassland") {
         this._scheduleGrasslandStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
+      } else if (this.theme === "forest") {
+        this._scheduleForestStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "miniboss") {
         this._scheduleMinibossStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "boss") {
@@ -649,6 +718,44 @@ export class QuestMusic {
       }
       this.stepIndex = (this.stepIndex + 1) % loopLen;
       this.nextStepTime += stepDuration;
+    }
+  }
+
+  _scheduleForestStep(idx, time, dur) {
+    // 1. Dappled woodland harmony pads
+    const chord = FOREST_PADS[idx];
+    if (chord) {
+      for (const note of chord) {
+        if (NOTE_FREQ[note]) {
+          this._playPadVoice(NOTE_FREQ[note], time, dur * 8.2, 0.068);
+        }
+      }
+    }
+
+    // 2. Evocative forest flute melody
+    const lead = FOREST_LEAD[idx];
+    if (lead && NOTE_FREQ[lead]) {
+      this._playForestFlute(NOTE_FREQ[lead], time, dur * 2.25, 0.19);
+    }
+
+    // 3. Shimmering forest harp arpeggio
+    const harp = FOREST_HARP[idx];
+    if (harp && NOTE_FREQ[harp]) {
+      this._playPluck(NOTE_FREQ[harp], time, dur * 1.4, "sine", 0.088);
+    }
+
+    // 4. Deep mossy woodland bass
+    const bass = FOREST_BASS[idx];
+    if (bass && NOTE_FREQ[bass]) {
+      this._playPluck(NOTE_FREQ[bass], time, dur * 2.3, "triangle", 0.18);
+    }
+
+    // 5. Gentle woodland footsteps pulse (soft wood-tom + light leaf shaker)
+    const beat = idx % 8;
+    if (beat === 0 || beat === 4) {
+      this._playLowDrum(time, beat === 0 ? 0.12 : 0.075, beat === 0 ? 112 : 92);
+    } else if (beat === 2 || beat === 6) {
+      this._playShaker(time, 0.024);
     }
   }
 
