@@ -7,7 +7,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { generateForestStage, generateGrasslandStage, generateStage } from "../src/levelGen.js";
+import {
+  generateForestStage,
+  generateGrasslandStage,
+  generateOceanStage,
+  generateStage,
+} from "../src/levelGen.js";
 import { GrasslandGameScene } from "../src/gameScene.js";
 import { createInitialQuestState } from "../src/state.js";
 
@@ -297,4 +302,141 @@ test("Sausage Assassin remains on the ground as a grilled sausage after defeat w
   // Walking past the steaming grilled sausage to the Portal deals zero damage!
   GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.1);
   assert.equal(heroDamaged, false);
+});
+
+test("Stage 3 Ocean generates a 2D underwater coral cavern with seed variation and all stitched landmarks", () => {
+  const oceanA1 = generateStage(3, 2026);
+  const oceanA2 = generateOceanStage(2026);
+  const oceanB = generateOceanStage(777);
+
+  assert.equal(oceanA1.stage, 3);
+  assert.equal(oceanA1.theme, "ocean");
+  assert.equal(oceanA1.name, "The Ocean");
+  assert.equal(oceanA1.underwater, true);
+  assert.equal(oceanA1.noSurfaceGround, true);
+  assert.deepEqual(oceanA1.solids, oceanA2.solids);
+  assert.notEqual(
+    JSON.stringify(oceanA1.enemies.map((e) => [e.type, e.x, e.y])),
+    JSON.stringify(oceanB.enemies.map((e) => [e.type, e.x, e.y])),
+  );
+
+  // 1. Left Ghost-Blocks secret alcove with 2 Sunken Clam chests
+  assert.ok(oceanA1.ghostBlocks.some((g) => g.id === "ocean_start_ghost_wall"));
+  const leftAlcoveChests = oceanA1.chests.filter((c) => c.x < oceanA1.heroStartX && c.style === "clam");
+  assert.equal(leftAlcoveChests.length, 2);
+
+  // 2. Monster Ambush Chamber with locking coral doors & 4 ambush monsters
+  assert.ok(oceanA1.ambushZone);
+  const ambushDoors = oceanA1.doors.filter((d) => d.closeOnZone === "ambush" && d.unlockOnAmbush);
+  assert.equal(ambushDoors.length, 2);
+  const ambushEnemies = oceanA1.enemies.filter((e) => e.ambushGroup);
+  assert.equal(ambushEnemies.length, 4);
+  assert.ok(ambushEnemies.every((e) => e.active === false));
+
+  // 3. Translucent harmless Ghost Spikes ("ghost blocks (also the spikes!)")
+  const ghostSpikes = oceanA1.spikes.filter((sp) => sp.ghost === true);
+  assert.ok(ghostSpikes.length >= 1, "Expected translucent harmless Ghost Spikes in Stage 3");
+
+  // 4. Zap the Barnacle Miniboss Sanctuary with sealing entry + unlockable exit coral doors
+  assert.equal(oceanA1.templeZone.style, "ocean");
+  const zap = oceanA1.enemies.find((e) => e.id === "temple_miniboss");
+  assert.ok(zap && zap.type === "zap_barnacle" && zap.active === false);
+  assert.ok(oceanA1.doors.some((d) => d.id === "temple_entry_door" && d.closeOnZone === "temple"));
+  assert.ok(oceanA1.doors.some((d) => d.id === "temple_exit_door" && d.unlockOnEnemyId === "temple_miniboss"));
+
+  // 5. Post-Miniboss Ghost Blocks Vault with 3 Sunken Clam chests
+  assert.ok(oceanA1.ghostBlocks.some((g) => g.id === "ocean_post_ghost_wall"));
+  const vaultChests = oceanA1.chests.filter(
+    (c) => c.x > oceanA1.templeZone.x + oceanA1.templeZone.w && c.y === oceanA1.groundY,
+  );
+  assert.equal(vaultChests.length, 3);
+
+  // 6. Gulper Boss Cavern & hidden Portal until defeated
+  const gulper = oceanA1.enemies.find((e) => e.id === "stage_boss");
+  assert.ok(gulper && gulper.type === "gulper" && gulper.active === false);
+  assert.equal(oceanA1.portal.visible, false);
+  assert.equal(oceanA1.portal.unlocked, false);
+  assert.ok(oceanA1.bubbleVents.length >= 3);
+});
+
+test("Stage 3 Ocean allows mid-water Mario-style swim kicks, disables Bow underwater, ignores Ghost Spikes, and locks/unlocks Ambush doors", () => {
+  const stage = generateOceanStage(2026);
+  const qs = createInitialQuestState(2026);
+  qs.stage = 3;
+  const popups = [];
+  let swimKicks = 0;
+
+  const sceneStub = {
+    stage,
+    questState: qs,
+    finished: false,
+    time: 0,
+    shakeTimer: 0,
+    projectiles: [],
+    popups: [],
+    stageStats: { enemiesDefeated: 0, xpEarned: 0, acornsEarned: 0, potionsUsed: 0 },
+    input: { left: false, right: false, jumpPressed: true, swordPressed: false, bowPressed: true, potionPressed: false },
+    hero: {
+      ...GrasslandGameScene.prototype._createHeroRuntime(),
+      x: stage.heroStartX,
+      y: stage.heroStartY - 24, // floating in mid-water!
+      onGround: false,
+      coyoteTimer: 0,
+    },
+    sfx: {
+      playSwimKick() {
+        swimKicks += 1;
+      },
+      playJump() {},
+      playSword() {},
+      playBow() {},
+      playPortal() {},
+      playHeroHurt() {},
+      playSpring() {},
+    },
+    _addPopup(x, y, text) {
+      popups.push(text);
+    },
+    _getActiveSolids: GrasslandGameScene.prototype._getActiveSolids,
+    _isOverFloorGap: GrasslandGameScene.prototype._isOverFloorGap,
+    _isOverWater: GrasslandGameScene.prototype._isOverWater,
+    _checkHeroSwordHits() {},
+    _damageHero() {
+      throw new Error("Ghost spikes should not damage Pip!");
+    },
+    _emitHud() {},
+  };
+
+  // 1. Mid-water swim kick launches upward & Bow is blocked underwater!
+  GrasslandGameScene.prototype._updateHero.call(sceneStub, 0.05);
+  assert.equal(swimKicks, 1);
+  assert.ok(sceneStub.hero.vy < 0, "Expected upward swim kick velocity in mid-water");
+  assert.equal(sceneStub.projectiles.length, 0, "Bow must not fire arrows underwater");
+  assert.ok(popups.includes("No Bow Underwater!"));
+
+  // 2. Swimming over translucent Ghost Spikes deals zero damage & reveals popup
+  const ghostSp = stage.spikes.find((s) => s.ghost === true);
+  sceneStub.hero.x = ghostSp.x + 10;
+  sceneStub.hero.y = ghostSp.y - 1;
+  sceneStub.hero.vy = 0;
+  GrasslandGameScene.prototype._updateHero.call(sceneStub, 0.016);
+  assert.equal(ghostSp.revealed, true);
+  assert.ok(popups.includes("GHOST SPIKES!"));
+
+  // 3. Entering Ambush Chamber slams both coral doors shut and activates all 4 ambush monsters
+  sceneStub.hero.x = stage.ambushZone.x + 40;
+  sceneStub.hero.y = stage.ambushZone.y + 40;
+  GrasslandGameScene.prototype._checkZoneTriggers.call(sceneStub);
+  assert.equal(stage.ambushZone.entered, true);
+  const ambushDoors = stage.doors.filter((d) => d.closeOnZone === "ambush");
+  assert.ok(ambushDoors.every((d) => d.open === false));
+  const ambushFoes = stage.enemies.filter((e) => e.ambushGroup);
+  assert.ok(ambushFoes.every((e) => e.active === true));
+
+  // 4. Defeating all ambush foes unlocks both coral doors!
+  for (const foe of ambushFoes) foe.defeated = true;
+  GrasslandGameScene.prototype._updateDoors.call(sceneStub, 0.1);
+  assert.equal(stage.ambushZone.cleared, true);
+  assert.ok(ambushDoors.every((d) => d.open === true));
+  assert.ok(popups.includes("AMBUSH CLEARED!"));
 });

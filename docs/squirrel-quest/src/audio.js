@@ -68,6 +68,20 @@ export const SFX_CATALOG = [
     description: "Bubbly splash and rescue chime when Pip tumbles into Forest water.",
   },
   {
+    id: "swim_kick",
+    method: "playSwimKick",
+    label: "Underwater Swim Kick",
+    category: "Movement",
+    description: "Buoyant flipper stroke and bubble rise when swimming upward in The Ocean.",
+  },
+  {
+    id: "electric_zap",
+    method: "playElectricZap",
+    label: "Barnacle Electric Zap",
+    category: "Combat",
+    description: "Crackling electric discharge fired by Zap the Barnacle.",
+  },
+  {
     id: "pickup",
     method: "playPickup",
     label: "Acorn / Chest Pickup",
@@ -212,6 +226,19 @@ export class QuestSfx {
     this._tone(240, 520, 0.08, "sine", 0.09, 0.07);
     this._tone(310, 620, 0.09, "triangle", 0.08, 0.13);
     this._tone(180, 95, 0.14, "triangle", 0.09, 0.03);
+  }
+
+  playSwimKick() {
+    // Soft buoyant underwater flipper stroke & rising bubble chirp
+    this._tone(175, 340, 0.11, "sine", 0.1);
+    this._tone(290, 540, 0.07, "sine", 0.06, 0.04);
+  }
+
+  playElectricZap() {
+    // Crackling high-voltage electric spark for Zap the Barnacle!
+    this._tone(920, 260, 0.12, "sawtooth", 0.09);
+    this._tone(1420, 540, 0.09, "square", 0.06, 0.04);
+    this._tone(740, 1180, 0.08, "sawtooth", 0.07, 0.09);
   }
 
   playPickup() {

@@ -30,14 +30,20 @@ export const MUSIC_THEMES = [
     description: "Dappled A-Dorian woodland trek with echoing forest flute, shimmering harp, mossy bass, and soft woodland percussion.",
   },
   {
+    id: "ocean",
+    label: "Stage 3 — Coral Caverns",
+    mood: "Aquatic & Buoyant",
+    description: "Swaying 3/4 underwater waltz with shimmering pearl chimes, flowing coral harp arpeggios, and deep warm currents.",
+  },
+  {
     id: "miniboss",
-    label: "Miniboss — Temple & Wood Fort",
+    label: "Miniboss — Guardian Encounter",
     mood: "Dark & Ominous",
     description: "Heavy dread with minor/diminished drones, creeping pulse, and subterranean war drums.",
   },
   {
     id: "boss",
-    label: "Stage 1 Boss — Meadow Guardian",
+    label: "Stage Boss — Grand Showdown",
     mood: "Glorious & Intense",
     description: "Heroic, high-energy duel with soaring brass fanfares, galloping strings, pounding timpani, and snare.",
   },
@@ -282,6 +288,59 @@ const FOREST_PADS = {
   40: ["G2", "D3", "B3"],
   48: ["E3", "B3", "G4"],
   56: ["A2", "E3", "C4"],
+};
+
+/* ==================== THEME 2C: CORAL CAVERNS WALTZ (STAGE 3: THE OCEAN) ==================== */
+
+// 48 buoyant 3/4 eighth-notes (8 swaying bars of 6 steps @ 0.24s) in shimmering C Major / F Lydian!
+const OCEAN_LEAD = [
+  // Bars 1-2: Floating into sunlit turquoise coral caves (Cmaj7 -> Em7)
+  "G5", null, "E5", "G5", "C6", null,
+  "B5", null, "G5", "E5", "D5", null,
+  // Bars 3-4: Drifting over glowing kelp & bubble vents (Fmaj7 -> G6)
+  "A5", null, "F5", "A5", "G5", null,
+  "E5", null, "D5", null, null, null,
+  // Bars 5-6: Deeper reef mystery & playful current (Am7 -> Fmaj7)
+  "E5", null, "G5", "A5", "C6", null,
+  "A5", null, "G5", "F5", "E5", null,
+  // Bars 7-8: Buoyant swell home (Dm7 -> G7 -> Cmaj7)
+  "D5", null, "F5", "A5", "G5", "B5",
+  "C6", null, null, "G5", null, null,
+];
+
+const OCEAN_HARP = [
+  "C4", "G4", "E4", "B4", "G4", "E4",
+  "E4", "B4", "G4", "D5", "B4", "G4",
+  "F4", "C5", "A4", "E5", "C5", "A4",
+  "G4", "D5", "B4", "D5", "G4", "B4",
+
+  "A3", "E4", "C5", "G4", "E4", "C4",
+  "F3", "C4", "A4", "E4", "C4", "A3",
+  "D4", "A4", "F4", "G4", "D5", "B4",
+  "C4", "G4", "E5", "C5", "G4", "E4",
+];
+
+const OCEAN_BASS = [
+  "C3", null, null, "G2", null, null,
+  "E3", null, null, "B2", null, null,
+  "F2", null, null, "C3", null, null,
+  "G2", null, null, "D3", null, null,
+
+  "A2", null, null, "E3", null, null,
+  "F2", null, null, "C3", null, null,
+  "D3", null, null, "G2", null, null,
+  "C3", null, null, "G2", null, null,
+];
+
+const OCEAN_PADS = {
+  0: ["C3", "G3", "B3"],
+  6: ["E3", "B3", "D4"],
+  12: ["F3", "C4", "E4"],
+  18: ["G3", "D4", "B4"],
+  24: ["A2", "E3", "G3"],
+  30: ["F2", "C3", "A3"],
+  36: ["D3", "A3", "F4"],
+  42: ["C3", "G3", "E4"],
 };
 
 /* ==================== THEME 3: DARK OMINOUS MINIBOSS (LOST ROBOT) ==================== */
@@ -544,6 +603,7 @@ export class QuestMusic {
   _themeFilterCutoff() {
     if (this.theme === "grassland") return 3600;
     if (this.theme === "forest") return 2650;
+    if (this.theme === "ocean") return 1950;
     if (this.theme === "boss") return 3500;
     if (this.theme === "intermission") return 2600;
     if (this.theme === "miniboss") return 1350;
@@ -563,9 +623,11 @@ export class QuestMusic {
           ? 0.018
           : this.theme === "forest"
             ? 0.028
-            : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
-              ? 0.0001
-              : 0.055;
+            : this.theme === "ocean"
+              ? 0.024
+              : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
+                ? 0.0001
+                : 0.055;
     this._setWindLevel(windLevel);
   }
 
@@ -682,31 +744,37 @@ export class QuestMusic {
         ? 0.21
         : this.theme === "forest"
           ? 0.23
-          : this.theme === "miniboss"
-            ? 0.225
-            : this.theme === "boss"
-              ? 0.155
-              : this.theme === "intermission"
-                ? 0.28
-                : 0.44;
+          : this.theme === "ocean"
+            ? 0.24
+            : this.theme === "miniboss"
+              ? 0.225
+              : this.theme === "boss"
+                ? 0.155
+                : this.theme === "intermission"
+                  ? 0.28
+                  : 0.44;
     const loopLen =
       this.theme === "grassland"
         ? GRASS_LEAD.length
         : this.theme === "forest"
           ? FOREST_LEAD.length
-          : this.theme === "miniboss"
-            ? MINIBOSS_LEAD.length
-            : this.theme === "boss"
-              ? BOSS_LEAD.length
-              : this.theme === "intermission"
-                ? INTERMISSION_LEAD.length
-                : TITLE_FLUTE.length;
+          : this.theme === "ocean"
+            ? OCEAN_LEAD.length
+            : this.theme === "miniboss"
+              ? MINIBOSS_LEAD.length
+              : this.theme === "boss"
+                ? BOSS_LEAD.length
+                : this.theme === "intermission"
+                  ? INTERMISSION_LEAD.length
+                  : TITLE_FLUTE.length;
 
     while (this.nextStepTime < this.ctx.currentTime + 0.18) {
       if (this.theme === "grassland") {
         this._scheduleGrasslandStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "forest") {
         this._scheduleForestStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
+      } else if (this.theme === "ocean") {
+        this._scheduleOceanStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "miniboss") {
         this._scheduleMinibossStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "boss") {
@@ -718,6 +786,38 @@ export class QuestMusic {
       }
       this.stepIndex = (this.stepIndex + 1) % loopLen;
       this.nextStepTime += stepDuration;
+    }
+  }
+
+  _scheduleOceanStep(idx, time, dur) {
+    // 1. Buoyant underwater current pads
+    const chord = OCEAN_PADS[idx];
+    if (chord) {
+      for (const note of chord) {
+        if (NOTE_FREQ[note]) {
+          this._playPadVoice(NOTE_FREQ[note], time, dur * 6.4, 0.065);
+        }
+      }
+    }
+
+    // 2. Shimmering pearl-chime waltz melody (with soft aquatic echo)
+    const lead = OCEAN_LEAD[idx];
+    if (lead && NOTE_FREQ[lead]) {
+      const freq = NOTE_FREQ[lead];
+      this._playBellChime(freq, time, dur * 2.4, 0.15);
+      this._playBellChime(freq, time + dur * 0.75, dur * 1.6, 0.042);
+    }
+
+    // 3. Flowing coral harp arpeggios in 3/4 waltz pulse
+    const harp = OCEAN_HARP[idx];
+    if (harp && NOTE_FREQ[harp]) {
+      this._playPluck(NOTE_FREQ[harp], time, dur * 1.65, "sine", 0.088);
+    }
+
+    // 4. Deep buoyant reef bass
+    const bass = OCEAN_BASS[idx];
+    if (bass && NOTE_FREQ[bass]) {
+      this._playPluck(NOTE_FREQ[bass], time, dur * 2.8, "triangle", 0.18);
     }
   }
 

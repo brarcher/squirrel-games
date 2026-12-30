@@ -479,6 +479,13 @@ body {
   border-color: #ff7aa2;
 }
 
+.action-slot--disabled {
+  opacity: 0.48;
+  filter: grayscale(0.75);
+  border-color: #5b6d85;
+  text-decoration: line-through;
+}
+
 .action-slot kbd {
   font-family: inherit;
   font-size: 0.68rem;

@@ -163,19 +163,26 @@ test("end-of-stage checkpoint advances and persists next stage so mid-stage relo
   assert.equal(midStage2Reload.potions, 1);
   assert.ok(midStage2Reload.perks.includes("keen_blade"));
 
-  // End of Stage 2 (last implemented stage): advances to Stage 3 ("Coming Soon") checkpoint!
+  // End of Stage 2: advances to Stage 3 ("The Ocean") implemented checkpoint!
+  const stage3Res = advanceToNextStage(state);
+  assert.equal(stage3Res.stage, 3);
+  assert.equal(stage3Res.location, "The Ocean");
+  assert.equal(stage3Res.implemented, true);
+
+  // End of Stage 3 (last implemented stage): advances to Stage 4 ("Coming Soon") checkpoint!
   const nextRes = advanceToNextStage(state);
-  assert.equal(nextRes.stage, 3);
+  assert.equal(nextRes.stage, 4);
   assert.equal(nextRes.location, "Coming Soon");
   assert.equal(nextRes.implemented, false);
   assert.equal(isStageImplemented(1), true);
   assert.equal(isStageImplemented(2), true);
-  assert.equal(isStageImplemented(3), false);
+  assert.equal(isStageImplemented(3), true);
+  assert.equal(isStageImplemented(4), false);
 
   saveQuest(state, storage);
-  const stage3Reload = loadSavedQuest(storage);
-  assert.equal(stage3Reload.stage, 3);
-  assert.equal(stage3Reload.location, "Coming Soon");
+  const stage4Reload = loadSavedQuest(storage);
+  assert.equal(stage4Reload.stage, 4);
+  assert.equal(stage4Reload.location, "Coming Soon");
 });
 
 test("sanitizes corrupted save data and handles throwing storage gracefully", () => {
@@ -211,7 +218,7 @@ test("sanitizes corrupted save data and handles throwing storage gracefully", ()
   assert.equal(clearSavedQuest(brokenStorage), false);
 });
 
-test("QuestMusic supports every theme in MUSIC_THEMES including title, grassland, miniboss, and boss", () => {
+test("QuestMusic supports every theme in MUSIC_THEMES including title, grassland, forest, ocean, miniboss, and boss", () => {
   const music = new QuestMusic();
   assert.equal(music.enabled, false);
   assert.equal(music.theme, "title");
@@ -220,6 +227,7 @@ test("QuestMusic supports every theme in MUSIC_THEMES including title, grassland
   assert.ok(ids.includes("title"));
   assert.ok(ids.includes("grassland"));
   assert.ok(ids.includes("forest"));
+  assert.ok(ids.includes("ocean"));
   assert.ok(ids.includes("miniboss"));
   assert.ok(ids.includes("boss"));
   assert.ok(ids.includes("intermission"));

@@ -1200,9 +1200,606 @@ export function generateForestStage(seed = 2) {
   };
 }
 
+/* ==================== STAGE 3: THE OCEAN ==================== */
+
+/**
+ * Generates Stage 3: The Ocean following Branden's 4-page stitched underwater
+ * coral-cave labyrinth blueprint:
+ * 1. Start chamber + immediate left translucent Ghost Blocks secret alcove (2 Sunken Clam chests)
+ * 2. Branching Upper Coral Loop (Bubble Vent + spike spur) & Lower Locked Monster Ambush Chamber
+ *    (doors slam shut on entry and unlock once all ambush foes are defeated!)
+ * 3. Procedurally varied Mid-Labyrinth modules (shuffled across seeds) featuring hidden Ghost
+ *    Blocks tunnels and translucent harmless Ghost Spikes ("ghost blocks (also the spikes!)")
+ * 4. Miniboss Sanctuary: entry door seals behind Pip, Zap the Barnacle spawns on the seabed,
+ *    and defeating it turns it into dormant shells while opening the right coral exit gate
+ * 5. Post-Miniboss Fork: upper clam chest spur, lower Ghost Blocks treasure vault (3 clams),
+ *    and a spike spur below the Boss Arena entrance
+ * 6. Grand Boss Cavern: entry door seals behind Pip, Gulper looms on the seabed, and defeating
+ *    it reveals the swirling Stage Exit Portal on the far right!
+ */
+export function generateOceanStage(seed = 3) {
+  const rng = createSeededRng(seed);
+  const T = 16;
+  const cols = 152;
+  const rows = 24;
+  const originY = -160; // row 0 = -160, row 24 = +224
+  const groundY = originY + 21 * T; // 176 (Start chamber seabed reference)
+
+  // Grid: 1 = solid coral_rock, 0 = open swimmable water
+  const grid = Array.from({ length: rows }, () => new Uint8Array(cols).fill(1));
+  const carve = (c0, r0, w, h) => {
+    const cEnd = Math.min(cols - 1, c0 + w);
+    const rEnd = Math.min(rows - 1, r0 + h);
+    for (let r = Math.max(1, r0); r < rEnd; r += 1) {
+      for (let c = Math.max(1, c0); c < cEnd; c += 1) {
+        grid[r][c] = 0;
+      }
+    }
+  };
+  const tx = (c) => c * T;
+  const ty = (r) => originY + r * T;
+
+  const platforms = [];
+  const solids = [];
+  const springs = [];
+  const spikes = [];
+  const ghostBlocks = [];
+  const oneWayWalls = [];
+  const doors = [];
+  const pickups = [];
+  const chests = [];
+  const enemies = [];
+  const scenery = [];
+  const bubbleVents = [];
+  let uidCounter = 1;
+  const uid = () => ++uidCounter;
+
+  // ==================== SECTION 1: START & LEFT GHOST-BLOCKS SECRET ALCOVE ====================
+  // Secret alcove on the far left (2 Sunken Clam treasure chests!)
+  carve(2, 17, 8, 4); // cols 2..9, rows 17..20 (seabed row 21 = y 176)
+  // Pass-through Ghost Wall connecting Start (col 11) to Secret Alcove (col 9)
+  carve(10, 17, 1, 4);
+  ghostBlocks.push({
+    id: "ocean_start_ghost_wall",
+    x: tx(10),
+    y: ty(17),
+    w: T,
+    h: 4 * T,
+    kind: "wall",
+  });
+  chests.push({
+    id: `oc_clam_${uid()}`,
+    x: tx(4) + 8,
+    y: ty(21),
+    opened: false,
+    reward: "potion",
+    style: "clam",
+  });
+  chests.push({
+    id: `oc_clam_${uid()}`,
+    x: tx(7) + 8,
+    y: ty(21),
+    opened: false,
+    reward: "acorn_cache",
+    style: "clam",
+  });
+  scenery.push({ kind: "kelp", x: tx(3), y: ty(21), variant: 0 });
+
+  // Start Chamber (cols 11..20, rows 16..20)
+  carve(11, 16, 10, 5);
+  const heroStartX = tx(14) + 4;
+  const heroStartY = ty(21);
+  scenery.push({ kind: "coral_fan", x: tx(12) + 8, y: ty(21), variant: 0 });
+  scenery.push({ kind: "kelp", x: tx(16) + 6, y: ty(21), variant: 1 });
+
+  // Vertical Coral Chimney Shaft rising from Start up to Upper Coral Loop
+  carve(17, 4, 4, 17);
+  bubbleVents.push({
+    id: `bv_${uid()}`,
+    x: tx(19),
+    y: ty(21),
+    height: 112,
+  });
+
+  // ==================== SECTION 2: UPPER CORAL LOOP & LOWER AMBUSH CHAMBER ====================
+  // Upper Coral Loop (cols 18..48, rows 4..7)
+  carve(18, 4, 31, 4);
+  // Hanging spike spur alcove dipping below upper loop (cols 28..33, rows 8..11)
+  carve(28, 8, 6, 4);
+  spikes.push({ x: tx(29), y: ty(12), w: 4 * T, h: 7, safeDir: -1 });
+  pickups.push({ id: `oc_ac_${uid()}`, type: "acorn", x: tx(31), y: ty(9) + 6, collected: false });
+  pickups.push({ id: `oc_ac_${uid()}`, type: "acorn", x: tx(24), y: ty(6), collected: false });
+  scenery.push({ kind: "coral_fan", x: tx(38), y: ty(8), variant: 1 });
+  enemies.push(spawnEnemy("skeleton_piranha", tx(26), ty(6), { uid: uid(), patrolRange: 44 }));
+  enemies.push(spawnEnemy("glow_jelly", tx(36), ty(6), { uid: uid(), patrolRange: 20 }));
+  enemies.push(spawnEnemy("fatso_fish", tx(42), ty(6) + 4, { uid: uid(), patrolRange: 36 }));
+
+  // Right vertical junction shaft connecting Upper Loop down to Ambush Exit & Mid-Labyrinth
+  carve(45, 4, 4, 17);
+  bubbleVents.push({
+    id: `bv_${uid()}`,
+    x: tx(47),
+    y: ty(21),
+    height: 108,
+  });
+
+  // Lower Monster Ambush Chamber (cols 21..44, rows 15..20)
+  carve(21, 17, 2, 3); // entry corridor
+  carve(23, 15, 20, 6); // spacious ambush cavern!
+  carve(43, 17, 2, 3); // exit corridor into col 45 junction
+
+  // Locking Coral Doors at both ends of the Ambush Chamber!
+  doors.push({
+    id: "ambush_entry_door",
+    x: tx(22),
+    y: ty(17),
+    w: T,
+    h: 3 * T,
+    style: "coral",
+    open: true,
+    openProgress: 1,
+    closeOnZone: "ambush",
+    unlockOnAmbush: true,
+  });
+  doors.push({
+    id: "ambush_exit_door",
+    x: tx(43),
+    y: ty(17),
+    w: T,
+    h: 3 * T,
+    style: "coral",
+    open: true,
+    openProgress: 1,
+    closeOnZone: "ambush",
+    unlockOnAmbush: true,
+  });
+
+  const ambushZone = {
+    id: "ocean_ambush",
+    x: tx(23),
+    y: ty(15),
+    w: 20 * T,
+    h: 6 * T,
+    entered: false,
+    cleared: false,
+  };
+
+  // Ambush wave monsters (pour in & activate when Pip enters the Ambush Chamber!)
+  const ambushPool = shuffle(rng, ["skeleton_piranha", "fatso_fish", "puffer_mine", "glow_jelly"]);
+  enemies.push(
+    spawnEnemy(ambushPool[0], tx(28), ty(17) + 4, {
+      uid: uid(),
+      active: false,
+      ambushGroup: true,
+      patrolRange: 36,
+      arenaMinX: tx(24),
+      arenaMaxX: tx(42),
+    }),
+  );
+  enemies.push(
+    spawnEnemy(ambushPool[1], tx(35), ty(16) + 8, {
+      uid: uid(),
+      active: false,
+      ambushGroup: true,
+      patrolRange: 40,
+      arenaMinX: tx(24),
+      arenaMaxX: tx(42),
+    }),
+  );
+  enemies.push(
+    spawnEnemy("crab", tx(32), ty(21), {
+      uid: uid(),
+      active: false,
+      ambushGroup: true,
+      patrolRange: 48,
+      arenaMinX: tx(24),
+      arenaMaxX: tx(42),
+    }),
+  );
+  enemies.push(
+    spawnEnemy("puffer_mine", tx(39), ty(18) + 4, {
+      uid: uid(),
+      active: false,
+      ambushGroup: true,
+      patrolRange: 22,
+      arenaMinX: tx(24),
+      arenaMaxX: tx(42),
+    }),
+  );
+  chests.push({
+    id: `oc_ambush_clam_${uid()}`,
+    x: tx(33),
+    y: ty(21),
+    opened: false,
+    reward: "potion",
+    style: "clam",
+  });
+  scenery.push({ kind: "kelp", x: tx(25), y: ty(21), variant: 0 });
+  scenery.push({ kind: "coral_fan", x: tx(40), y: ty(21), variant: 0 });
+
+  // ==================== SECTION 3: PROCEDURAL MID-LABYRINTH (COLS 49..88) ====================
+  // Anchor tunnels: mid-level rows 11..14 AND lower rows 17..20 connect every module seamlessly!
+  // Always include "ghost_spike_reef" (signature Ghost Blocks + harmless Ghost Spikes!), plus 1 shuffled module.
+  const extraMid = pick(rng, ["bubble_coral_canyon", "sunken_kelp_maze"]);
+  const midModules = shuffle(rng, ["ghost_spike_reef", extraMid]);
+
+  const buildMidModule = (modType, cStart) => {
+    if (modType === "ghost_spike_reef") {
+      // Main mid-highway + upper detour + secret Ghost Blocks + Ghost Spikes chamber!
+      carve(cStart, 11, 20, 4); // mid main corridor (rows 11..14)
+      carve(cStart, 17, 7, 4); // lower approach
+      carve(cStart + 3, 5, 4, 16); // vertical connector flush to row 21
+      carve(cStart + 3, 5, 14, 3); // upper reef tunnel (rows 5..7)
+      carve(cStart + 14, 5, 4, 16); // right vertical connector flush to row 21
+      carve(cStart + 14, 17, 6, 4); // lower exit
+
+      // Secret Ghost Blocks wall (col cStart+7, rows 17..20) hiding Ghost Spikes + Clam Chest!
+      carve(cStart + 7, 17, 7, 4);
+      ghostBlocks.push({
+        id: `oc_ghost_wall_${uid()}`,
+        x: tx(cStart + 7),
+        y: ty(17),
+        w: T,
+        h: 4 * T,
+        kind: "wall",
+      });
+      // Translucent harmless Ghost Spikes ("ghost blocks (also the spikes!)")
+      spikes.push({
+        x: tx(cStart + 8) + 2,
+        y: ty(21),
+        w: 3 * T,
+        h: 7,
+        ghost: true,
+        safeDir: -1,
+      });
+      chests.push({
+        id: `oc_ghost_clam_${uid()}`,
+        x: tx(cStart + 12) + 4,
+        y: ty(21),
+        opened: false,
+        reward: "potion",
+        style: "clam",
+      });
+
+      pickups.push({ id: `oc_ac_${uid()}`, type: "acorn", x: tx(cStart + 10), y: ty(6) + 8, collected: false });
+      enemies.push(spawnEnemy("shark", tx(cStart + 10), ty(13), { uid: uid(), patrolRange: 56 }));
+      enemies.push(spawnEnemy("carnivorous_anemone", tx(cStart + 10), ty(15), { uid: uid(), patrolRange: 0 }));
+      enemies.push(spawnEnemy("puffer_mine", tx(cStart + 10), ty(6) + 6, { uid: uid(), patrolRange: 20 }));
+      scenery.push({ kind: "kelp", x: tx(cStart + 2), y: ty(15), variant: 1 });
+      scenery.push({ kind: "coral_fan", x: tx(cStart + 16), y: ty(21), variant: 1 });
+      return;
+    }
+
+    if (modType === "bubble_coral_canyon") {
+      // Wide sunlit canyon with strong Bubble Vent lift, upper treasure shelf, & spike trench!
+      carve(cStart, 11, 20, 4);
+      carve(cStart, 17, 20, 4);
+      carve(cStart + 4, 4, 12, 17); // tall sweeping central coral canyon!
+      // Mid coral reef island inside canyon
+      for (let r = 10; r < 12; r += 1) {
+        for (let c = cStart + 8; c < cStart + 13; c += 1) {
+          grid[r][c] = 1;
+        }
+      }
+      // Small lower spike trench spur
+      spikes.push({ x: tx(cStart + 9), y: ty(21), w: 3 * T, h: 7, safeDir: -1 });
+      bubbleVents.push({
+        id: `bv_${uid()}`,
+        x: tx(cStart + 6),
+        y: ty(21),
+        height: 120,
+      });
+      chests.push({
+        id: `oc_canyon_clam_${uid()}`,
+        x: tx(cStart + 10) + 8,
+        y: ty(10),
+        opened: false,
+        reward: "acorn_cache",
+        style: "clam",
+      });
+      pickups.push({ id: `oc_ac_${uid()}`, type: "acorn", x: tx(cStart + 10), y: ty(6), collected: false });
+      enemies.push(spawnEnemy("fatso_fish", tx(cStart + 13), ty(7), { uid: uid(), patrolRange: 44 }));
+      enemies.push(spawnEnemy("glow_jelly", tx(cStart + 14), ty(14), { uid: uid(), patrolRange: 22 }));
+      enemies.push(spawnEnemy("crab", tx(cStart + 14), ty(21), { uid: uid(), patrolRange: 32 }));
+      enemies.push(spawnEnemy("skeleton_piranha", tx(cStart + 5), ty(13), { uid: uid(), patrolRange: 36 }));
+      scenery.push({ kind: "kelp", x: tx(cStart + 17), y: ty(21), variant: 0 });
+      return;
+    }
+
+    // "sunken_kelp_maze": dual-layer coral maze with Ghost Blocks false ceiling hiding upper treasure!
+    carve(cStart, 11, 20, 4);
+    carve(cStart, 17, 20, 4);
+    carve(cStart + 2, 11, 4, 10);
+    carve(cStart + 14, 11, 4, 10);
+    // Secret upper pocket above Ghost Blocks ceiling (rows 4..8, cols cStart+6..cStart+13)
+    carve(cStart + 6, 4, 8, 5);
+    carve(cStart + 8, 9, 4, 2); // vertical swim opening covered by Ghost Blocks!
+    ghostBlocks.push({
+      id: `oc_ghost_ceil_${uid()}`,
+      x: tx(cStart + 8),
+      y: ty(9),
+      w: 4 * T,
+      h: T,
+      kind: "wall",
+    });
+    chests.push({
+      id: `oc_maze_clam_${uid()}`,
+      x: tx(cStart + 10),
+      y: ty(9),
+      opened: false,
+      reward: "potion",
+      style: "clam",
+    });
+    pickups.push({ id: `oc_ac_${uid()}`, type: "acorn", x: tx(cStart + 8), y: ty(6), collected: false });
+    enemies.push(spawnEnemy("shark", tx(cStart + 10), ty(13), { uid: uid(), patrolRange: 54 }));
+    enemies.push(spawnEnemy("carnivorous_anemone", tx(cStart + 9), ty(21), { uid: uid(), patrolRange: 0 }));
+    enemies.push(spawnEnemy("puffer_mine", tx(cStart + 16), ty(15), { uid: uid(), patrolRange: 18 }));
+    enemies.push(spawnEnemy("glow_jelly", tx(cStart + 4), ty(15), { uid: uid(), patrolRange: 20 }));
+    scenery.push({ kind: "kelp", x: tx(cStart + 6), y: ty(21), variant: 1 });
+    scenery.push({ kind: "coral_fan", x: tx(cStart + 12), y: ty(21), variant: 0 });
+  };
+
+  buildMidModule(midModules[0], 49);
+  buildMidModule(midModules[1], 69);
+
+  // ==================== SECTION 4: MINIBOSS ARENA — ZAP THE BARNACLE ====================
+  // Entry tunnel (cols 89..90, rows 11..14) -> Grand Miniboss Sanctuary (cols 91..105, rows 7..18)
+  carve(89, 11, 2, 4);
+  carve(91, 7, 15, 12); // seabed at row 19 (y = 144)
+  carve(106, 11, 2, 4); // exit tunnel
+
+  // Coral Entry Door slams shut behind Pip upon entering Miniboss Sanctuary!
+  doors.push({
+    id: "temple_entry_door",
+    x: tx(90),
+    y: ty(11),
+    w: T,
+    h: 4 * T,
+    style: "coral",
+    open: true,
+    openProgress: 1,
+    closeOnZone: "temple",
+    unlockOnEnemyId: "temple_miniboss",
+  });
+
+  // Coral Exit Door starts closed and unlocks when Zap the Barnacle is defeated!
+  doors.push({
+    id: "temple_exit_door",
+    x: tx(106),
+    y: ty(11),
+    w: T,
+    h: 4 * T,
+    style: "coral",
+    open: false,
+    openProgress: 0,
+    unlockOnEnemyId: "temple_miniboss",
+  });
+
+  const templeZone = {
+    x: tx(91),
+    y: ty(7),
+    w: 15 * T,
+    h: 12 * T,
+    style: "ocean",
+    entered: false,
+  };
+
+  // Helpful Bubble Vent on left side of Miniboss Sanctuary for dodging Zap's electric orbs
+  bubbleVents.push({
+    id: `bv_${uid()}`,
+    x: tx(93),
+    y: ty(19),
+    height: 92,
+  });
+
+  const minibossX = tx(100) + 4;
+  enemies.push(
+    spawnEnemy("zap_barnacle", minibossX, ty(19), {
+      id: "temple_miniboss",
+      active: false,
+      patrolRange: 0,
+      arenaMinX: tx(92),
+      arenaMaxX: tx(105),
+    }),
+  );
+  scenery.push({ kind: "kelp", x: tx(95), y: ty(19), variant: 0 });
+  scenery.push({ kind: "coral_fan", x: tx(104), y: ty(19), variant: 1 });
+
+  // ==================== SECTION 5: POST-MINIBOSS FORK & GHOST-BLOCK VAULT ====================
+  // Matches Pages 3->4 of sketch: Upper chest spur, mid tunnel, lower Ghost Blocks 3-clam vault + spike spur!
+  carve(108, 11, 20, 4); // main mid tunnel straight to Boss Arena entrance (col 128)
+  carve(109, 5, 4, 16); // vertical fork shaft flush to row 21
+
+  // Upper Treasure Spur (cols 109..119, rows 5..8)
+  carve(109, 5, 11, 4);
+  chests.push({
+    id: `oc_upper_clam_${uid()}`,
+    x: tx(117) + 8,
+    y: ty(9),
+    opened: false,
+    reward: "potion",
+    style: "clam",
+  });
+  enemies.push(spawnEnemy("glow_jelly", tx(114), ty(7), { uid: uid(), patrolRange: 18 }));
+
+  // Lower Ghost Blocks Vault (cols 113..122, rows 16..20) behind Ghost Wall at col 113!
+  carve(113, 16, 10, 5);
+  ghostBlocks.push({
+    id: "ocean_post_ghost_wall",
+    x: tx(113),
+    y: ty(16),
+    w: T,
+    h: 5 * T,
+    kind: "wall",
+  });
+  chests.push({
+    id: `oc_vault_clam_${uid()}`,
+    x: tx(115) + 4,
+    y: ty(21),
+    opened: false,
+    reward: "acorn_cache",
+    style: "clam",
+  });
+  chests.push({
+    id: `oc_vault_clam_${uid()}`,
+    x: tx(118) + 4,
+    y: ty(21),
+    opened: false,
+    reward: "potion",
+    style: "clam",
+  });
+  chests.push({
+    id: `oc_vault_clam_${uid()}`,
+    x: tx(121) + 4,
+    y: ty(21),
+    opened: false,
+    reward: "acorn_cache",
+    style: "clam",
+  });
+
+  // Lower Spike Spur below the Boss Arena approach (cols 124..127, rows 15..20)
+  carve(124, 15, 4, 6);
+  spikes.push({ x: tx(124) + 2, y: ty(21), w: 3 * T, h: 7, safeDir: -1 });
+
+  // Patrol foes in post-miniboss main tunnel
+  enemies.push(spawnEnemy("skeleton_piranha", tx(117), ty(13), { uid: uid(), patrolRange: 44 }));
+  enemies.push(spawnEnemy("shark", tx(123), ty(13), { uid: uid(), patrolRange: 40 }));
+  scenery.push({ kind: "coral_fan", x: tx(111), y: ty(21), variant: 0 });
+
+  // ==================== SECTION 6: STAGE BOSS ARENA (GULPER) & EXIT PORTAL ====================
+  carve(128, 11, 1, 4); // entry doorway
+  carve(129, 5, 21, 15); // spacious Grand Boss Cavern (cols 129..149, seabed row 20 = y 160)
+
+  // Coral Entry Door slams shut behind Pip upon entering the Boss Cavern!
+  doors.push({
+    id: "boss_entry_door",
+    x: tx(128),
+    y: ty(11),
+    w: T,
+    h: 4 * T,
+    style: "coral",
+    open: true,
+    openProgress: 1,
+    closeOnZone: "boss",
+  });
+
+  const bossZone = {
+    x: tx(129),
+    y: ty(5),
+    w: 21 * T,
+    h: 15 * T,
+    entered: false,
+  };
+
+  // Bubble Vent on left side of Boss Cavern for agile underwater evasion!
+  bubbleVents.push({
+    id: `bv_${uid()}`,
+    x: tx(132),
+    y: ty(20),
+    height: 118,
+  });
+
+  const bossX = tx(143);
+  enemies.push(
+    spawnEnemy("gulper", bossX, ty(20), {
+      id: "stage_boss",
+      active: false,
+      patrolRange: 64,
+      arenaMinX: tx(131),
+      arenaMaxX: tx(148),
+    }),
+  );
+
+  // Swirling Stage Exit Portal appears on the far right seabed once Gulper is defeated!
+  const portal = {
+    x: tx(148) + 4,
+    y: ty(20),
+    unlocked: false,
+    visible: false,
+  };
+  scenery.push({ kind: "kelp", x: tx(130) + 6, y: ty(20), variant: 1 });
+  scenery.push({ kind: "coral_fan", x: tx(146), y: ty(20), variant: 1 });
+
+  // ==================== MERGE SOLID CORAL-ROCK GRID INTO COMPACT RECTANGLES ====================
+  const activeRuns = new Map(); // key "c0:c1" -> solid rect object
+  for (let r = 0; r < rows; r += 1) {
+    const rowRuns = new Map();
+    let c = 0;
+    while (c < cols) {
+      if (grid[r][c] === 1) {
+        const startC = c;
+        while (c < cols && grid[r][c] === 1) c += 1;
+        const key = `${startC}:${c}`;
+        if (activeRuns.has(key)) {
+          const prev = activeRuns.get(key);
+          prev.h += T;
+          rowRuns.set(key, prev);
+        } else {
+          const rect = {
+            x: tx(startC),
+            y: ty(r),
+            w: (c - startC) * T,
+            h: T,
+            style: "coral_rock",
+          };
+          solids.push(rect);
+          rowRuns.set(key, rect);
+        }
+      } else {
+        c += 1;
+      }
+    }
+    activeRuns.clear();
+    for (const [k, v] of rowRuns.entries()) activeRuns.set(k, v);
+  }
+
+  const stageLength = cols * T;
+  const maxHeroX = tx(149) + 10;
+
+  return {
+    stage: 3,
+    theme: "ocean",
+    name: "The Ocean",
+    underwater: true,
+    noSurfaceGround: true,
+    seed: seed >>> 0,
+    length: stageLength,
+    maxHeroX,
+    groundY,
+    heroStartX,
+    heroStartY,
+    worldMinY: originY,
+    worldMaxY: originY + rows * T,
+    minibossMarkerX: minibossX,
+    bossMarkerX: bossX,
+    ambushZone,
+    templeZone,
+    secretRoom: null,
+    bossZone,
+    platforms,
+    solids,
+    floorGaps: [],
+    waterZones: [],
+    bubbleVents,
+    ghostBlocks,
+    oneWayWalls,
+    doors,
+    springs,
+    spikes,
+    pickups,
+    chests,
+    enemies,
+    scenery,
+    portal,
+  };
+}
+
 export function generateStage(stageNum = 1, seed = 1) {
   if (stageNum === 2) {
     return generateForestStage(seed);
+  }
+  if (stageNum === 3) {
+    return generateOceanStage(seed);
   }
   return generateGrasslandStage(seed);
 }

@@ -14,6 +14,7 @@ import {
   getHeroSwordDamage,
 } from "./state.js";
 import {
+  drawBubbleVent,
   drawChest,
   drawEnemySprite,
   drawGhostBlock,
@@ -111,13 +112,23 @@ export class GrasslandGameScene {
     this.paused = false;
     this.finished = false;
     this.time = 0;
-    this.cameraX = 0;
-    this.cameraY = 0;
     this.shakeTimer = 0;
     this.hero = this._createHeroRuntime();
-    this.hero.y = stageData.groundY;
+    this.hero.x = stageData.heroStartX ?? 28;
+    this.hero.y = stageData.heroStartY ?? stageData.groundY;
     this.hero.lastSafeX = this.hero.x;
-    this.hero.lastSafeY = stageData.groundY;
+    this.hero.lastSafeY = this.hero.y;
+
+    if (stageData.underwater) {
+      const minCamY = stageData.worldMinY ?? WORLD_CONFIG.worldMinY;
+      const maxCamY = (stageData.worldMaxY ?? WORLD_CONFIG.worldMaxY) - PH;
+      this.cameraX = Math.max(0, Math.min(stageData.length - PW, this.hero.x - PW * 0.36));
+      this.cameraY = Math.max(minCamY, Math.min(maxCamY, this.hero.y - PH * 0.56));
+    } else {
+      this.cameraX = 0;
+      this.cameraY = 0;
+    }
+
     this.projectiles = [];
     this.popups = [];
     this.stageStats = {
@@ -199,7 +210,14 @@ export class GrasslandGameScene {
     let activeBoss = null;
     if (boss && boss.active && !boss.defeated && !boss.dying) {
       let bossTag = "BOSS";
-      if (boss.type === "sausage_assassin") {
+      if (boss.type === "gulper") {
+        bossTag =
+          boss.state === "suction"
+            ? "VORTEX SUCTION!"
+            : boss.state === "charge"
+              ? "JAW RUSH!"
+              : "LEVIATHAN";
+      } else if (boss.type === "sausage_assassin") {
         bossTag =
           boss.state === "slash"
             ? "CLEAVER SLASH"
@@ -224,7 +242,9 @@ export class GrasslandGameScene {
       };
     } else if (miniboss && miniboss.active && !miniboss.defeated && !miniboss.dying) {
       let miniTag = "MINIBOSS";
-      if (miniboss.type === "king_acid_spitter") {
+      if (miniboss.type === "zap_barnacle") {
+        miniTag = miniboss.state === "zap" ? "ZAP BARRAGE!" : "MINIBOSS";
+      } else if (miniboss.type === "king_acid_spitter") {
         miniTag =
           miniboss.state === "volley"
             ? "ACID VOLLEY!"
@@ -245,6 +265,7 @@ export class GrasslandGameScene {
 
     this.onHudUpdate({
       progress,
+      underwater: Boolean(this.stage.underwater),
       minibossPos: this.stage.minibossMarkerX / this.stage.portal.x,
       bossPos: this.stage.bossMarkerX / this.stage.portal.x,
       minibossDefeated: Boolean(miniboss && miniboss.defeated),
@@ -273,16 +294,19 @@ export class GrasslandGameScene {
     this._updatePickupsAndChests();
     this._updatePopups(dt);
 
-    // Smooth 2D camera tracking (pans horizontally + vertically into underground secret room & high ledges!)
+    // Smooth 2D camera tracking (full 2D follow underwater; vertical pan for underground/sky towers on land!)
     const targetCamX = Math.max(
       0,
       Math.min(this.stage.length - PW, this.hero.x - PW * 0.36),
     );
     let targetCamY = 0;
     const minCamY = this.stage.worldMinY ?? WORLD_CONFIG.worldMinY;
-    if (this.hero.y > this.stage.groundY + 12) {
+    const maxCamY = (this.stage.worldMaxY ?? WORLD_CONFIG.worldMaxY) - PH;
+    if (this.stage.underwater) {
+      targetCamY = Math.max(minCamY, Math.min(maxCamY, this.hero.y - PH * 0.54));
+    } else if (this.hero.y > this.stage.groundY + 12) {
       // Smoothly pan down into the underground secret chamber!
-      targetCamY = Math.min(WORLD_CONFIG.worldMaxY - PH, this.hero.y - PH * 0.72);
+      targetCamY = Math.min(maxCamY, this.hero.y - PH * 0.72);
     } else if (this.hero.y < this.stage.groundY - 38) {
       // Smoothly pan up when bouncing onto high sky platforms or scaling the Forest climbing tower!
       targetCamY = Math.max(minCamY, this.hero.y - PH * 0.56);
@@ -312,6 +336,23 @@ export class GrasslandGameScene {
   }
 
   _updateDoors(dt) {
+    // Check Ocean Monster Ambush completion -> unlock ambush doors!
+    const az = this.stage.ambushZone;
+    if (az && az.entered && !az.cleared) {
+      const remaining = this.stage.enemies.some((e) => e.ambushGroup && !e.defeated);
+      if (!remaining) {
+        az.cleared = true;
+        this.shakeTimer = 0.25;
+        this.sfx.playPortal();
+        this._addPopup(this.hero.x, this.hero.y - 24, "AMBUSH CLEARED!", "#7dff9b");
+        for (const door of this.stage.doors || []) {
+          if (door.unlockOnAmbush) {
+            door.open = true;
+          }
+        }
+      }
+    }
+
     for (const door of this.stage.doors || []) {
       if (!door.open && door.unlockOnEnemyId) {
         const target = this.stage.enemies.find((e) => e.id === door.unlockOnEnemyId);
@@ -324,6 +365,8 @@ export class GrasslandGameScene {
       }
       if (door.open && door.openProgress < 1) {
         door.openProgress = Math.min(1, door.openProgress + dt * 1.4);
+      } else if (!door.open && door.openProgress > 0) {
+        door.openProgress = Math.max(0, door.openProgress - dt * 3.8);
       }
     }
   }
@@ -331,10 +374,43 @@ export class GrasslandGameScene {
   _checkZoneTriggers() {
     const h = this.hero;
 
-    // 1. Stone Temple / Wood Fort entry trigger -> Stage Miniboss spawns!
+    // 0. Ocean Monster Ambush Chamber -> doors lock behind Pip & ambush monsters pour in!
+    const az = this.stage.ambushZone;
+    if (
+      az &&
+      !az.entered &&
+      h.x > az.x + 12 &&
+      h.x < az.x + az.w - 12 &&
+      h.y > az.y + 8 &&
+      h.y <= az.y + az.h + 4
+    ) {
+      az.entered = true;
+      this.shakeTimer = 0.26;
+      for (const door of this.stage.doors || []) {
+        if (door.closeOnZone === "ambush") {
+          door.open = false;
+        }
+      }
+      for (const e of this.stage.enemies) {
+        if (e.ambushGroup && !e.defeated) {
+          e.active = true;
+        }
+      }
+      this._addPopup(h.x, h.y - 26, "AMBUSH! DEFEAT ALL FOES!", "#ff9eb0");
+    }
+
+    // 1. Stone Temple / Wood Fort / Ocean Miniboss Sanctuary entry trigger -> Miniboss spawns!
     const tz = this.stage.templeZone;
-    if (tz && !tz.entered && h.x > tz.x + 20 && h.x < tz.x + tz.w && h.y <= this.stage.groundY + 2) {
+    const inTemple = this.stage.underwater
+      ? tz && h.x > tz.x + 12 && h.x < tz.x + tz.w - 12 && h.y > tz.y + 8 && h.y <= tz.y + tz.h + 4
+      : tz && h.x > tz.x + 20 && h.x < tz.x + tz.w && h.y <= this.stage.groundY + 2;
+    if (tz && !tz.entered && inTemple) {
       tz.entered = true;
+      for (const door of this.stage.doors || []) {
+        if (door.closeOnZone === "temple") {
+          door.open = false;
+        }
+      }
       const bot = this.stage.enemies.find((e) => e.id === "temple_miniboss");
       if (bot && !bot.defeated) {
         bot.active = true;
@@ -345,8 +421,20 @@ export class GrasslandGameScene {
 
     // 2. Boss Arena entry trigger -> Stage Boss spawns!
     const bz = this.stage.bossZone;
-    if (bz && !bz.entered && h.x > bz.x + 14 && h.x < bz.x + bz.w && h.y >= bz.y) {
+    if (
+      bz &&
+      !bz.entered &&
+      h.x > bz.x + 14 &&
+      h.x < bz.x + bz.w &&
+      h.y >= bz.y &&
+      h.y <= bz.y + bz.h + 8
+    ) {
       bz.entered = true;
+      for (const door of this.stage.doors || []) {
+        if (door.closeOnZone === "boss") {
+          door.open = false;
+        }
+      }
       const boss = this.stage.enemies.find((e) => e.id === "stage_boss");
       if (boss && !boss.defeated) {
         boss.active = true;
@@ -359,6 +447,7 @@ export class GrasslandGameScene {
   _updateHero(dt) {
     const h = this.hero;
     const qs = this.questState;
+    const isOcean = Boolean(this.stage.underwater);
     const prevX = h.x;
     const prevY = h.y;
     const halfW = h.w / 2;
@@ -374,20 +463,30 @@ export class GrasslandGameScene {
 
     // Horizontal movement (blends knockback impulse cleanly!)
     const moveDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
-    const speed = WORLD_CONFIG.heroSpeed * (qs.speedMul || 1);
+    const baseSpeed = isOcean ? WORLD_CONFIG.swimSpeed : WORLD_CONFIG.heroSpeed;
+    const speed = baseSpeed * (qs.speedMul || 1);
     const slowForPotion = h.action === "potion" ? 0.35 : 1;
     h.vx = h.knockbackTimer > 0 ? h.knockbackVx : moveDir * speed * slowForPotion;
     if (moveDir !== 0 && h.action !== "attack" && h.knockbackTimer <= 0) {
       h.facing = moveDir;
     }
 
-    // Coyote-time jump
+    // Jump (land coyote-time) OR Mario-style Underwater Swim Kick (works anywhere in water!)
     if (h.onGround) h.coyoteTimer = 0.1;
     else h.coyoteTimer = Math.max(0, h.coyoteTimer - dt);
 
     if (this.input.jumpPressed) {
       this.input.jumpPressed = false;
-      if (h.coyoteTimer > 0) {
+      if (isOcean) {
+        h.vy = WORLD_CONFIG.swimVelocity;
+        h.onGround = false;
+        h.coyoteTimer = 0;
+        if (typeof this.sfx.playSwimKick === "function") {
+          this.sfx.playSwimKick();
+        } else {
+          this.sfx.playJump();
+        }
+      } else if (h.coyoteTimer > 0) {
         h.vy = WORLD_CONFIG.jumpVelocity;
         h.onGround = false;
         h.coyoteTimer = 0;
@@ -429,7 +528,10 @@ export class GrasslandGameScene {
 
     if (this.input.bowPressed) {
       this.input.bowPressed = false;
-      if (h.bowCooldown <= 0 && h.action !== "potion") {
+      if (isOcean) {
+        // Arrows don't work underwater — sword-only combat in Stage 3!
+        this._addPopup(h.x, h.y - 22, "No Bow Underwater!", "#7ceeff");
+      } else if (h.bowCooldown <= 0 && h.action !== "potion") {
         h.action = "bow";
         h.actionDuration = 0.28;
         h.actionTimer = 0;
@@ -495,7 +597,21 @@ export class GrasslandGameScene {
     }
 
     // --- VERTICAL PHYSICS + SOLID, PLATFORM & GROUND COLLISION ---
-    h.vy += WORLD_CONFIG.gravity * dt;
+    if (isOcean) {
+      h.vy = Math.min(WORLD_CONFIG.maxSinkSpeed, h.vy + WORLD_CONFIG.swimGravity * dt);
+    } else {
+      h.vy += WORLD_CONFIG.gravity * dt;
+    }
+
+    // Underwater Bubble Vent upward currents!
+    for (const bv of this.stage.bubbleVents || []) {
+      const colH = bv.height || 74;
+      if (Math.abs(h.x - bv.x) < 12 && h.y <= bv.y + 4 && h.y >= bv.y - colH) {
+        h.vy = Math.min(h.vy, WORLD_CONFIG.bubbleBoostVelocity * 0.72);
+        h.onGround = false;
+      }
+    }
+
     h.y += h.vy * dt;
     h.onGround = false;
 
@@ -529,8 +645,14 @@ export class GrasslandGameScene {
       }
     }
 
-    // Surface mossy ground (solid everywhere except over floorGaps like Ghost Blocks / Water / Boss Arena!)
-    if (!this._isOverFloorGap(h.x) && h.vy >= 0 && prevY <= this.stage.groundY + 4 && h.y >= this.stage.groundY) {
+    // Surface mossy ground (solid everywhere on land stages except over floorGaps)
+    if (
+      !this.stage.noSurfaceGround &&
+      !this._isOverFloorGap(h.x) &&
+      h.vy >= 0 &&
+      prevY <= this.stage.groundY + 4 &&
+      h.y >= this.stage.groundY
+    ) {
       h.y = this.stage.groundY;
       h.vy = 0;
       h.onGround = true;
@@ -556,7 +678,8 @@ export class GrasslandGameScene {
     }
 
     // Safety floor clamp in case anything ever drops deep
-    if (h.y > WORLD_CONFIG.worldMaxY) {
+    const maxY = this.stage.worldMaxY ?? WORLD_CONFIG.worldMaxY;
+    if (h.y > maxY) {
       h.x = h.lastSafeX;
       h.y = h.lastSafeY;
       h.vy = 0;
@@ -580,7 +703,7 @@ export class GrasslandGameScene {
       }
     }
 
-    // Spikes Hazard: deals damage (when not invulnerable) AND ALWAYS bounces hero up & back toward safety!
+    // Spikes Hazard: deals damage & bounces hero back (UNLESS translucent Ghost Spikes!)
     for (const sp of this.stage.spikes || []) {
       if (
         h.x + halfW > sp.x + 1 &&
@@ -588,10 +711,17 @@ export class GrasslandGameScene {
         h.y > sp.y - sp.h &&
         h.y - h.h < sp.y
       ) {
+        if (sp.ghost) {
+          if (!sp.revealed) {
+            sp.revealed = true;
+            this._addPopup(sp.x + sp.w / 2, sp.y - 16, "GHOST SPIKES!", "#7cf5cb");
+          }
+          continue;
+        }
         const safeDir = sp.safeDir || -1;
         // Always bounce back toward safety so hero can NEVER damage-boost past boundary spikes!
-        h.vy = -124;
-        h.knockbackVx = safeDir * 86;
+        h.vy = isOcean ? -94 : -124;
+        h.knockbackVx = safeDir * (isOcean ? 68 : 86);
         h.knockbackTimer = 0.26;
         h.onGround = false;
         h.x = Math.max(12, Math.min(maxHeroX, h.x + safeDir * 6));
@@ -744,13 +874,13 @@ export class GrasslandGameScene {
       enemy.state = "final";
       enemy.fallProgress = 0;
       enemy.victoryJinglePlayed = false;
-      if (enemy.type === "sausage_assassin") {
+      if (enemy.type === "sausage_assassin" || enemy.type === "gulper") {
         enemy.persistDefeated = true;
       }
       this.shakeTimer = 0.45;
       this.sfx.playBossFall();
       this._addPopup(enemy.x, enemy.y - 36, `+${enemy.xp} XP!`, "#7dff9b");
-    } else if (enemy.type === "king_acid_spitter") {
+    } else if (enemy.type === "king_acid_spitter" || enemy.type === "zap_barnacle") {
       enemy.state = "defeated";
       enemy.fallProgress = 0;
       enemy.persistDefeated = true;
@@ -759,7 +889,12 @@ export class GrasslandGameScene {
       enemy.y = enemy.homeY;
       this.shakeTimer = 0.3;
       this.sfx.playEnemyDefeat();
-      this._addPopup(enemy.x, enemy.y - 30, `+${enemy.xp} XP!`, "#86ff70");
+      this._addPopup(
+        enemy.x,
+        enemy.y - 30,
+        `+${enemy.xp} XP!`,
+        enemy.type === "zap_barnacle" ? "#7ceeff" : "#86ff70",
+      );
     } else {
       this.sfx.playEnemyDefeat();
       this._addPopup(enemy.x, enemy.y - enemy.h - 10, `+${enemy.xp} XP`, "#9eeeff");
@@ -791,14 +926,17 @@ export class GrasslandGameScene {
     }
   }
 
-  /** Finds supporting surface Y under a ground enemy at x (grass hill, forest cliff/boss, or surface ground). */
+  /** Finds supporting surface Y under a ground enemy at x (grass hill, forest cliff/boss, coral seafloor, or ground). */
   _getSupportYForEnemy(x, currentY) {
-    let bestY = this._isOverFloorGap(x) ? currentY : this.stage.groundY;
+    let bestY = this.stage.noSurfaceGround || this._isOverFloorGap(x) ? currentY : this.stage.groundY;
     for (const s of this.stage.solids || []) {
       const walkable =
-        s.style === "grass_hill" || s.style === "forest_cliff" || s.style === "forest_boss";
+        s.style === "grass_hill" ||
+        s.style === "forest_cliff" ||
+        s.style === "forest_boss" ||
+        s.style === "coral_rock";
       if (walkable && x >= s.x + 2 && x <= s.x + s.w - 2) {
-        if (s.y <= bestY && Math.abs(s.y - currentY) <= 16) {
+        if (Math.abs(s.y - currentY) <= 16 && (this.stage.noSurfaceGround || s.y <= bestY)) {
           bestY = s.y;
         }
       }
@@ -806,8 +944,19 @@ export class GrasslandGameScene {
     return bestY;
   }
 
-  _isBlockedForNormalMob(x) {
+  _isBlockedForNormalMob(x, enemy = null) {
     if (x < 16 || x > this.stage.portal.x - 36) return true;
+    if (enemy && enemy.arenaMinX != null && x < enemy.arenaMinX) return true;
+    if (enemy && enemy.arenaMaxX != null && x > enemy.arenaMaxX) return true;
+    if (this.stage.underwater && enemy) {
+      const ey = enemy.y - enemy.h / 2;
+      for (const s of this._getActiveSolids()) {
+        if (x + enemy.w / 2 > s.x && x - enemy.w / 2 < s.x + s.w && ey > s.y && ey < s.y + s.h) {
+          return true;
+        }
+      }
+      return false;
+    }
     if (this._isOverFloorGap(x) || this._isOverWater(x)) return true;
     // Keep normal mobs out of the Stone Temple / Wooden Arena and Boss Arena!
     // (Enemies are allowed to walk freely through spikes; only the hero takes spike damage.)
@@ -816,6 +965,15 @@ export class GrasslandGameScene {
     const bz = this.stage.bossZone;
     if (bz && x >= bz.x - 10) return true;
     return false;
+  }
+
+  _isWaterPointClear(x, y, halfW = 7, h = 12) {
+    for (const s of this._getActiveSolids()) {
+      if (x + halfW > s.x && x - halfW < s.x + s.w && y > s.y && y - h < s.y + s.h) {
+        return false;
+      }
+    }
+    return true;
   }
 
   _updateEnemies(dt) {
@@ -843,7 +1001,7 @@ export class GrasslandGameScene {
             this.sfx.playPortal();
             this._addPopup(this.stage.portal.x, this.stage.portal.y - 30, "PORTAL APPEARED!", "#7ceeff");
           }
-        } else if (e.type === "king_acid_spitter") {
+        } else if (e.type === "king_acid_spitter" || e.type === "zap_barnacle") {
           e.y = e.homeY;
           e.fallProgress = Math.min(1, e.deathTimer / 0.72);
           if (e.deathTimer >= 0.85) {
@@ -860,20 +1018,109 @@ export class GrasslandGameScene {
       const distToHero = h.x - e.x;
       const absDist = Math.abs(distToHero);
 
-      if (!e.isBoss && !e.isMiniboss && absDist > 195) continue;
+      if (!e.isBoss && !e.isMiniboss && !e.ambushGroup && absDist > 195) continue;
 
       if (e.isMiniboss) {
-        if (e.type === "king_acid_spitter") {
+        if (e.type === "zap_barnacle") {
+          this._updateZapBarnacle(e, dt, distToHero, absDist, e.homeY);
+        } else if (e.type === "king_acid_spitter") {
           this._updateKingAcidSpitter(e, dt, distToHero, absDist, e.homeY);
         } else {
           this._updateLostRobot(e, dt, distToHero, absDist, groundY);
         }
       } else if (e.isBoss) {
-        if (e.type === "sausage_assassin") {
+        if (e.type === "gulper") {
+          this._updateGulper(e, dt, distToHero, absDist, e.homeY);
+        } else if (e.type === "sausage_assassin") {
           this._updateSausageAssassin(e, dt, distToHero, absDist, e.homeY);
         } else {
           this._updateGrasslandBoss(e, dt, distToHero, absDist, e.homeY);
         }
+      } else if (e.kind === "swim_chaser") {
+        e.stateTimer += dt;
+        const dyHero = h.y - e.y;
+        const totalDist = Math.hypot(distToHero, dyHero);
+        if (totalDist < 130) {
+          e.facing = distToHero < 0 ? -1 : 1;
+          e.state = totalDist < 36 ? "attack" : "patrol";
+          const nx = e.x + (distToHero / Math.max(1, totalDist)) * e.speed * dt;
+          const ny = e.y + (dyHero / Math.max(1, totalDist)) * (e.speed * 0.72) * dt;
+          if (this._isWaterPointClear(nx, e.y, e.w / 2, e.h)) e.x = nx;
+          if (this._isWaterPointClear(e.x, ny, e.w / 2, e.h)) e.y = ny;
+        } else {
+          const tx = e.homeX + Math.sin(e.stateTimer * 1.5) * e.patrolRange;
+          const ty = e.homeY + Math.sin(e.stateTimer * 3.1) * 6;
+          e.facing = tx >= e.x ? 1 : -1;
+          if (this._isWaterPointClear(tx, ty, e.w / 2, e.h)) {
+            e.x = tx;
+            e.y = ty;
+          }
+        }
+      } else if (e.kind === "swim_patrol") {
+        e.stateTimer += dt;
+        const nextX = e.homeX + Math.sin(e.stateTimer * 1.1) * e.patrolRange;
+        const nextY = e.homeY + Math.sin(e.stateTimer * 2.4) * 5;
+        e.facing = nextX >= e.x ? 1 : -1;
+        e.state = absDist < 38 ? "attack" : "patrol";
+        if (this._isWaterPointClear(nextX, nextY, e.w / 2, e.h)) {
+          e.x = nextX;
+          e.y = nextY;
+        }
+      } else if (e.kind === "swim_dasher") {
+        e.stateTimer += dt;
+        const dyAbs = Math.abs(h.y - e.y);
+        if (absDist < 120 && dyAbs < 38) {
+          e.facing = distToHero < 0 ? -1 : 1;
+          e.state = "attack";
+          const nx = e.x + e.facing * e.speed * 1.65 * dt;
+          const ny = e.y + Math.sign(h.y - e.y) * Math.min(Math.abs(h.y - e.y), 24 * dt);
+          if (this._isWaterPointClear(nx, e.y, e.w / 2, e.h)) e.x = nx;
+          if (this._isWaterPointClear(e.x, ny, e.w / 2, e.h)) e.y = ny;
+        } else {
+          e.state = "patrol";
+          const nx = e.homeX + Math.sin(e.stateTimer * 1.4) * e.patrolRange;
+          const ny = e.homeY + Math.sin(e.stateTimer * 2.0) * 4;
+          e.facing = nx >= e.x ? 1 : -1;
+          if (this._isWaterPointClear(nx, ny, e.w / 2, e.h)) {
+            e.x = nx;
+            e.y = ny;
+          }
+        }
+      } else if (e.kind === "swim_vertical") {
+        e.stateTimer += dt;
+        e.facing = distToHero < 0 ? -1 : 1;
+        const nx = e.homeX + Math.sin(e.stateTimer * 0.9) * 10;
+        const ny = e.homeY + Math.sin(e.stateTimer * 2.1) * (e.patrolRange || 18);
+        if (this._isWaterPointClear(nx, ny, e.w / 2, e.h)) {
+          e.x = nx;
+          e.y = ny;
+        }
+      } else if (e.kind === "swim_puffer") {
+        e.stateTimer += dt;
+        const ny = e.homeY + Math.sin(e.stateTimer * 2.2) * 5;
+        if (this._isWaterPointClear(e.x, ny, 8, 16)) e.y = ny;
+        const near = absDist < 54 && Math.abs(h.y - e.y) < 46;
+        e.state = near ? "puff" : "patrol";
+        e.w = near ? 22 : 16;
+        e.h = near ? 22 : 16;
+      } else if (e.kind === "seafloor_crawler") {
+        e.stateTimer += dt;
+        if (!e.patrolDir) e.patrolDir = -1;
+        const nextX = e.x + e.patrolDir * e.speed * dt;
+        const outOfRange = Math.abs(nextX - e.homeX) > (e.patrolRange || 36);
+        if (outOfRange || this._isBlockedForNormalMob(nextX, e)) {
+          e.patrolDir *= -1;
+        } else {
+          e.x = nextX;
+        }
+        e.facing = e.patrolDir;
+        e.y = e.homeY;
+        e.state = absDist < 34 ? "attack" : "patrol";
+      } else if (e.kind === "seafloor_chomper") {
+        e.facing = distToHero < 0 ? -1 : 1;
+        e.x = e.homeX;
+        e.y = e.homeY;
+        e.state = absDist < 48 && Math.abs(h.y - e.y) < 36 ? "attack" : "patrol";
       } else if (e.kind === "flying") {
         e.stateTimer += dt;
         e.facing = distToHero < 0 ? -1 : 1;
@@ -909,7 +1156,7 @@ export class GrasslandGameScene {
           }
           e.vy += WORLD_CONFIG.gravity * dt;
           const nextX = e.x + e.vx * dt;
-          if (!this._isBlockedForNormalMob(nextX)) {
+          if (!this._isBlockedForNormalMob(nextX, e)) {
             e.x = nextX;
           }
           e.y += e.vy * dt;
@@ -931,7 +1178,7 @@ export class GrasslandGameScene {
         }
         e.vy += WORLD_CONFIG.gravity * dt;
         const nextX = e.x + e.vx * dt;
-        if (!this._isBlockedForNormalMob(nextX)) {
+        if (!this._isBlockedForNormalMob(nextX, e)) {
           e.x = nextX;
         }
         e.y += e.vy * dt;
@@ -964,7 +1211,7 @@ export class GrasslandGameScene {
           if (e.stateTimer > 0) e.stateTimer -= dt;
           else e.state = "patrol";
           const nextX = e.x + e.facing * e.speed * 0.55 * dt;
-          if (!this._isBlockedForNormalMob(nextX)) {
+          if (!this._isBlockedForNormalMob(nextX, e)) {
             e.x = nextX;
             e.y = this._getSupportYForEnemy(e.x, e.y);
           }
@@ -974,7 +1221,7 @@ export class GrasslandGameScene {
         const speedMul = absDist < 55 ? 1.25 : 0.85;
         e.state = absDist < 32 ? "attack" : "patrol";
         const nextX = e.x + e.facing * e.speed * speedMul * dt;
-        if (!this._isBlockedForNormalMob(nextX)) {
+        if (!this._isBlockedForNormalMob(nextX, e)) {
           e.x = nextX;
           e.y = this._getSupportYForEnemy(e.x, e.y);
         }
@@ -992,6 +1239,107 @@ export class GrasslandGameScene {
       const ey2 = e.y;
       if (hx1 < ex2 && hx2 > ex1 && hy1 < ey2 && hy2 > ey1) {
         this._damageHero(e.attack, h.x < e.x ? -1 : 1);
+      }
+    }
+  }
+
+  _updateZapBarnacle(zap, dt, distToHero, absDist, arenaFloorY) {
+    zap.stateTimer += dt;
+    zap.facing = distToHero < 0 ? -1 : 1;
+    zap.x = zap.homeX;
+    zap.y = arenaFloorY;
+    if (zap.state !== "sway" && zap.state !== "zap") {
+      zap.state = "sway";
+      zap.stateTimer = 0;
+    }
+
+    if (zap.state === "sway") {
+      if (zap.stateTimer >= 1.9 && absDist < 220) {
+        zap.state = "zap";
+        zap.stateTimer = 0;
+        zap.zapsFired = false;
+      }
+    } else if (zap.state === "zap") {
+      if (!zap.zapsFired && zap.stateTimer >= 0.42) {
+        zap.zapsFired = true;
+        if (typeof this.sfx.playElectricZap === "function") {
+          this.sfx.playElectricZap();
+        }
+        const aimAngle = Math.atan2(this.hero.y - 8 - (zap.y - 26), this.hero.x - zap.x);
+        const spreads = [-0.26, 0, 0.26];
+        for (const off of spreads) {
+          const ang = aimAngle + off;
+          const spd = 82;
+          this.projectiles.push({
+            fromHero: false,
+            kind: "zap",
+            x: zap.x,
+            y: zap.y - 26,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            damage: zap.attack,
+            life: 2.5,
+          });
+        }
+      }
+      if (zap.stateTimer >= 1.35) {
+        zap.state = "sway";
+        zap.stateTimer = 0;
+      }
+    }
+  }
+
+  _updateGulper(boss, dt, distToHero, absDist, arenaFloorY) {
+    boss.stateTimer += dt;
+    boss.facing = distToHero < 0 ? -1 : 1;
+    const baseY = arenaFloorY - 8 + Math.sin(this.time * 2.2) * 8;
+    if (boss.state !== "loom" && boss.state !== "suction" && boss.state !== "charge") {
+      boss.state = "loom";
+      boss.stateTimer = 0;
+    }
+
+    if (boss.state === "loom") {
+      boss.y += (baseY - boss.y) * Math.min(1, dt * 4);
+      const desiredX = this.hero.x + (distToHero < 0 ? 78 : -78);
+      const clampedX = Math.max(boss.arenaMinX, Math.min(boss.arenaMaxX, desiredX));
+      boss.x += Math.sign(clampedX - boss.x) * Math.min(Math.abs(clampedX - boss.x), boss.speed * dt);
+      if (boss.stateTimer >= 2.1) {
+        boss.cycle = (boss.cycle || 0) + 1;
+        if (boss.cycle % 2 === 1) {
+          boss.state = "suction";
+          this._addPopup(boss.x, boss.y - 46, "VORTEX SUCTION!", "#7ceeff");
+        } else {
+          boss.state = "charge";
+          boss.chargeDir = boss.facing;
+          this._addPopup(boss.x, boss.y - 46, "JAW RUSH!", "#ff9eb0");
+        }
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "suction") {
+      // Giant jaws gape wide and pull Pip gently toward Gulper!
+      boss.y += (baseY - boss.y) * Math.min(1, dt * 3);
+      if (absDist < 190 && absDist > 22) {
+        const pullDir = Math.sign(boss.x - this.hero.x);
+        const nextHeroX = this.hero.x + pullDir * 34 * dt;
+        if (this._isWaterPointClear(nextHeroX, this.hero.y, this.hero.w / 2, this.hero.h)) {
+          this.hero.x = nextHeroX;
+        }
+      }
+      if (boss.stateTimer >= 1.85) {
+        boss.state = "loom";
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "charge") {
+      const lungeSpeed = boss.speed * 2.05;
+      boss.x = Math.max(
+        boss.arenaMinX,
+        Math.min(boss.arenaMaxX, boss.x + (boss.chargeDir || boss.facing) * lungeSpeed * dt),
+      );
+      const targetY = Math.max(arenaFloorY - 96, Math.min(arenaFloorY, this.hero.y));
+      boss.y += Math.sign(targetY - boss.y) * Math.min(Math.abs(targetY - boss.y), 38 * dt);
+      if (boss.stateTimer >= 1.15) {
+        boss.state = "loom";
+        boss.stateTimer = 0;
       }
     }
   }
@@ -1351,12 +1699,63 @@ export class GrasslandGameScene {
     const blooms = [];
 
     const isForest = this.stage.theme === "forest";
+    const isOcean = this.stage.theme === "ocean";
 
     pctx.clearRect(0, 0, PW, PH);
 
-    // 1. Sky & Parallax Background (Sunlit Grassland vs. Deep Twilight-Emerald Forest!)
+    // 1. Sky / Underwater Parallax Background (Grassland vs. Forest vs. Deep Coral Ocean!)
     const skyShift = Math.round(-camY * 0.25);
-    if (isForest) {
+    if (isOcean) {
+      // Layered sunlit turquoise -> deep reef blue underwater depth bands!
+      pctx.fillStyle = "#2b89ab";
+      pctx.fillRect(0, 0, PW, PH);
+      pctx.fillStyle = "#1d6b8f";
+      pctx.fillRect(0, Math.max(0, 22 + skyShift), PW, PH);
+      pctx.fillStyle = "#144f73";
+      pctx.fillRect(0, Math.max(0, 52 + skyShift), PW, PH);
+      pctx.fillStyle = "#0d3654";
+      pctx.fillRect(0, Math.max(0, 92 + skyShift), PW, PH);
+
+      // Far parallax underwater coral reef arches & seabed ridges
+      for (let x = 0; x < PW; x += 1) {
+        const wxFar = x + camX * 0.22;
+        const hFar = Math.round(28 + Math.sin(wxFar * 0.036) * 11 + Math.cos(wxFar * 0.08) * 5);
+        pctx.fillStyle = "#11405e";
+        pctx.fillRect(x, PH - hFar, 1, hFar);
+
+        const wxNear = x + camX * 0.4;
+        const hNear = Math.round(16 + Math.sin(wxNear * 0.065 + 1.4) * 7);
+        pctx.fillStyle = "#0a2a42";
+        pctx.fillRect(x, PH - hNear, 1, hNear);
+      }
+
+      // Gently swaying background kelp stalks
+      const kelpStep = 46;
+      const kelpOff = Math.floor(camX * 0.35);
+      for (let i = -1; i < Math.ceil(PW / kelpStep) + 2; i += 1) {
+        const kx = i * kelpStep - (kelpOff % kelpStep);
+        const kh = 26 + ((i * 13 + 100) % 24);
+        for (let seg = 0; seg < kh; seg += 4) {
+          const sway = Math.round(Math.sin(this.time * 1.9 + i + seg * 0.14) * 2);
+          pctx.fillStyle = "#124e59";
+          pctx.fillRect(kx + sway, PH - seg - 4, 3, 4);
+        }
+      }
+
+      // Ambient drifting underwater micro-bubbles
+      for (let i = 0; i < 16; i += 1) {
+        const bx = Math.round(
+          (((i * 31 + Math.sin(this.time * 1.3 + i) * 7 - camX * 0.5) % (PW + 16)) + (PW + 16)) %
+            (PW + 16) -
+            8,
+        );
+        const by = Math.round(
+          (((i * 19 - this.time * (14 + (i % 4) * 4) - camY * 0.45) % PH) + PH) % PH,
+        );
+        pctx.fillStyle = i % 3 === 0 ? "#c8f8ff" : "#6edbf2";
+        pctx.fillRect(bx, by, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1);
+      }
+    } else if (isForest) {
       // Deep twilight-emerald woodland sky bands
       pctx.fillStyle = "#274c52";
       pctx.fillRect(0, 0, PW, PH);
@@ -1460,7 +1859,7 @@ export class GrasslandGameScene {
       }
     }
 
-    // 2. Temple / Wooden Arena interior backdrop
+    // 2. Temple / Wooden Arena / Ocean Sanctuary interior backdrop
     if (this.stage.templeZone) {
       const tz = this.stage.templeZone;
       if (tz.x + tz.w > camX - 20 && tz.x < camX + PW + 20) {
@@ -1475,18 +1874,20 @@ export class GrasslandGameScene {
       drawSceneryProp(pctx, prop, sx, prop.y - camY);
     }
 
-    // 4. Surface mossy earth (skipping floorGaps so secret room drop, water & Boss Arena open cleanly!)
-    for (let x = 0; x < PW; x += 1) {
-      const worldX = x + camX;
-      if (this._isOverFloorGap(worldX)) continue;
-      pctx.fillStyle = isForest ? "#291e1a" : "#5e3e28";
-      pctx.fillRect(x, groundScreenY, 1, PH - groundScreenY + 20);
-      pctx.fillStyle = isForest ? "#2d7d4e" : "#52c25e";
-      pctx.fillRect(x, groundScreenY, 1, 4);
-      pctx.fillStyle = isForest ? "#62d482" : "#90f088";
-      pctx.fillRect(x, groundScreenY, 1, 1);
-      pctx.fillStyle = isForest ? "#1b4a33" : "#2f6b3a";
-      pctx.fillRect(x, groundScreenY + 4, 1, 1);
+    // 4. Surface mossy earth (skipping floorGaps & skipped entirely in carved Ocean caverns!)
+    if (!this.stage.noSurfaceGround) {
+      for (let x = 0; x < PW; x += 1) {
+        const worldX = x + camX;
+        if (this._isOverFloorGap(worldX)) continue;
+        pctx.fillStyle = isForest ? "#291e1a" : "#5e3e28";
+        pctx.fillRect(x, groundScreenY, 1, PH - groundScreenY + 20);
+        pctx.fillStyle = isForest ? "#2d7d4e" : "#52c25e";
+        pctx.fillRect(x, groundScreenY, 1, 4);
+        pctx.fillStyle = isForest ? "#62d482" : "#90f088";
+        pctx.fillRect(x, groundScreenY, 1, 1);
+        pctx.fillStyle = isForest ? "#1b4a33" : "#2f6b3a";
+        pctx.fillRect(x, groundScreenY + 4, 1, 1);
+      }
     }
 
     // 4b. Shimmering Forest Water Zones (flat 5 damage + teleport to last safe land!)
@@ -1504,7 +1905,7 @@ export class GrasslandGameScene {
       }
     }
 
-    // 5. Solid blocks (hills, cliffs, Ancient Temple Bricks, Wooden Arena logs, underground walls, Boss Arena flagstones)
+    // 5. Solid blocks (hills, cliffs, coral cave walls, Temple Bricks, Wooden Arena logs, Boss flagstones)
     for (const b of this.stage.solids || []) {
       const sx = b.x - camX;
       const sy = b.y - camY;
@@ -1512,7 +1913,7 @@ export class GrasslandGameScene {
       drawSolidBlock(pctx, b, sx, sy);
     }
 
-    // 6. One-way walls, sliding Temple/Wooden Exit Door, & shimmering Ghost Blocks
+    // 6. One-way walls, sliding Temple/Wooden/Coral Doors, & shimmering Ghost Blocks
     for (const wall of this.stage.oneWayWalls || []) {
       const sx = wall.x - camX;
       if (sx + wall.w < -4 || sx > PW + 4) continue;
@@ -1548,11 +1949,16 @@ export class GrasslandGameScene {
       }
     }
 
-    // 8. Spikes, Spring Shrooms / Glowshroom Pads, Chests, Pickups, & Boss-Unlocked Portal
+    // 8. Bubble Vents, Spikes (real + Ghost Spikes), Spring Shrooms, Chests (wood + clam), Pickups, & Portal
+    for (const bv of this.stage.bubbleVents || []) {
+      const sx = bv.x - camX;
+      if (sx < -20 || sx > PW + 20) continue;
+      drawBubbleVent(pctx, sx, bv.y - camY, this.time, blooms, bv.height || 74);
+    }
     for (const sp of this.stage.spikes || []) {
       const sx = sp.x - camX;
       if (sx + sp.w < -8 || sx > PW + 8) continue;
-      drawSpikes(pctx, sp, sx, sp.y - camY);
+      drawSpikes(pctx, sp, sx, sp.y - camY, this.time, blooms);
     }
     for (const sp of this.stage.springs) {
       const sx = sp.x - camX;
@@ -1562,7 +1968,7 @@ export class GrasslandGameScene {
     for (const ch of this.stage.chests) {
       const sx = ch.x - camX;
       if (sx < -20 || sx > PW + 20) continue;
-      drawChest(pctx, sx, ch.y - camY, ch.opened, blooms);
+      drawChest(pctx, sx, ch.y - camY, ch.opened, blooms, ch.style || "wood");
     }
     for (const p of this.stage.pickups) {
       if (p.collected) continue;
@@ -1585,7 +1991,7 @@ export class GrasslandGameScene {
       }
     }
 
-    // 9. Active Enemies, Minibosses, & Stage Bosses (plus persistent flattened puddles like defeated King Acid Spitter)
+    // 9. Active Enemies, Minibosses, & Stage Bosses (plus persistent defeated forms!)
     for (const e of this.stage.enemies) {
       if (!e.active || (e.defeated && !e.persistDefeated)) continue;
       const sx = e.x - camX;
@@ -1604,7 +2010,7 @@ export class GrasslandGameScene {
       }
     }
 
-    // 10. Hero Scarf Squirrel!
+    // 10. Hero Scarf Squirrel (or Scuba Diving Suit Pip underwater!)
     const heroSx = this.hero.x - camX;
     const heroSy = this.hero.y - camY;
     drawHeroSprite(
@@ -1616,6 +2022,7 @@ export class GrasslandGameScene {
         action: this.hero.action,
         actionProgress: this.hero.actionDuration > 0 ? this.hero.actionTimer / this.hero.actionDuration : 0,
         invulnTimer: this.hero.invulnTimer,
+        underwater: isOcean,
       },
       this.time,
       blooms,
@@ -1640,14 +2047,17 @@ export class GrasslandGameScene {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(this.pixCanvas, 0, 0, PW, PH, shakeX, shakeY, W, H);
 
-    // Sunlit / Dappled Forest Canopy HD god-rays (soften gently when underground!)
-    const surfaceVis = Math.max(0, 1 - camY / 45);
+    // Sunlit / Forest Canopy / Underwater Caustic HD god-rays!
+    const surfaceVis = isOcean ? 0.78 : Math.max(0, 1 - camY / 45);
     ctx.globalCompositeOperation = "screen";
     if (surfaceVis > 0.05) {
       for (let i = 0; i < 3; i += 1) {
         const rx = (((i * 340 - camX * 1.1) % 1020) + 1020) % 1020 - 80;
         const rayGrad = ctx.createLinearGradient(rx, 0, rx + 110, H * 0.85);
-        if (isForest) {
+        if (isOcean) {
+          rayGrad.addColorStop(0, "rgba(110, 240, 255, 0.16)");
+          rayGrad.addColorStop(1, "rgba(70, 185, 225, 0)");
+        } else if (isForest) {
           rayGrad.addColorStop(0, `rgba(128, 240, 200, ${0.14 * surfaceVis})`);
           rayGrad.addColorStop(1, "rgba(128, 240, 200, 0)");
         } else {

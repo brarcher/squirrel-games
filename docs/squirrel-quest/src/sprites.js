@@ -148,6 +148,63 @@ export const PALETTE = {
   shroomHi: "#a6fff0",
   shroomStem: "#e6dff5",
   shroomViolet: "#6c4db8",
+  // Stage 3: The Ocean
+  tankDark: "#243447",
+  tankMid: "#3e556e",
+  tankHi: "#7190ad",
+  tankYellow: "#f5c242",
+  goggleFrame: "#2b3b4e",
+  goggleGlass: "#72ebff",
+  goggleHi: "#e6feff",
+  hoseDark: "#384859",
+  hoseLight: "#8ca0b5",
+  flipperDark: "#1c4a6b",
+  flipperMid: "#2e82a8",
+  flipperHi: "#64c6e8",
+  bubble: "#b8f6ff",
+  fatBody: "#f2a444",
+  fatHi: "#ffd685",
+  fatDark: "#b8681f",
+  fatFin: "#e07a38",
+  fatLip: "#ff7e8b",
+  sharkBody: "#627f9c",
+  sharkHi: "#94b4d1",
+  sharkDark: "#3b526b",
+  sharkBelly: "#d9e8f2",
+  anemDark: "#7a2350",
+  anemMid: "#c7447d",
+  anemHi: "#ff85b3",
+  anemBase: "#4f2142",
+  crabDark: "#8f221d",
+  crabMid: "#d94130",
+  crabHi: "#ff785c",
+  crabClaw: "#ff9f70",
+  barnacleBase: "#3c4b5c",
+  barnacleMid: "#5d738a",
+  barnacleHi: "#9ab3cc",
+  spireDark: "#2b3c54",
+  spireTip: "#c8e3f5",
+  zapCyan: "#66f2ff",
+  zapGold: "#fff280",
+  gulperDark: "#1b2847",
+  gulperMid: "#2f4778",
+  gulperHi: "#5476b5",
+  gulperRim: "#7d9ed6",
+  gulperThroat: "#1a0918",
+  gulperGum: "#691d3b",
+  jellyCore: "#64f0ff",
+  jellyMid: "#5e85ff",
+  jellyHi: "#d4fdff",
+  pufferMid: "#e8a838",
+  pufferHi: "#ffe07d",
+  pufferDark: "#a6621c",
+  coralDark: "#2d2a4a",
+  coralMid: "#4d4c7a",
+  coralHi: "#7a7ab5",
+  clamDark: "#4d2c6b",
+  clamMid: "#824cb0",
+  clamHi: "#c494eb",
+  pearl: "#fff8eb",
 };
 
 const C = PALETTE;
@@ -201,6 +258,7 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
     action = "idle",
     actionProgress = 0,
     invulnTimer = 0,
+    underwater = false,
   } = state;
 
   // Gentle invulnerability blink after taking a hit
@@ -231,7 +289,7 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
     armMode = actionProgress < 0.22 ? "raise" : actionProgress < 0.78 ? "swing" : "forward";
     if (armMode === "swing") legPhase = 1;
   } else if (action === "bow") {
-    armMode = "bow";
+    armMode = underwater ? "forward" : "bow";
     bobY = actionProgress < 0.45 ? 1 : 0;
   } else if (action === "potion") {
     armMode = "potion";
@@ -260,8 +318,33 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
     px(ctx, -9, ty - 9, 1, 2, C.ink);
     px(ctx, -8, ty - 8, 2, 1, C.tailDark);
 
-    // 2. Stubby feet
-    if (legPhase === 0) {
+    // Scuba Air Tank on back (underwater only!)
+    if (underwater) {
+      px(ctx, -8, y - 12, 6, 11, C.ink);
+      px(ctx, -7, y - 11, 4, 9, C.tankDark);
+      px(ctx, -6, y - 11, 2, 8, C.tankMid);
+      px(ctx, -6, y - 10, 1, 6, C.tankHi);
+      px(ctx, -7, y - 13, 4, 2, C.ink);
+      px(ctx, -6, y - 13, 2, 1, C.gold);
+      px(ctx, -7, y - 6, 4, 1, C.tankYellow);
+    }
+
+    // 2. Stubby feet (or kicking Swimming Flippers underwater!)
+    if (underwater) {
+      const kf = Math.floor(time * 9) % 2;
+      const kickA = action === "jump" ? (kf === 0 ? -2 : 2) : legPhase === 1 ? -1 : 0;
+      const kickB = -kickA;
+      px(ctx, -3, y - 1 + kickB, 3, 4, C.ink);
+      px(ctx, -2, y + kickB, 1, 3, C.furDark);
+      px(ctx, -3, y + 1 + kickB, 7, 3, C.ink);
+      px(ctx, -2, y + 2 + kickB, 5, 1, C.flipperDark);
+
+      px(ctx, 0, y - 1 + kickA, 3, 4, C.ink);
+      px(ctx, 1, y + kickA, 1, 3, C.fur);
+      px(ctx, 0, y + 1 + kickA, 7, 3, C.ink);
+      px(ctx, 1, y + 2 + kickA, 5, 1, C.flipperMid);
+      px(ctx, 4, y + 2 + kickA, 2, 1, C.flipperHi);
+    } else if (legPhase === 0) {
       px(ctx, -2, y - 1, 5, 4, C.ink);
       px(ctx, -1, y - 1, 3, 3, C.fur);
       px(ctx, 1, y + 1, 1, 1, C.furDark);
@@ -282,8 +365,11 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
     px(ctx, -3, y - 9, 7, 8, C.fur);
     px(ctx, -3, y - 9, 2, 7, C.furDark);
     px(ctx, 1, y - 8, 3, 6, C.belly);
+    if (underwater) {
+      px(ctx, -3, y - 7, 7, 1, C.tankDark);
+    }
 
-    // 4. Rounded head, snout, tiny ear, & bright eye
+    // 4. Rounded head, snout, tiny ear, & bright eye (plus Diving Goggles underwater!)
     const hy = y - 16 - sipTilt;
     px(ctx, -3, hy - 2, 4, 3, C.ink);
     px(ctx, -2, hy - 1, 2, 2, C.fur);
@@ -297,8 +383,17 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
     px(ctx, -2, hy, 5, 2, C.furLight);
     px(ctx, 3, hy + 2, 2, 3, C.fur);
     px(ctx, 4, hy + 2, 1, 2, C.furLight);
-    px(ctx, 2, hy + 1, 2, 2, C.eye);
-    px(ctx, 3, hy + 1, 1, 1, C.white);
+    if (underwater) {
+      // Scuba goggles & strap
+      px(ctx, -3, hy + 1, 8, 1, C.goggleFrame);
+      px(ctx, 1, hy, 5, 4, C.ink);
+      px(ctx, 2, hy + 1, 3, 2, C.goggleGlass);
+      px(ctx, 2, hy + 1, 1, 1, C.goggleHi);
+      px(ctx, 3, hy + 2, 1, 1, C.ink);
+    } else {
+      px(ctx, 2, hy + 1, 2, 2, C.eye);
+      px(ctx, 3, hy + 1, 1, 1, C.white);
+    }
 
     // 5. Locked-in Crimson Hero Scarf!
     px(ctx, -4, y - 10, 9, 2, C.scarf);
@@ -306,6 +401,26 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
     const flutter = Math.sin(time * 10) > 0 ? 0 : 1;
     px(ctx, -7, y - 10 + flutter, 3, 2, C.scarf);
     px(ctx, -8, y - 9 + flutter, 2, 1, C.scarfShade);
+
+    // Ribbed breathing hose & mouthpiece regulator + exhaled air bubbles (underwater only!)
+    if (underwater) {
+      px(ctx, -5, y - 10, 11, 3, C.ink);
+      for (let hx = -4; hx <= 4; hx += 2) {
+        px(ctx, hx, y - 9, 1, 1, C.hoseLight);
+        px(ctx, hx + 1, y - 9, 1, 1, C.hoseDark);
+      }
+      px(ctx, 4, hy + 3, 4, 4, C.ink);
+      px(ctx, 5, hy + 4, 2, 2, C.tankHi);
+      px(ctx, 5, hy + 4, 1, 1, C.goggleHi);
+
+      // Periodic rising scuba bubbles
+      for (let bi = 0; bi < 2; bi += 1) {
+        const bp = (time * 0.9 + bi * 0.5) % 1;
+        const bx = 7 + Math.round(Math.sin(time * 5 + bi * 2) * 1.2);
+        const by = hy + 2 - Math.round(bp * 16);
+        px(ctx, bx, by, bi === 0 ? 2 : 1, bi === 0 ? 2 : 1, C.bubble);
+      }
+    }
 
     // 6. Arm + Active Equipment / Animation
     if (armMode === "forward") {
@@ -414,7 +529,12 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
   const isAtk = enemy.state === "attack";
 
   ctx.save();
-  if (enemy.dying && !enemy.isBoss && enemy.type !== "king_acid_spitter") {
+  if (
+    enemy.dying &&
+    !enemy.isBoss &&
+    enemy.type !== "king_acid_spitter" &&
+    enemy.type !== "zap_barnacle"
+  ) {
     ctx.globalAlpha = Math.max(0.15, 1 - enemy.deathTimer * 2.5);
   }
 
@@ -1117,11 +1237,461 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
       break;
     }
 
+    // ==================== STAGE 3: THE OCEAN ====================
+    case "skeleton_piranha": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const oy = Math.round(sy) - 7;
+        const jawOpen = isAtk ? (f === 2 ? 0 : 4) : f === 1 || f === 2 ? 2 : 1;
+        const wag = f % 2 === 0 ? -1 : 1;
+        px(ctx, 11, oy - 5 + wag, 6, 10, C.ink);
+        px(ctx, 12, oy - 4 + wag, 4, 8, flash ? C.white : C.boneShade);
+        px(ctx, 12, oy - 3 + wag, 4, 1, C.ink);
+        px(ctx, 12, oy + wag, 4, 1, C.ink);
+        px(ctx, 12, oy + 3 + wag, 4, 1, C.ink);
+        px(ctx, -2, oy - 2, 14, 4, C.ink);
+        px(ctx, -1, oy - 1, 12, 2, flash ? C.white : C.bone);
+        for (const rx of [0, 3, 6, 9]) {
+          px(ctx, rx, oy - 5, 2, 4, C.ink);
+          px(ctx, rx, oy - 4, 1, 3, C.bone);
+        }
+        for (const rx of [1, 4, 7]) {
+          px(ctx, rx, oy + 1, 2, 5, C.ink);
+          px(ctx, rx, oy + 1, 1, 4, C.boneShade);
+        }
+        px(ctx, -12, oy - 6, 11, 6, C.ink);
+        px(ctx, -11, oy - 5, 9, 4, flash ? C.white : C.bone);
+        px(ctx, -7, oy - 4, 3, 3, C.ink);
+        px(ctx, -6, oy - 3, 1, 1, "#7ceeff");
+        for (let tx = -11; tx <= -5; tx += 2) px(ctx, tx, oy - 1, 1, 2, C.white);
+        px(ctx, -12, oy + 1 + jawOpen, 11, 4, C.ink);
+        px(ctx, -11, oy + 2 + jawOpen, 9, 2, flash ? C.white : C.boneShade);
+        for (let tx = -10; tx <= -4; tx += 2) px(ctx, tx, oy + jawOpen, 1, 2, C.white);
+      });
+      blooms.push({
+        x: sx + enemy.facing * 5,
+        y: sy - 10,
+        r: 10,
+        inner: "rgba(124, 238, 255, 0.3)",
+        outer: "rgba(124, 238, 255, 0)",
+      });
+      break;
+    }
+
+    case "fatso_fish": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const oy = Math.round(sy) - 10;
+        const bloat = isAtk && (f === 1 || f === 2) ? 2 : 0;
+        const wag = f % 2 === 0 ? -1 : 1;
+        const r = 9 + bloat;
+        px(ctx, 8 + bloat, oy - 6 + wag, 7, 12, C.ink);
+        px(ctx, 9 + bloat, oy - 5 + wag, 5, 10, flash ? C.white : C.fatFin);
+        px(ctx, -r - 1, oy - r + 1, (r + 1) * 2, (r - 1) * 2, C.ink);
+        px(ctx, -r + 1, oy - r - 1, (r - 1) * 2, (r + 1) * 2, C.ink);
+        px(ctx, -r, oy - r + 1, r * 2, (r - 1) * 2, flash ? C.white : C.fatBody);
+        px(ctx, -r + 1, oy - r, (r - 1) * 2, r * 2, flash ? C.white : C.fatBody);
+        if (!flash) {
+          px(ctx, -r + 3, oy - r + 1, r + 2, 3, C.fatHi);
+          px(ctx, -r + 2, oy + r - 4, r * 2 - 4, 3, C.fatDark);
+          px(ctx, 1, oy - 2, 1, 5, C.ink);
+          px(ctx, 3, oy - 2, 1, 5, C.ink);
+          px(ctx, 5, oy - 2, 1, 4, C.ink);
+        }
+        px(ctx, -7, oy - 5, 4, 4, C.ink);
+        px(ctx, -6, oy - 4, 2, 2, C.white);
+        px(ctx, -6, oy - 3, 1, 1, C.ink);
+        px(ctx, -2, oy - 5, 4, 4, C.ink);
+        px(ctx, -1, oy - 4, 2, 2, C.white);
+        px(ctx, -1, oy - 3, 1, 1, C.ink);
+        px(ctx, -7, oy - 6, 3, 1, C.ink);
+        px(ctx, -1, oy - 6, 3, 1, C.ink);
+        px(ctx, -r - 1, oy, 4, 4, C.ink);
+        px(ctx, -r, oy + 1, 2, 2, C.fatLip);
+      });
+      break;
+    }
+
+    case "shark": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const oy = Math.round(sy) - 8;
+        const tailWag = f % 2 === 0 ? -1 : 1;
+        px(ctx, 11, oy - 7 + tailWag, 7, 14, C.ink);
+        px(ctx, 12, oy - 6 + tailWag, 5, 5, flash ? C.white : C.sharkBody);
+        px(ctx, 12, oy + 1 + tailWag, 5, 5, flash ? C.white : C.sharkDark);
+        px(ctx, -2, oy - 10, 6, 5, C.ink);
+        px(ctx, -1, oy - 9, 4, 4, flash ? C.white : C.sharkBody);
+        px(ctx, -15, oy - 5, 28, 10, C.ink);
+        px(ctx, -17, oy - 3, 6, 6, C.ink);
+        px(ctx, -14, oy - 4, 26, 8, flash ? C.white : C.sharkBody);
+        px(ctx, -16, oy - 2, 6, 4, flash ? C.white : C.sharkBody);
+        if (!flash) {
+          px(ctx, -12, oy - 4, 20, 2, C.sharkHi);
+          px(ctx, -12, oy + 1, 22, 3, C.sharkBelly);
+          px(ctx, -2, oy - 2, 1, 4, C.ink);
+          px(ctx, 0, oy - 2, 1, 4, C.ink);
+          px(ctx, 2, oy - 2, 1, 4, C.ink);
+        }
+        px(ctx, -6, oy + 3, 7, 5, C.ink);
+        px(ctx, -5, oy + 4, 5, 3, C.sharkDark);
+        px(ctx, -10, oy - 3, 3, 3, C.ink);
+        px(ctx, -9, oy - 2, 2, 2, C.white);
+        px(ctx, -9, oy - 2, 1, 1, C.ink);
+        const jawDrop = isAtk && f === 2 ? 2 : 0;
+        px(ctx, -16, oy, 9, 3 + jawDrop, C.ink);
+        for (let tx = -15; tx <= -9; tx += 2) {
+          px(ctx, tx, oy, 1, 2, C.white);
+          px(ctx, tx + 1, oy + 1 + jawDrop, 1, 1, C.white);
+        }
+      });
+      break;
+    }
+
+    case "carnivorous_anemone": {
+      const y = Math.round(sy);
+      px(ctx, sx - 11, y - 5, 22, 5, C.ink);
+      px(ctx, sx - 10, y - 4, 20, 3, flash ? C.white : C.anemBase);
+      const stalks = [
+        { ox: -8, h: 15, phase: 0.0 },
+        { ox: -3, h: 21, phase: 1.3 },
+        { ox: 3, h: 16, phase: 2.5 },
+        { ox: 8, h: 18, phase: 0.8 },
+      ];
+      stalks.forEach((st, idx) => {
+        const stretch = isAtk ? Math.round(Math.sin(time * 10 + idx) * 3 + 2) : 0;
+        const totalH = st.h + stretch;
+        let tipX = sx + st.ox;
+        let tipY = y - 4 - totalH;
+        for (let seg = 0; seg < totalH; seg += 2) {
+          const t = seg / totalH;
+          const sway = Math.round(Math.sin(time * (isAtk ? 7 : 3.2) + st.phase + seg * 0.25) * 2.2 * t);
+          const tx = sx + st.ox + sway;
+          const ty = y - 5 - seg;
+          px(ctx, tx - 2, ty, 5, 3, C.ink);
+          px(ctx, tx - 1, ty, 3, 2, flash ? C.white : C.anemMid);
+          px(ctx, tx - 1, ty, 1, 2, C.anemHi);
+          if (seg >= totalH - 2) {
+            tipX = tx;
+            tipY = ty - 2;
+          }
+        }
+        const chomp = isAtk && Math.floor(time * 10 + idx) % 2 === 0 ? 1 : 0;
+        px(ctx, tipX - 3, tipY - 3, 7, 6, C.ink);
+        px(ctx, tipX - 2, tipY - 2, 5, 4, flash ? C.white : C.anemHi);
+        px(ctx, tipX - 2, tipY - 1 + chomp, 5, 3 - chomp, C.mawDeep);
+        px(ctx, tipX - 1, tipY - 1 + chomp, 1, 1, C.white);
+        px(ctx, tipX + 1, tipY - 1 + chomp, 1, 1, C.white);
+      });
+      blooms.push({
+        x: sx,
+        y: y - 16,
+        r: 18,
+        inner: "rgba(255, 115, 175, 0.26)",
+        outer: "rgba(255, 115, 175, 0)",
+      });
+      break;
+    }
+
+    case "crab": {
+      const y = Math.round(sy);
+      const bob = f % 2 === 0 ? 0 : -1;
+      const by = y - 8 + bob;
+      for (const dir of [-1, 1]) {
+        for (let i = 0; i < 3; i += 1) {
+          const step = (f + i) % 2 === 0 ? 0 : -1;
+          const lx = sx + dir * (7 + i * 3);
+          const ly = by + i;
+          px(ctx, lx - 1, ly - 1, 3, 2, C.ink);
+          px(ctx, lx + dir * 2 - 1, ly + 1, 3, Math.max(3, y - ly - 1 + step), C.ink);
+          px(ctx, lx + dir * 2, ly + 1, 1, Math.max(2, y - ly - 2 + step), flash ? C.white : C.crabDark);
+        }
+      }
+      const pinch = isAtk && f % 2 === 0 ? 1 : 0;
+      for (const dir of [-1, 1]) {
+        const ax = sx + dir * 8;
+        const ay = by - 5 - (isAtk ? 1 : 0);
+        px(ctx, ax - 1, ay + 1, 3, 5, C.ink);
+        px(ctx, ax, ay + 2, 1, 4, flash ? C.white : C.crabMid);
+        const cxClaw = ax + dir;
+        px(ctx, cxClaw - 3, ay - 5, 7, 7, C.ink);
+        px(ctx, cxClaw - 2, ay - 4, 5, 5, flash ? C.white : C.crabClaw);
+        px(ctx, cxClaw - 2, ay - 2, 5, 3, flash ? C.white : C.crabMid);
+        px(ctx, cxClaw - 1, ay - 5, 3 - pinch, 3, "#15496e");
+      }
+      px(ctx, sx - 8, by - 4, 16, 8, C.ink);
+      px(ctx, sx - 6, by - 5, 12, 10, C.ink);
+      px(ctx, sx - 7, by - 3, 14, 6, flash ? C.white : C.crabMid);
+      px(ctx, sx - 5, by - 4, 10, 8, flash ? C.white : C.crabMid);
+      if (!flash) {
+        px(ctx, sx - 5, by - 4, 9, 2, C.crabHi);
+        px(ctx, sx - 6, by + 2, 12, 2, C.crabDark);
+      }
+      px(ctx, sx - 4, by - 1, 2, 2, C.ink);
+      px(ctx, sx + 2, by - 1, 2, 2, C.ink);
+      px(ctx, sx - 4, by - 1, 1, 1, C.white);
+      px(ctx, sx + 2, by - 1, 1, 1, C.white);
+      break;
+    }
+
+    case "glow_jelly": {
+      const pulse = Math.sin(time * 4.5 + enemy.homeX);
+      const oy = Math.round(sy) - 9;
+      const stretch = pulse > 0.2 ? 1 : 0;
+      for (const tx of [-4, 0, 4]) {
+        for (let seg = 0; seg < 10; seg += 2) {
+          const sway = Math.round(Math.sin(time * 5 + tx + seg * 0.5) * 1.5);
+          px(ctx, sx + tx + sway, oy + 2 + seg, 1, 2, seg % 4 === 0 ? C.jellyCore : C.jellyMid);
+        }
+      }
+      px(ctx, sx - 7 - stretch, oy - 7, 14 + stretch * 2, 9, C.ink);
+      px(ctx, sx - 6 - stretch, oy - 6, 12 + stretch * 2, 7, flash ? C.white : C.jellyMid);
+      px(ctx, sx - 5, oy - 6, 10, 4, C.jellyCore);
+      px(ctx, sx - 3, oy - 5, 5, 2, C.jellyHi);
+      blooms.push({
+        x: sx,
+        y: oy - 2,
+        r: 18,
+        inner: "rgba(100, 240, 255, 0.48)",
+        outer: "rgba(100, 240, 255, 0)",
+      });
+      break;
+    }
+
+    case "puffer_mine": {
+      const puffed = enemy.state === "puffed" || isAtk;
+      const oy = Math.round(sy) - 10;
+      const r = puffed ? 9 : 6;
+      if (puffed) {
+        // Extra-spiky 16-spine radial ring!
+        for (let i = 0; i < 16; i += 1) {
+          const a = (i * Math.PI) / 8;
+          const len = i % 2 === 0 ? 4 : 3;
+          const spx = sx + Math.round(Math.cos(a) * (r + len));
+          const spy = oy + Math.round(Math.sin(a) * (r + len));
+          const bx = sx + Math.round(Math.cos(a) * (r + 1));
+          const by = oy + Math.round(Math.sin(a) * (r + 1));
+          px(ctx, bx - 1, by - 1, 3, 3, C.ink);
+          px(ctx, spx - 1, spy - 1, 3, 3, C.ink);
+          px(ctx, bx, by, 1, 1, C.pufferHi);
+          px(ctx, spx, spy, 1, 1, C.goldHi);
+        }
+      }
+      px(ctx, sx - r - 1, oy - r, (r + 1) * 2, r * 2, C.ink);
+      px(ctx, sx - r, oy - r - 1, r * 2, (r + 1) * 2, C.ink);
+      px(ctx, sx - r, oy - r + 1, r * 2, (r - 1) * 2, flash ? C.white : C.pufferMid);
+      px(ctx, sx - r + 1, oy - r, (r - 1) * 2, r * 2, flash ? C.white : C.pufferMid);
+      if (!flash) {
+        px(ctx, sx - r + 2, oy - r + 1, r, 3, C.pufferHi);
+        px(ctx, sx - r + 2, oy + r - 3, r * 2 - 4, 2, C.pufferDark);
+      }
+      if (puffed) {
+        // Additional bristling body spikes across the puffed belly!
+        for (const [dx, dy] of [[-6, -5], [5, -5], [-7, 2], [6, 2], [-3, 5], [3, 5], [0, -6]]) {
+          px(ctx, sx + dx - 1, oy + dy, 3, 2, C.ink);
+          px(ctx, sx + dx, oy + dy, 1, 1, C.goldHi);
+        }
+      }
+      px(ctx, sx - 4, oy - 2, 3, 3, C.ink);
+      px(ctx, sx - 3, oy - 1, 1, 1, C.white);
+      px(ctx, sx + 1, oy - 2, 3, 3, C.ink);
+      px(ctx, sx + 2, oy - 1, 1, 1, C.white);
+      px(ctx, sx - 1, oy + 2, 2, 1, C.ink);
+      break;
+    }
+
+    case "zap_barnacle": {
+      drawZapTheBarnacle(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
+    case "gulper": {
+      drawGulper(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
     default:
       break;
   }
 
   ctx.restore();
+}
+
+function drawZapTheBarnacle(ctx, enemy, sx, sy, time, flash, blooms) {
+  const y = Math.round(sy);
+  const zap = enemy.state === "zap";
+  const defeated = enemy.defeated || enemy.dying || enemy.state === "defeated";
+
+  if (defeated) {
+    // Cracked dormant barnacles on seafloor so Pip swims cleanly right past!
+    px(ctx, sx - 22, y - 5, 44, 5, C.ink);
+    px(ctx, sx - 21, y - 4, 42, 3, C.barnacleBase);
+    for (const ox of [-16, -8, 0, 8, 16]) {
+      px(ctx, sx + ox - 3, y - 9, 6, 6, C.ink);
+      px(ctx, sx + ox - 2, y - 8, 4, 4, C.barnacleMid);
+      px(ctx, sx + ox - 1, y - 7, 2, 1, C.ink);
+    }
+    return;
+  }
+
+  px(ctx, sx - 23, y - 5, 46, 5, C.ink);
+  px(ctx, sx - 22, y - 4, 44, 3, C.barnacleBase);
+  px(ctx, sx - 20, y - 4, 40, 1, C.barnacleMid);
+
+  const stalks = [
+    { ox: -18, h: 24, ph: 0.0 },
+    { ox: -13, h: 29, ph: 0.9 },
+    { ox: -8, h: 22, ph: 1.8 },
+    { ox: -3, h: 31, ph: 2.6 },
+    { ox: 3, h: 26, ph: 0.5 },
+    { ox: 8, h: 30, ph: 1.4 },
+    { ox: 13, h: 23, ph: 2.2 },
+    { ox: 18, h: 27, ph: 3.1 },
+  ];
+  const tips = [];
+  stalks.forEach((st, idx) => {
+    let tipX = sx + st.ox;
+    let tipY = y - 4 - st.h;
+    for (let seg = 0; seg < st.h; seg += 2) {
+      const t = seg / st.h;
+      const sway = Math.round(Math.sin(time * (zap ? 8 : 3.2) + st.ph + seg * 0.22) * 2.5 * t);
+      const tx = sx + st.ox + sway;
+      const ty = y - 5 - seg;
+      px(ctx, tx - 2, ty, 5, 3, C.ink);
+      px(ctx, tx - 1, ty, 3, 2, flash ? C.white : idx % 2 === 0 ? C.barnacleMid : C.barnacleBase);
+      px(ctx, tx - 1, ty, 1, 2, C.barnacleHi);
+      if (seg >= st.h - 2) {
+        tipX = tx;
+        tipY = ty;
+      }
+    }
+    px(ctx, tipX - 3, tipY - 3, 7, 4, C.ink);
+    px(ctx, tipX - 2, tipY - 6, 5, 4, C.ink);
+    px(ctx, tipX - 1, tipY - 9, 3, 4, C.ink);
+    px(ctx, tipX - 2, tipY - 2, 5, 2, flash ? C.white : C.spireDark);
+    px(ctx, tipX - 1, tipY - 5, 3, 4, zap ? C.zapCyan : C.spireTip);
+    px(ctx, tipX, tipY - 8, 1, 4, zap ? C.white : C.zapCyan);
+    tips.push({ x: tipX, y: tipY - 7 });
+  });
+
+  const boltStep = Math.floor(time * 14);
+  for (let i = 0; i < tips.length - 1; i += 1) {
+    if (zap || (i + boltStep) % 3 === 0) {
+      const a = tips[i];
+      const b = tips[i + 1];
+      const mx = Math.round((a.x + b.x) / 2);
+      const my = Math.round((a.y + b.y) / 2) + ((boltStep + i) % 2 === 0 ? -2 : 2);
+      px(ctx, a.x, a.y, Math.max(1, mx - a.x), 1, C.zapCyan);
+      px(ctx, mx, my, Math.max(1, b.x - mx), 1, C.zapGold);
+      px(ctx, mx, Math.min(a.y, my), 1, Math.abs(my - a.y) + 1, C.white);
+    }
+  }
+  if (zap) {
+    for (const t of [tips[1], tips[3], tips[5]]) {
+      const zig = boltStep % 2 === 0 ? -1 : 1;
+      px(ctx, t.x - 1, t.y - 16, 3, 16, C.zapCyan);
+      px(ctx, t.x + zig, t.y - 16, 1, 16, C.white);
+      blooms.push({
+        x: t.x,
+        y: t.y - 6,
+        r: 24,
+        inner: "rgba(110, 245, 255, 0.7)",
+        outer: "rgba(110, 245, 255, 0)",
+      });
+    }
+  } else {
+    blooms.push({
+      x: sx,
+      y: y - 32,
+      r: 28,
+      inner: "rgba(110, 245, 255, 0.34)",
+      outer: "rgba(110, 245, 255, 0)",
+    });
+  }
+}
+
+function drawGulper(ctx, boss, sx, sy, time, flash, blooms) {
+  const f = Math.floor(time * 8) % 4;
+  const ox = Math.round(sx);
+  const oy = Math.round(sy) - 17;
+  const vortex = boss.state === "vortex";
+  const defeated = boss.defeated || boss.dying;
+
+  if (defeated) {
+    const slumpY = Math.round(sy) - 11;
+    px(ctx, ox - 20, slumpY - 10, 40, 21, C.ink);
+    px(ctx, ox - 19, slumpY - 9, 38, 19, C.gulperMid);
+    px(ctx, ox - 18, slumpY - 9, 36, 4, C.gulperHi);
+    px(ctx, ox - 18, slumpY + 5, 36, 4, C.gulperDark);
+    px(ctx, ox - 21, slumpY - 8, 8, 16, C.ink);
+    px(ctx, ox - 19, slumpY - 6, 5, 12, C.gulperThroat);
+    px(ctx, ox - 9, slumpY - 5, 4, 4, C.ink);
+    px(ctx, ox - 8, slumpY - 4, 2, 2, C.white);
+    px(ctx, ox - 8, slumpY - 4, 1, 1, C.ink);
+    for (let i = 0; i < 3; i += 1) {
+      const by = slumpY - 12 - Math.round((time * 8 + i * 7) % 14);
+      px(ctx, ox - 10 + i * 11, by, 2, 2, C.bubble);
+    }
+    return;
+  }
+
+  drawFlipped(ctx, ox, -boss.facing, () => {
+    px(ctx, -12, oy - 17, 36, 34, C.ink);
+    px(ctx, -14, oy - 15, 39, 30, C.ink);
+    px(ctx, -11, oy - 16, 34, 32, flash ? C.white : C.gulperMid);
+    px(ctx, -13, oy - 14, 37, 28, flash ? C.white : C.gulperMid);
+    if (!flash) {
+      px(ctx, -10, oy - 16, 31, 5, C.gulperHi);
+      px(ctx, -8, oy - 15, 22, 2, C.gulperRim);
+      px(ctx, -11, oy + 10, 33, 6, C.gulperDark);
+    }
+    const gillPulse = vortex && f % 2 === 0 ? 1 : 0;
+    for (const gx of [4, 10, 16]) {
+      px(ctx, gx, oy - 7, 2 + gillPulse, 15, C.ink);
+      px(ctx, gx + 1, oy - 6, 1, 13, C.gulperDark);
+    }
+    px(ctx, -5, oy - 12, 5, 5, C.ink);
+    px(ctx, -4, oy - 11, 3, 3, C.white);
+    px(ctx, -4, oy - 10, 2, 2, C.ink);
+    px(ctx, -3, oy - 11, 1, 1, "#ff6b81");
+
+    const mx = -15;
+    const rOuter = vortex ? 15 + (f % 2) : 14;
+    px(ctx, mx - 8, oy - rOuter, 16, rOuter * 2, C.ink);
+    px(ctx, mx - 10, oy - rOuter + 3, 20, (rOuter - 3) * 2, C.ink);
+    px(ctx, mx - 7, oy - rOuter + 1, 14, rOuter * 2 - 2, C.gulperGum);
+    px(ctx, mx - 9, oy - rOuter + 4, 18, (rOuter - 4) * 2, C.gulperGum);
+    px(ctx, mx - 7, oy - rOuter + 3, 14, rOuter * 2 - 6, C.gulperThroat);
+    px(ctx, mx - 5, oy - rOuter + 6, 10, rOuter * 2 - 12, "#0a020a");
+
+    const toothRot = vortex ? time * 1.4 : 0;
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i * Math.PI * 2) / 12 + toothRot;
+      const x1 = mx + Math.cos(a) * 8.5;
+      const y1 = oy + Math.sin(a) * (rOuter - 1.5);
+      const x2 = mx + Math.cos(a) * 4.2;
+      const y2 = oy + Math.sin(a) * (rOuter - 6.8);
+      px(ctx, x1 - 1, y1 - 1, 2, 2, C.boneShade);
+      px(ctx, (x1 + x2) / 2 - 0.5, (y1 + y2) / 2 - 0.5, 2, 2, C.white);
+      px(ctx, x2, y2, 1, 1, C.white);
+    }
+
+    if (vortex) {
+      for (let i = 0; i < 4; i += 1) {
+        const p = (time * 1.6 + i * 0.25) % 1;
+        const dist = 26 * (1 - p);
+        const sxLine = mx - 8 - dist;
+        const syLine = oy + Math.round((i - 1.5) * 6 * (1 - p * 0.7));
+        px(ctx, sxLine, syLine, 4, 1, C.bubble);
+        px(ctx, sxLine + 1, syLine, 2, 1, C.white);
+      }
+    }
+  });
+
+  blooms.push({
+    x: ox + boss.facing * 15,
+    y: oy,
+    r: vortex ? 30 : 22,
+    inner: vortex ? "rgba(110, 230, 255, 0.45)" : "rgba(160, 80, 145, 0.28)",
+    outer: "rgba(110, 230, 255, 0)",
+  });
 }
 
 function drawKingAcidSpitter(ctx, enemy, sx, sy, time, flash, blooms) {
@@ -1646,8 +2216,52 @@ export function drawSpringShroom(ctx, sx, sy, bounceTimer, style = "red", blooms
   px(ctx, sx + 2, sy - 10 + squash, 3, 2, C.white);
 }
 
-export function drawChest(ctx, sx, sy, opened, blooms) {
+export function drawChest(ctx, sx, sy, opened, blooms, style = "wood") {
   const y = Math.round(sy);
+  if (style === "clam") {
+    // Sunken Giant Clam Chest: scalloped lilac-aqua shell with glowing pearl inside!
+    if (opened) {
+      // Wide-open upper hinged shell
+      px(ctx, sx - 8, y - 16, 17, 7, C.ink);
+      px(ctx, sx - 7, y - 15, 15, 5, C.clamShell);
+      px(ctx, sx - 6, y - 15, 13, 2, C.clamHi);
+      px(ctx, sx - 4, y - 14, 1, 4, C.clamShade);
+      px(ctx, sx, y - 14, 1, 4, C.clamShade);
+      px(ctx, sx + 4, y - 14, 1, 4, C.clamShade);
+      // Lower shell cradle + glowing pearl
+      px(ctx, sx - 8, y - 9, 17, 9, C.ink);
+      px(ctx, sx - 7, y - 8, 15, 3, "#36254a");
+      px(ctx, sx - 3, y - 9, 6, 5, C.ink);
+      px(ctx, sx - 2, y - 8, 4, 3, C.clamPearl);
+      px(ctx, sx - 1, y - 8, 2, 1, C.white);
+      px(ctx, sx - 7, y - 5, 15, 4, C.clamShell);
+      px(ctx, sx - 6, y - 4, 13, 2, C.clamShade);
+    } else {
+      // Closed plump scalloped Sunken Clam (17w x 12h)
+      px(ctx, sx - 6, y - 12, 13, 1, C.ink);
+      px(ctx, sx - 8, y - 11, 17, 11, C.ink);
+      px(ctx, sx - 6, y - 11, 13, 3, C.clamHi);
+      px(ctx, sx - 7, y - 8, 15, 4, C.clamShell);
+      px(ctx, sx - 7, y - 4, 15, 3, C.clamShade);
+      // Scallop ridges & peeking pearl glint
+      px(ctx, sx - 4, y - 10, 1, 8, C.ink);
+      px(ctx, sx, y - 10, 1, 8, C.ink);
+      px(ctx, sx + 4, y - 10, 1, 8, C.ink);
+      px(ctx, sx - 7, y - 5, 15, 1, C.ink);
+      px(ctx, sx - 2, y - 6, 5, 2, C.clamPearl);
+      if (blooms) {
+        blooms.push({
+          x: sx,
+          y: y - 6,
+          r: 18,
+          inner: "rgba(185, 245, 255, 0.44)",
+          outer: "rgba(185, 245, 255, 0)",
+        });
+      }
+    }
+    return;
+  }
+
   if (opened) {
     // Open domed lid tilted back (17w x 16h total)
     px(ctx, sx - 7, y - 16, 15, 7, C.ink);
@@ -1700,12 +2314,54 @@ export function drawChest(ctx, sx, sy, opened, blooms) {
     px(ctx, sx - 1, y - 9, 3, 1, C.goldHi);
     px(ctx, sx, y - 7, 1, 2, C.ink);
 
+    if (blooms) {
+      blooms.push({
+        x: sx,
+        y: y - 7,
+        r: 18,
+        inner: "rgba(255, 235, 130, 0.38)",
+        outer: "rgba(255, 235, 130, 0)",
+      });
+    }
+  }
+}
+
+export function drawBubbleVent(ctx, sx, sy, time, blooms, height = 74) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  // Coral chimney nozzle seated on the seafloor
+  px(ctx, x - 7, y - 6, 14, 6, C.ink);
+  px(ctx, x - 6, y - 5, 12, 5, C.ventRock);
+  px(ctx, x - 5, y - 5, 5, 2, C.ventHi);
+  px(ctx, x - 4, y - 6, 8, 2, C.ink);
+  px(ctx, x - 3, y - 5, 6, 2, C.bubbleEdge);
+  px(ctx, x - 2, y - 5, 4, 1, C.bubbleCore);
+
+  // Shimmering rising bubble current column!
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  px(ctx, x - 6, y - height, 12, height - 5, C.bubbleEdge);
+  ctx.restore();
+
+  const count = Math.max(4, Math.floor(height / 14));
+  for (let i = 0; i < count; i += 1) {
+    const prog = ((time * 1.15 + i / count) % 1);
+    const by = Math.round(y - 7 - prog * (height - 8));
+    const sway = Math.round(Math.sin(time * 5 + i * 2.1) * 3.5);
+    const bx = x + sway;
+    const size = i % 2 === 0 ? 4 : 3;
+    px(ctx, bx - 1, by - 1, size, size, C.bubbleEdge);
+    px(ctx, bx, by, size - 2, size - 2, C.bubbleCore);
+    px(ctx, bx, by, 1, 1, C.white);
+  }
+
+  if (blooms) {
     blooms.push({
-      x: sx,
-      y: y - 7,
-      r: 18,
-      inner: "rgba(255, 235, 130, 0.38)",
-      outer: "rgba(255, 235, 130, 0)",
+      x,
+      y: y - 10,
+      r: 22,
+      inner: "rgba(130, 240, 255, 0.36)",
+      outer: "rgba(130, 240, 255, 0)",
     });
   }
 }
@@ -1761,7 +2417,7 @@ export function drawStagePortal(ctx, sx, sy, unlocked, time, blooms) {
       outer: "rgba(95, 235, 255, 0)",
     });
   } else {
-    // Locked rune shimmer until Grassland Boss is defeated
+    // Locked rune shimmer until Stage Boss is defeated
     px(ctx, sx - 4, y - 15, 8, 2, "#63768c");
     px(ctx, sx - 4, y - 10, 8, 2, "#63768c");
     px(ctx, sx - 1, y - 13, 2, 4, "#ff7aa2");
@@ -1842,6 +2498,22 @@ export function drawProjectile(ctx, proj, sx, sy, blooms) {
       inner: "rgba(220, 248, 255, 0.65)",
       outer: "rgba(220, 248, 255, 0)",
     });
+  } else if (proj.kind === "zap") {
+    // Crackling yellow-cyan electric orb fired by Zap the Barnacle!
+    const zig = Math.floor((proj.life || 0) * 18) % 2;
+    px(ctx, x - 3, y - 3, 7, 7, C.ink);
+    px(ctx, x - 2, y - 2, 5, 5, C.zapBolt);
+    px(ctx, x - 1, y - 1, 3, 3, C.zapArc);
+    px(ctx, x - 4 + zig, y - 1, 2, 1, C.zapBolt);
+    px(ctx, x + 3 - zig, y + 1, 2, 1, C.zapArc);
+    px(ctx, x, y, 1, 1, C.white);
+    blooms.push({
+      x,
+      y,
+      r: 20,
+      inner: "rgba(120, 245, 255, 0.72)",
+      outer: "rgba(255, 235, 90, 0)",
+    });
   }
 }
 
@@ -1877,6 +2549,25 @@ export function drawSceneryProp(ctx, prop, sx, sy) {
     px(ctx, sx - 5, y - 12, 11, 5, C.wood);
     px(ctx, sx - 4, y - 11, 9, 3, C.woodHi);
     px(ctx, sx + 3, y - 10, 2, 1, C.ink);
+  } else if (prop.kind === "kelp") {
+    // Swaying ribbon sea-kelp frond anchored to seafloor
+    const h = prop.variant === 1 ? 26 : 18;
+    for (let i = 0; i < h; i += 3) {
+      const sw = ((i / 3) % 2 === 0) ? 0 : 1;
+      px(ctx, sx - 1 + sw, y - i - 3, 3, 3, i > h - 6 ? "#42d99b" : "#1f9975");
+      if (i % 6 === 0) px(ctx, sx + 2 + sw, y - i - 2, 2, 2, "#2cb588");
+    }
+  } else if (prop.kind === "coral_fan") {
+    // Vibrant reef coral fan cluster
+    const col = prop.variant === 1 ? "#ff7d9e" : "#ff9b5e";
+    const hi = prop.variant === 1 ? "#ffc4d6" : "#ffd6a8";
+    px(ctx, sx - 1, y - 5, 2, 5, "#87324e");
+    px(ctx, sx - 5, y - 9, 3, 5, col);
+    px(ctx, sx - 2, y - 11, 4, 7, col);
+    px(ctx, sx + 2, y - 8, 3, 4, col);
+    px(ctx, sx - 4, y - 9, 2, 2, hi);
+    px(ctx, sx - 1, y - 11, 2, 2, hi);
+    px(ctx, sx + 2, y - 8, 2, 1, hi);
   }
 }
 
@@ -1887,6 +2578,33 @@ export function drawTempleBackdrop(ctx, zone, camX, camY, time, blooms) {
   const sy = Math.round(zone.y - camY);
   const w = zone.w;
   const h = zone.h;
+
+  if (zone.style === "ocean") {
+    // Deep sunken coral sanctuary backdrop for Zap the Barnacle!
+    px(ctx, sx + 6, sy + 6, w - 12, h - 12, "#0b2a42");
+    px(ctx, sx + 12, sy + 12, w - 24, h - 24, "#103957");
+    // Carved sunken reef arches & softly pulsing sea-crystals
+    ctx.fillStyle = "#082033";
+    for (let col = 24; col < w - 24; col += 34) {
+      ctx.fillRect(sx + col, sy + 14, 6, h - 26);
+    }
+    const pulse = 0.72 + Math.sin(time * 3.2) * 0.22;
+    for (const cxOff of [42, w - 42]) {
+      const lx = sx + cxOff;
+      const ly = sy + 28;
+      px(ctx, lx - 2, ly - 4, 5, 8, C.ink);
+      px(ctx, lx - 1, ly - 3, 3, 6, C.zapArc);
+      px(ctx, lx, ly - 2, 1, 3, C.white);
+      blooms.push({
+        x: lx,
+        y: ly,
+        r: 32,
+        inner: `rgba(110, 240, 255, ${0.42 * pulse})`,
+        outer: "rgba(110, 240, 255, 0)",
+      });
+    }
+    return;
+  }
 
   if (zone.style === "wood") {
     // Cozy shadowed timber/log fort interior for Stage 2's King Acid Spitter Miniboss!
@@ -1977,7 +2695,27 @@ export function drawSolidBlock(ctx, block, sx, sy) {
   const w = Math.round(block.w);
   const h = Math.round(block.h);
 
-  if (block.style === "temple_brick") {
+  if (block.style === "coral_rock") {
+    // Deep oceanic coral-limestone reef cave rock with bright aqua crust & organic pockets!
+    px(ctx, x, y, w, h, "#1e4b63");
+    px(ctx, x, y, w, 2, "#3a89a8");
+    px(ctx, x, y + h - 2, w, 2, "#112e42");
+    // Subtle organic reef limestone texture
+    ctx.fillStyle = "#153a50";
+    for (let py = 4; py < h - 3; py += 8) {
+      const off = (py % 16 === 4) ? 3 : 9;
+      for (let px2 = off; px2 < w - 4; px2 += 14) {
+        ctx.fillRect(x + px2, y + py, 4, 2);
+      }
+    }
+    // Occasional tiny pink/teal coral crust accents along top rim
+    for (let cx = 6; cx < w - 8; cx += 28) {
+      px(ctx, x + cx, y, 5, 2, (cx % 56 === 6) ? "#59d4c0" : "#e87898");
+    }
+    ctx.strokeStyle = "#0a1c2b";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  } else if (block.style === "temple_brick") {
     px(ctx, x, y, w, h, "#6b7380");
     // Sunlit top rim + mossy highlights
     px(ctx, x, y, w, 2, "#9ca6b5");
@@ -2111,26 +2849,30 @@ export function drawGhostBlock(ctx, gb, sx, sy, time, blooms) {
   const h = Math.round(gb.h);
   const pulse = 0.42 + Math.sin(time * 3.8) * 0.14;
 
-  // Distinct partly see-through shimmering grass/spirit block!
+  // Distinct partly see-through shimmering spirit/coral block!
   ctx.save();
   ctx.globalAlpha = pulse;
-  px(ctx, x, y, w, 3, "#7cf5cb");
-  px(ctx, x, y + 3, w, h - 3, "#4e8a7d");
+  px(ctx, x, y, w, Math.min(3, h), "#7cf5cb");
+  if (h > 3) px(ctx, x, y + 3, w, h - 3, "#4e8a7d");
   // Subtle translucent checker gaps so players notice it's see-through!
   ctx.fillStyle = "#d9fff4";
-  for (let i = 2; i < w - 2; i += 4) {
-    ctx.fillRect(x + i, y + 1, 2, 1);
-    ctx.fillRect(x + i + 1, y + 4, 1, 2);
+  for (let gy = 1; gy < h - 1; gy += 6) {
+    for (let i = 2; i < w - 2; i += 4) {
+      ctx.fillRect(x + i, y + gy, 2, 1);
+      if (gy + 3 < h) ctx.fillRect(x + i + 1, y + gy + 3, 1, 2);
+    }
   }
   ctx.restore();
 
-  blooms.push({
-    x: x + w / 2,
-    y: y + 3,
-    r: 16,
-    inner: "rgba(124, 245, 203, 0.34)",
-    outer: "rgba(124, 245, 203, 0)",
-  });
+  if (blooms) {
+    blooms.push({
+      x: x + w / 2,
+      y: y + Math.min(h / 2, 12),
+      r: 18,
+      inner: "rgba(124, 245, 203, 0.34)",
+      outer: "rgba(124, 245, 203, 0)",
+    });
+  }
 }
 
 export function drawOneWayWall(ctx, wall, sx, sy, time, blooms) {
@@ -2167,32 +2909,72 @@ export function drawTempleDoor(ctx, door, sx, sy, time, blooms) {
   const x = Math.round(sx);
   const y = Math.round(sy);
   const isWood = door.style === "wood";
-  px(ctx, x, y, door.w, drawH, isWood ? "#472916" : "#4f4a45");
-  px(ctx, x + 1, y + 1, door.w - 2, Math.max(0, drawH - 2), isWood ? "#7d4a28" : "#7a6f64");
-  px(ctx, x + 3, y + 2, door.w - 6, Math.max(0, drawH - 4), isWood ? "#5c341b" : "#595048");
-  // Glowing golden lock seal in center while closed
+  const isCoral = door.style === "coral";
+  const outer = isCoral ? "#153d54" : isWood ? "#472916" : "#4f4a45";
+  const mid = isCoral ? "#286e8c" : isWood ? "#7d4a28" : "#7a6f64";
+  const inner = isCoral ? "#1b506b" : isWood ? "#5c341b" : "#595048";
+
+  px(ctx, x, y, door.w, drawH, outer);
+  px(ctx, x + 1, y + 1, door.w - 2, Math.max(0, drawH - 2), mid);
+  px(ctx, x + 3, y + 2, door.w - 6, Math.max(0, drawH - 4), inner);
+  if (isCoral && drawH > 8) {
+    // Sea-iron horizontal lock bars
+    for (let by = y + 4; by < y + drawH - 3; by += 6) {
+      px(ctx, x + 2, by, door.w - 4, 1, "#62d4e8");
+    }
+  }
+  // Glowing golden/cyan lock seal in center while closed
   if (!door.open && drawH > 12) {
     const cy = y + Math.floor(drawH / 2) - 2;
-    px(ctx, x + 5, cy, 6, 5, C.ink);
-    px(ctx, x + 6, cy + 1, 4, 3, C.gold);
-    blooms.push({
-      x: x + door.w / 2,
-      y: cy + 2,
-      r: 14,
-      inner: "rgba(255, 215, 100, 0.42)",
-      outer: "rgba(255, 215, 100, 0)",
-    });
+    const lx = x + Math.max(1, Math.floor((door.w - 6) / 2));
+    px(ctx, lx, cy, Math.min(6, door.w - 2), 5, C.ink);
+    px(ctx, lx + 1, cy + 1, Math.max(2, Math.min(4, door.w - 4)), 3, isCoral ? C.zapArc : C.gold);
+    if (blooms) {
+      blooms.push({
+        x: x + door.w / 2,
+        y: cy + 2,
+        r: 14,
+        inner: isCoral ? "rgba(110, 240, 255, 0.5)" : "rgba(255, 215, 100, 0.42)",
+        outer: "rgba(255, 215, 100, 0)",
+      });
+    }
   }
   ctx.strokeStyle = C.ink;
   ctx.lineWidth = 1;
   ctx.strokeRect(x + 0.5, y + 0.5, door.w - 1, drawH - 1);
 }
 
-export function drawSpikes(ctx, sp, sx, sy) {
+export function drawSpikes(ctx, sp, sx, sy, time = 0, blooms = null) {
   const x = Math.round(sx);
   const y = Math.round(sy);
   const toothW = 6;
   const count = Math.max(1, Math.floor(sp.w / toothW));
+  const isGhost = Boolean(sp.ghost);
+
+  if (isGhost) {
+    // Translucent shimmering cyan-mint Ghost Spikes (harmless illusion matching sketch!)
+    ctx.save();
+    ctx.globalAlpha = 0.46 + Math.sin(time * 4.2) * 0.16;
+    for (let i = 0; i < count; i += 1) {
+      const tx = x + i * toothW;
+      px(ctx, tx, y - 2, 6, 2, "#2a7570");
+      px(ctx, tx + 1, y - 4, 4, 2, "#4ec4b5");
+      px(ctx, tx + 2, y - 6, 2, 2, "#8cf7e6");
+      px(ctx, tx + 2, y - 5, 1, 1, "#e8fffb");
+    }
+    ctx.restore();
+    if (blooms) {
+      blooms.push({
+        x: x + sp.w / 2,
+        y: y - 3,
+        r: 14,
+        inner: "rgba(124, 245, 203, 0.28)",
+        outer: "rgba(124, 245, 203, 0)",
+      });
+    }
+    return;
+  }
+
   for (let i = 0; i < count; i += 1) {
     const tx = x + i * toothW;
     // Crisp metallic-stone pixel spike tooth
@@ -2204,4 +2986,5 @@ export function drawSpikes(ctx, sp, sx, sy) {
     px(ctx, tx + 2, y - 5, 1, 1, C.white);
   }
 }
+
 

@@ -378,7 +378,13 @@ class SquirrelQuestApp {
     const stageData = generateStage(this.questState.stage, this.questState.runSeed);
     this.questState.location = stageData.name;
     this.music.setSilent(false);
-    this.music.setTheme(stageData.theme === "forest" ? "forest" : "grassland");
+    const exploreTheme =
+      stageData.theme === "ocean"
+        ? "ocean"
+        : stageData.theme === "forest"
+          ? "forest"
+          : "grassland";
+    this.music.setTheme(exploreTheme);
     this.gameScene.loadStage(this.questState, stageData);
     this._syncAudioUi();
     this._syncTouchUi();
@@ -459,8 +465,13 @@ class SquirrelQuestApp {
     this.dom.hudTrailBoss.style.left = `${Math.round(info.bossPos * 100)}%`;
     this.dom.hudTrailBoss.classList.toggle("hud-trail-marker--done", info.bossDefeated);
 
-    // Bow cooldown indicator
-    this.dom.bowCdOverlay.style.width = `${Math.round(info.bowCooldownPct * 100)}%`;
+    // Bow cooldown indicator & underwater sword-only lock
+    const underwater = Boolean(info.underwater);
+    this.dom.btnActBow.classList.toggle("action-slot--disabled", underwater);
+    this.dom.btnActBow.title = underwater
+      ? "Bow cannot be fired underwater — use your Sword!"
+      : "Shoot Bow & Arrow (K or X)";
+    this.dom.bowCdOverlay.style.width = underwater ? "100%" : `${Math.round(info.bowCooldownPct * 100)}%`;
 
     // Boss / Miniboss banner & dynamic music theme switch
     if (info.activeBoss) {
@@ -479,7 +490,9 @@ class SquirrelQuestApp {
         this.music.setSilent(true);
       } else {
         this.music.setSilent(false);
-        const exploreTheme = this.gameScene.stage?.theme === "forest" ? "forest" : "grassland";
+        const curTheme = this.gameScene.stage?.theme;
+        const exploreTheme =
+          curTheme === "ocean" ? "ocean" : curTheme === "forest" ? "forest" : "grassland";
         const targetTheme =
           info.activeBoss && info.activeBoss.kind === "boss"
             ? "boss"
