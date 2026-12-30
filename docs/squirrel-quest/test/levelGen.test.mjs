@@ -546,3 +546,54 @@ test("Puffer Mine seeks Pip out, puffs up spiky when attacked, and unpuffs after
   assert.equal(puffer.state, "patrol");
   assert.equal(puffer.w, 16);
 });
+
+test("Gulper suction pulls Pip at an angle in front (or slightly above) and has zero effect behind or directly above", () => {
+  const stage = generateOceanStage(2026);
+  const gulper = stage.enemies.find((e) => e.id === "stage_boss");
+  assert.equal(gulper.type, "gulper");
+  gulper.active = true;
+  gulper.state = "suction";
+  gulper.stateTimer = 0;
+  gulper.facing = -1;
+  gulper.suctionDir = -1;
+  gulper.y = gulper.homeY - 8;
+
+  const sceneStub = {
+    stage,
+    time: 0,
+    hero: {
+      ...GrasslandGameScene.prototype._createHeroRuntime(),
+      x: gulper.x - 80,
+      y: gulper.y - 34, // in front AND slightly above Gulper's mouth!
+    },
+    _addPopup() {},
+    _getActiveSolids: GrasslandGameScene.prototype._getActiveSolids,
+    _isWaterPointClear: GrasslandGameScene.prototype._isWaterPointClear,
+  };
+
+  // 1. In front and slightly above: pulled diagonally toward Gulper (right AND down)!
+  const x0 = sceneStub.hero.x;
+  const y0 = sceneStub.hero.y;
+  GrasslandGameScene.prototype._updateGulper.call(sceneStub, gulper, 0.2, sceneStub.hero.x - gulper.x, Math.abs(sceneStub.hero.x - gulper.x), gulper.homeY);
+  assert.ok(sceneStub.hero.x > x0, "Expected horizontal pull toward Gulper");
+  assert.ok(sceneStub.hero.y > y0, "Expected downward angled pull toward Gulper's mouth");
+
+  // 2. Directly above Gulper's body (not in front of its mouth): ZERO effect!
+  sceneStub.hero.x = gulper.x;
+  sceneStub.hero.y = gulper.y - 44;
+  const aboveX = sceneStub.hero.x;
+  const aboveY = sceneStub.hero.y;
+  GrasslandGameScene.prototype._updateGulper.call(sceneStub, gulper, 0.2, 0, 0, gulper.homeY);
+  assert.equal(sceneStub.hero.x, aboveX, "Expected no horizontal push when directly above Gulper");
+  assert.equal(sceneStub.hero.y, aboveY, "Expected no vertical pull when directly above Gulper");
+
+  // 3. Behind Gulper: ZERO effect and Gulper does not flip mid-suction!
+  sceneStub.hero.x = gulper.x + 56;
+  sceneStub.hero.y = gulper.y - 10;
+  const behindX = sceneStub.hero.x;
+  const behindY = sceneStub.hero.y;
+  GrasslandGameScene.prototype._updateGulper.call(sceneStub, gulper, 0.2, 56, 56, gulper.homeY);
+  assert.equal(gulper.facing, -1, "Gulper should stay facing its locked suction direction");
+  assert.equal(sceneStub.hero.x, behindX, "Expected zero suction behind Gulper");
+  assert.equal(sceneStub.hero.y, behindY, "Expected zero vertical suction behind Gulper");
+});

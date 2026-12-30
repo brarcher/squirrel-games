@@ -1387,7 +1387,6 @@ export class GrasslandGameScene {
 
   _updateGulper(boss, dt, distToHero, absDist, arenaFloorY) {
     boss.stateTimer += dt;
-    boss.facing = distToHero < 0 ? -1 : 1;
     const baseY = arenaFloorY - 8 + Math.sin(this.time * 2.2) * 8;
     if (boss.state !== "loom" && boss.state !== "suction" && boss.state !== "charge") {
       boss.state = "loom";
@@ -1395,6 +1394,7 @@ export class GrasslandGameScene {
     }
 
     if (boss.state === "loom") {
+      boss.facing = distToHero < 0 ? -1 : 1;
       boss.y += (baseY - boss.y) * Math.min(1, dt * 4);
       const desiredX = this.hero.x + (distToHero < 0 ? 78 : -78);
       const clampedX = Math.max(boss.arenaMinX, Math.min(boss.arenaMaxX, desiredX));
@@ -1403,6 +1403,7 @@ export class GrasslandGameScene {
         boss.cycle = (boss.cycle || 0) + 1;
         if (boss.cycle % 2 === 1) {
           boss.state = "suction";
+          boss.suctionDir = boss.facing;
           this._addPopup(boss.x, boss.y - 46, "VORTEX SUCTION!", "#7ceeff");
         } else {
           boss.state = "charge";
@@ -1412,13 +1413,40 @@ export class GrasslandGameScene {
         boss.stateTimer = 0;
       }
     } else if (boss.state === "suction") {
-      // Giant jaws gape wide and pull Pip gently toward Gulper!
+      // Lock facing direction during suction so swimming behind Gulper escapes the vortex!
+      const dir = boss.suctionDir || boss.facing || -1;
+      boss.facing = dir;
       boss.y += (baseY - boss.y) * Math.min(1, dt * 3);
-      if (absDist < 190 && absDist > 22) {
-        const pullDir = Math.sign(boss.x - this.hero.x);
-        const nextHeroX = this.hero.x + pullDir * 34 * dt;
-        if (this._isWaterPointClear(nextHeroX, this.hero.y, this.hero.w / 2, this.hero.h)) {
-          this.hero.x = nextHeroX;
+
+      // Pull Pip along an angled 2D vector toward Gulper's gaping mouth ONLY when in front (directly or slightly above/below)
+      const mouthX = boss.x + dir * 16;
+      const mouthY = boss.y - 17;
+      const heroCx = this.hero.x;
+      const heroCy = this.hero.y - 8;
+      const forwardDist = (heroCx - mouthX) * dir;
+      const verticalAbove = mouthY - heroCy; // > 0 when Pip is above the mouth
+      const maxAbove = 34 + forwardDist * 0.3;
+      const maxBelow = 24 + forwardDist * 0.18;
+
+      if (
+        forwardDist > 4 &&
+        forwardDist < 185 &&
+        verticalAbove <= maxAbove &&
+        verticalAbove >= -maxBelow
+      ) {
+        const dx = mouthX - heroCx;
+        const dy = mouthY - heroCy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 6) {
+          const pullSpeed = 42;
+          const nextHeroX = this.hero.x + (dx / dist) * pullSpeed * dt;
+          const nextHeroY = this.hero.y + (dy / dist) * pullSpeed * dt;
+          if (this._isWaterPointClear(nextHeroX, this.hero.y, this.hero.w / 2, this.hero.h)) {
+            this.hero.x = nextHeroX;
+          }
+          if (this._isWaterPointClear(this.hero.x, nextHeroY, this.hero.w / 2, this.hero.h)) {
+            this.hero.y = nextHeroY;
+          }
         }
       }
       if (boss.stateTimer >= 1.85) {
@@ -1426,10 +1454,12 @@ export class GrasslandGameScene {
         boss.stateTimer = 0;
       }
     } else if (boss.state === "charge") {
+      const dir = boss.chargeDir || boss.facing || -1;
+      boss.facing = dir;
       const lungeSpeed = boss.speed * 2.05;
       boss.x = Math.max(
         boss.arenaMinX,
-        Math.min(boss.arenaMaxX, boss.x + (boss.chargeDir || boss.facing) * lungeSpeed * dt),
+        Math.min(boss.arenaMaxX, boss.x + dir * lungeSpeed * dt),
       );
       const targetY = Math.max(arenaFloorY - 96, Math.min(arenaFloorY, this.hero.y));
       boss.y += Math.sign(targetY - boss.y) * Math.min(Math.abs(targetY - boss.y), 38 * dt);
