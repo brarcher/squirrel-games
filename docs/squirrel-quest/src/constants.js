@@ -412,9 +412,9 @@ export const ENEMY_SPECS = {
     defense: 3,
     xp: 38,
     acorns: 6,
-    speed: 14,
-    w: 20,
-    h: 20,
+    speed: 24,
+    w: 16,
+    h: 16,
     kind: "swim_puffer",
   },
   zap_barnacle: {

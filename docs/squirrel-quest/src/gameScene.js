@@ -825,6 +825,18 @@ export class GrasslandGameScene {
       return;
     }
 
+    if (enemy.kind === "swim_puffer" && enemy.state === "puffed") {
+      // Spiky puffed-up Puffer Mine resists melee hits until it unpuffs!
+      enemy.hp = Math.max(0, enemy.hp - 1);
+      enemy.hurtTimer = 0.16;
+      this.sfx.playShieldClang();
+      this._addPopup(enemy.x, enemy.y - enemy.h - 4, "-1 (SPIKY!)", "#ffe07a");
+      if (enemy.hp <= 0) {
+        this._defeatEnemy(enemy);
+      }
+      return;
+    }
+
     const dmg = calculateDamage(rawAttack, enemy.defense);
     enemy.hp = Math.max(0, enemy.hp - dmg);
     enemy.hurtTimer = 0.2;
@@ -836,8 +848,20 @@ export class GrasslandGameScene {
       this._addPopup(enemy.x, enemy.y - 22, "MIMIC!", "#ffe082");
     }
 
+    if (enemy.kind === "swim_puffer" && enemy.hp > 0) {
+      // When attacked, Puffer Mine puffs up spiky for a few moments before unpuffing!
+      enemy.state = "puffed";
+      enemy.puffTimer = 2.4;
+      enemy.w = 24;
+      enemy.h = 24;
+      this._addPopup(enemy.x, enemy.y - 26, "PUFF!", "#ffe07a");
+    }
+
     if (!enemy.isBoss && !enemy.isMiniboss) {
-      enemy.x = Math.max(16, Math.min(this.stage.length - 20, enemy.x + knockbackX * 0.16));
+      const nextX = Math.max(16, Math.min(this.stage.length - 20, enemy.x + knockbackX * 0.16));
+      if (!this.stage.underwater || this._isWaterPointClear(nextX, enemy.y, enemy.w / 2, enemy.h)) {
+        enemy.x = nextX;
+      }
     }
 
     if (
@@ -1102,12 +1126,39 @@ export class GrasslandGameScene {
         }
       } else if (e.kind === "swim_puffer") {
         e.stateTimer += dt;
-        const ny = e.homeY + Math.sin(e.stateTimer * 2.2) * 5;
-        if (this._isWaterPointClear(e.x, ny, 8, 16)) e.y = ny;
-        const near = absDist < 54 && Math.abs(h.y - e.y) < 46;
-        e.state = near ? "puff" : "patrol";
-        e.w = near ? 22 : 16;
-        e.h = near ? 22 : 16;
+        if (e.state === "puffed") {
+          e.w = 24;
+          e.h = 24;
+          e.puffTimer = Math.max(0, (e.puffTimer || 0) - dt);
+          const bobY = e.y + Math.sin(e.stateTimer * 5) * 6 * dt;
+          if (this._isWaterPointClear(e.x, bobY, 10, 22)) e.y = bobY;
+          if (e.puffTimer <= 0) {
+            e.state = "patrol";
+            e.w = 16;
+            e.h = 16;
+          }
+        } else {
+          e.w = 16;
+          e.h = 16;
+          const dyHero = h.y - e.y;
+          const totalDist = Math.hypot(distToHero, dyHero);
+          if (totalDist < 165) {
+            // Actively seek Pip out through the water!
+            e.facing = distToHero < 0 ? -1 : 1;
+            const nx = e.x + (distToHero / Math.max(1, totalDist)) * e.speed * dt;
+            const ny = e.y + (dyHero / Math.max(1, totalDist)) * (e.speed * 0.85) * dt;
+            if (this._isWaterPointClear(nx, e.y, 8, 16)) e.x = nx;
+            if (this._isWaterPointClear(e.x, ny, 8, 16)) e.y = ny;
+          } else {
+            const tx = e.homeX + Math.sin(e.stateTimer * 1.1) * (e.patrolRange || 18);
+            const ty = e.homeY + Math.sin(e.stateTimer * 2.2) * 5;
+            e.facing = tx >= e.x ? 1 : -1;
+            if (this._isWaterPointClear(tx, ty, 8, 16)) {
+              e.x = tx;
+              e.y = ty;
+            }
+          }
+        }
       } else if (e.kind === "seafloor_crawler") {
         e.stateTimer += dt;
         if (!e.patrolDir) e.patrolDir = -1;

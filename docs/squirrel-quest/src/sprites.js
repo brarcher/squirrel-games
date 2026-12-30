@@ -1456,7 +1456,7 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
     }
 
     case "puffer_mine": {
-      const puffed = enemy.state === "puffed" || isAtk;
+      const puffed = enemy.state === "puffed" || enemy.state === "puff" || isAtk;
       const oy = Math.round(sy) - 10;
       const r = puffed ? 9 : 6;
       if (puffed) {

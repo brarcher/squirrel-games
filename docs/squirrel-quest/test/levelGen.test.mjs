@@ -479,3 +479,70 @@ test("Stage 3 Ocean allows mid-water Mario-style swim kicks, disables Bow underw
   GrasslandGameScene.prototype._updateZapBarnacle.call(sceneStub, zap, 0.1, sceneStub.hero.x - zap.x, Math.abs(sceneStub.hero.x - zap.x), zap.homeY);
   assert.equal(zapHits, 0, "Expected Pip swimming below the beam to dodge cleanly");
 });
+
+test("Puffer Mine seeks Pip out, puffs up spiky when attacked, and unpuffs after a few moments", () => {
+  const stage = generateOceanStage(2026);
+  const qs = createInitialQuestState(2026);
+  qs.stage = 3;
+  const puffer = stage.enemies.find((e) => e.type === "puffer_mine" && !e.ambushGroup);
+  assert.ok(puffer, "Expected a free-swimming Puffer Mine in Stage 3");
+  puffer.active = true;
+  puffer.state = "patrol";
+  puffer.x = stage.ambushZone.x + 120;
+  puffer.y = stage.ambushZone.y + 44;
+
+  const popups = [];
+  let clangs = 0;
+  const sceneStub = {
+    stage: { ...stage, enemies: [puffer] },
+    questState: qs,
+    shakeTimer: 0,
+    stageStats: { enemiesDefeated: 0, xpEarned: 0, acornsEarned: 0, potionsUsed: 0 },
+    hero: {
+      ...GrasslandGameScene.prototype._createHeroRuntime(),
+      x: puffer.x - 50,
+      y: puffer.y - 10,
+    },
+    sfx: {
+      playHit() {},
+      playShieldClang() {
+        clangs += 1;
+      },
+      playEnemyDefeat() {},
+    },
+    _addPopup(x, y, text) {
+      popups.push(text);
+    },
+    _getActiveSolids: GrasslandGameScene.prototype._getActiveSolids,
+    _isWaterPointClear: GrasslandGameScene.prototype._isWaterPointClear,
+    _damageHero() {},
+    _defeatEnemy: GrasslandGameScene.prototype._defeatEnemy,
+  };
+
+  // 1. Unpuffed Puffer Mine seeks Pip out (moves closer toward hero)
+  const startDist = Math.hypot(sceneStub.hero.x - puffer.x, sceneStub.hero.y - puffer.y);
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.4);
+  const afterSeekDist = Math.hypot(sceneStub.hero.x - puffer.x, sceneStub.hero.y - puffer.y);
+  assert.ok(afterSeekDist < startDist, `Expected Puffer Mine to seek Pip (${afterSeekDist} < ${startDist})`);
+  assert.equal(puffer.state, "patrol");
+
+  // 2. Attacking Puffer Mine causes it to puff up spiky for a few moments!
+  GrasslandGameScene.prototype._damageEnemy.call(sceneStub, puffer, 8, 20);
+  assert.equal(puffer.state, "puffed");
+  assert.ok(puffer.puffTimer >= 2.0);
+  assert.equal(puffer.w, 24);
+  assert.ok(popups.includes("PUFF!"));
+
+  // 3. Hitting it again while puffed clangs spiky armor for 1 damage
+  const hpBeforeClang = puffer.hp;
+  GrasslandGameScene.prototype._damageEnemy.call(sceneStub, puffer, 8, 20);
+  assert.equal(clangs, 1);
+  assert.equal(puffer.hp, hpBeforeClang - 1);
+
+  // 4. After a few moments, it unpuffs cleanly back to patrol and shrinks back to 16x16!
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 1.2);
+  assert.equal(puffer.state, "puffed");
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 1.4);
+  assert.equal(puffer.state, "patrol");
+  assert.equal(puffer.w, 16);
+});
