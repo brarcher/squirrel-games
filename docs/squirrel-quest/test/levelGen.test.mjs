@@ -7,6 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { ENEMY_SPECS } from "../src/constants.js";
 import {
   generateForestStage,
   generateGrasslandStage,
@@ -15,6 +16,7 @@ import {
   generateVolcanoStage,
 } from "../src/levelGen.js";
 import { GrasslandGameScene } from "../src/gameScene.js";
+import { drawEnemySprite } from "../src/sprites.js";
 import { createInitialQuestState } from "../src/state.js";
 
 test("procedurally generates deterministic ~4x Grassland stages with distinct modular layouts across seeds", () => {
@@ -755,4 +757,57 @@ test("Stage 4 Boss Big Rock unleashes Quake Slam shockwaves and persists crumble
   GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, boss);
   assert.equal(boss.persistDefeated, true, "Big Rock should remain as a smoking boulder pile on defeat");
 });
+
+test("Every enemy sprite in ENEMY_SPECS renders cleanly across all animation states without throwing", () => {
+  const noop = () => {};
+  const ctx = {
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    globalAlpha: 1,
+    fillRect: noop,
+    strokeRect: noop,
+    beginPath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    closePath: noop,
+    fill: noop,
+    stroke: noop,
+    arc: noop,
+    save: noop,
+    restore: noop,
+    translate: noop,
+    scale: noop,
+    rotate: noop,
+  };
+  const states = ["patrol", "attack", "spin", "puffed", "slither", "charge", "normal", "windup", "slam", "toss", "defeated"];
+  for (const spec of Object.values(ENEMY_SPECS)) {
+    for (const st of states) {
+      const blooms = [];
+      drawEnemySprite(
+        ctx,
+        {
+          ...spec,
+          type: spec.id,
+          homeX: 50,
+          facing: -1,
+          state: st,
+          hurtTimer: 0.1,
+          dying: st === "defeated",
+          defeated: st === "defeated",
+          deathTimer: 0.5,
+          fallProgress: 0.8,
+        },
+        100,
+        100,
+        1.25,
+        blooms,
+      );
+      for (const b of blooms) {
+        assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y) && b.r > 0, `Invalid bloom on ${spec.id}/${st}`);
+      }
+    }
+  }
+});
+
 

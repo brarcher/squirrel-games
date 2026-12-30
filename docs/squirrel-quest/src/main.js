@@ -961,6 +961,7 @@ class SquirrelQuestApp {
   }
 
   _loop(now) {
+    requestAnimationFrame((t) => this._loop(t));
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
     this.lastFrameTime = now;
 
@@ -975,8 +976,6 @@ class SquirrelQuestApp {
         this._renderClearHero();
       }
     }
-
-    requestAnimationFrame((t) => this._loop(t));
   }
 }
 

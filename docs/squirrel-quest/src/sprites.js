@@ -1748,7 +1748,7 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
       drawFlipped(ctx, sx, -enemy.facing, () => {
         const gy = Math.round(sy);
         const spin = enemy.state === "spin";
-        const step = frame % 2;
+        const step = Math.floor(time * 6) % 2;
         if (!spin) {
           px(ctx, -7 + step, gy - 4, 3, 4, C.ink);
           px(ctx, 4 - step, gy - 4, 3, 4, C.ink);
