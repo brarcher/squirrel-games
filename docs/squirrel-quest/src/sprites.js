@@ -120,11 +120,17 @@ export const PALETTE = {
   oozeMid: "#55367d",
   oozeHi: "#865bc2",
   oozeTeal: "#46d9a8",
-  hungerDark: "#381c2b",
-  hungerMid: "#662c44",
-  hungerHi: "#944663",
-  mawInner: "#260b16",
-  fang: "#fff7e8",
+  hungerShadow: "#28101c",
+  hungerDark: "#45192f",
+  hungerMid: "#782b47",
+  hungerHi: "#b34d6d",
+  hungerRim: "#e0829c",
+  hungerTongue: "#c93b5a",
+  hungerTongueHi: "#ff7894",
+  mawInner: "#330a1a",
+  mawDeep: "#14040a",
+  fang: "#fff8eb",
+  fangShade: "#c7bca9",
   sausage: "#c95b3e",
   sausageHi: "#e88461",
   sausageDark: "#873322",
@@ -847,25 +853,143 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
 
     case "hunger": {
       const y = Math.round(sy);
-      const lift = isAtk ? -2 : f % 2 === 0 ? 0 : -1;
+      const lift = isAtk ? (f === 1 ? -3 : -1) : f % 2 === 0 ? 0 : -1;
       const by = y - 11 + lift;
       const stepL = f % 2 === 0 ? -1 : 1;
-      px(ctx, sx - 12, by - 1, 6, 4, C.ink);
-      px(ctx, sx - 13 + stepL, by + 2, 4, 8 - lift, C.ink);
-      px(ctx, sx - 12 + stepL, by + 3, 2, 6 - lift, flash ? C.white : C.hungerHi);
-      px(ctx, sx - 15 + stepL, y - 2, 5, 2, C.ink);
-      px(ctx, sx + 6, by - 1, 6, 4, C.ink);
-      px(ctx, sx + 9 - stepL, by + 2, 4, 8 - lift, C.ink);
-      px(ctx, sx + 10 - stepL, by + 3, 2, 6 - lift, flash ? C.white : C.hungerMid);
-      px(ctx, sx + 10 - stepL, y - 2, 5, 2, C.ink);
-
-      px(ctx, sx - 7, by - 7, 14, 14, C.ink);
-      px(ctx, sx - 6, by - 6, 12, 12, flash ? C.white : C.hungerMid);
+      const stepR = -stepL;
       const chomp = isAtk ? (f === 2 ? 2 : 0) : f === 1 ? 1 : 0;
-      px(ctx, sx - 5, by - 4 + chomp, 10, 8 - chomp * 2, C.mawInner);
-      for (let tx = -4; tx <= 3; tx += 2) {
-        px(ctx, sx + tx, by - 4 + chomp, 1, 2, C.fang);
-        px(ctx, sx + tx + 1, by + 2 - chomp, 1, 2, C.fang);
+
+      // Ground contact shadow for 2.5D depth
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      px(ctx, sx - 11, y - 1, 22, 2, C.ink);
+      ctx.restore();
+
+      // --- ARTICULATED LEFT LEG (lit side: brighter upper highlights & kneecap sheen) ---
+      // Hip & upper thigh
+      px(ctx, sx - 13, by - 2, 7, 4, C.ink);
+      px(ctx, sx - 12, by - 1, 6, 2, flash ? C.white : C.hungerMid);
+      px(ctx, sx - 12, by - 1, 5, 1, flash ? C.white : C.hungerHi);
+      // Bulbous knee joint with specular dot
+      px(ctx, sx - 14, by - 1, 4, 4, C.ink);
+      px(ctx, sx - 13, by, 2, 2, flash ? C.white : C.hungerHi);
+      px(ctx, sx - 13, by, 1, 1, flash ? C.white : C.hungerRim);
+      // Tapered lower shin
+      const shinH = Math.max(4, y - 2 - (by + 2));
+      px(ctx, sx - 14 + stepL, by + 2, 4, shinH, C.ink);
+      px(ctx, sx - 13 + stepL, by + 2, 2, shinH, flash ? C.white : C.hungerMid);
+      px(ctx, sx - 13 + stepL, by + 2, 1, Math.max(1, shinH - 1), flash ? C.white : C.hungerHi);
+      // Clawed 2-toed foot
+      px(ctx, sx - 16 + stepL, y - 3, 6, 3, C.ink);
+      px(ctx, sx - 15 + stepL, y - 2, 4, 1, flash ? C.white : C.hungerDark);
+      px(ctx, sx - 16 + stepL, y - 1, 2, 1, C.fangShade);
+      px(ctx, sx - 13 + stepL, y - 1, 1, 1, C.fangShade);
+
+      // --- ARTICULATED RIGHT LEG (shadow side: deeper plum shading for 3D turn) ---
+      px(ctx, sx + 6, by - 2, 7, 4, C.ink);
+      px(ctx, sx + 6, by - 1, 6, 2, flash ? C.white : C.hungerDark);
+      px(ctx, sx + 7, by - 1, 4, 1, flash ? C.white : C.hungerMid);
+      // Knee joint
+      px(ctx, sx + 10, by - 1, 4, 4, C.ink);
+      px(ctx, sx + 11, by, 2, 2, flash ? C.white : C.hungerMid);
+      px(ctx, sx + 11, by, 1, 1, flash ? C.white : C.hungerHi);
+      // Lower shin
+      px(ctx, sx + 10 + stepR, by + 2, 4, shinH, C.ink);
+      px(ctx, sx + 11 + stepR, by + 2, 2, shinH, flash ? C.white : C.hungerDark);
+      px(ctx, sx + 11 + stepR, by + 2, 1, Math.max(1, shinH - 2), flash ? C.white : C.hungerMid);
+      // Clawed 2-toed foot
+      px(ctx, sx + 10 + stepR, y - 3, 6, 3, C.ink);
+      px(ctx, sx + 11 + stepR, y - 2, 4, 1, flash ? C.white : C.hungerShadow);
+      px(ctx, sx + 14 + stepR, y - 1, 2, 1, C.fangShade);
+      px(ctx, sx + 11 + stepR, y - 1, 1, 1, C.fangShade);
+
+      // --- SCULPTED ROUNDED ORGANIC BODY WITH MULTI-TONE SHADING ---
+      // Rounded outer ink silhouette (wider mid-cheeks, domed crown, rounded jaw)
+      px(ctx, sx - 6, by - 8, 12, 16, C.ink);
+      px(ctx, sx - 8, by - 6, 16, 12, C.ink);
+      px(ctx, sx - 7, by - 7, 14, 14, C.ink);
+
+      // Core fleshy fill
+      px(ctx, sx - 5, by - 7, 10, 14, flash ? C.white : C.hungerMid);
+      px(ctx, sx - 7, by - 5, 14, 10, flash ? C.white : C.hungerMid);
+      px(ctx, sx - 6, by - 6, 12, 12, flash ? C.white : C.hungerMid);
+
+      if (!flash) {
+        // Top-left dome highlight & specular brow ridge
+        px(ctx, sx - 5, by - 7, 9, 2, C.hungerHi);
+        px(ctx, sx - 6, by - 6, 5, 2, C.hungerHi);
+        px(ctx, sx - 4, by - 7, 5, 1, C.hungerRim);
+        px(ctx, sx - 6, by - 5, 2, 2, C.hungerHi);
+
+        // Lower-right ambient shadow & chin contour
+        px(ctx, sx + 4, by - 4, 3, 8, C.hungerDark);
+        px(ctx, sx - 5, by + 5, 11, 2, C.hungerDark);
+        px(ctx, sx - 3, by + 6, 8, 1, C.hungerShadow);
+        px(ctx, sx + 5, by + 1, 2, 4, C.hungerShadow);
+
+        // Subtle organic skin warts / cheek dimples for texture
+        px(ctx, sx - 6, by - 2, 1, 1, C.hungerDark);
+        px(ctx, sx + 5, by - 3, 1, 1, C.hungerShadow);
+      }
+
+      // --- SCULPTED FLESHY LIPS & DEEP LAYERED MAW ---
+      const mawTop = by - 4 + chomp;
+      const mawH = Math.max(3, 9 - chomp * 2);
+
+      // Upper & lower sculpted lip rims
+      if (!flash) {
+        px(ctx, sx - 6, mawTop - 1, 12, 1, C.hungerRim);
+        px(ctx, sx - 5, mawTop + mawH, 10, 1, C.hungerHi);
+        px(ctx, sx - 6, mawTop + mawH - 1, 1, 2, C.hungerShadow);
+        px(ctx, sx + 5, mawTop + mawH - 1, 1, 2, C.hungerShadow);
+      }
+
+      // Outer palate (crimson-black) -> inner abyssal gullet (pitch dark depth!)
+      px(ctx, sx - 6, mawTop, 12, mawH, C.mawInner);
+      if (mawH >= 5) {
+        px(ctx, sx - 4, mawTop + 1, 8, mawH - 2, C.mawDeep);
+      }
+
+      // Glossy animated curling tongue inside the open throat
+      if (mawH >= 5) {
+        const tWave = f % 2 === 0 ? 0 : 1;
+        px(ctx, sx - 3, mawTop + mawH - 3, 6, 2, C.hungerTongue);
+        px(ctx, sx - 2 + tWave, mawTop + mawH - 3, 3, 1, C.hungerTongueHi);
+      }
+
+      // Saliva glistening strand when mouth stretches wide open!
+      if (chomp === 0 && mawH >= 7) {
+        px(ctx, sx + 2, mawTop + 2, 1, mawH - 4, C.drool);
+      }
+
+      // --- DIMENSIONAL SHADED FANGS (longer outer canines + inner teeth!) ---
+      // Upper fangs
+      px(ctx, sx - 5, mawTop, 2, 2, C.fangShade);
+      px(ctx, sx - 5, mawTop + 1, 1, 2, C.fang);
+      px(ctx, sx - 2, mawTop, 2, 1, C.fangShade);
+      px(ctx, sx - 2, mawTop + 1, 1, 1, C.fang);
+      px(ctx, sx + 1, mawTop, 2, 1, C.fangShade);
+      px(ctx, sx + 1, mawTop + 1, 1, 1, C.fang);
+      px(ctx, sx + 3, mawTop, 2, 2, C.fangShade);
+      px(ctx, sx + 4, mawTop + 1, 1, 2, C.fang);
+
+      // Lower fangs (staggered between upper fangs)
+      const botY = mawTop + mawH;
+      px(ctx, sx - 4, botY - 2, 2, 2, C.fangShade);
+      px(ctx, sx - 4, botY - 3, 1, 2, C.fang);
+      px(ctx, sx - 1, botY - 1, 2, 1, C.fangShade);
+      px(ctx, sx, botY - 2, 1, 1, C.fang);
+      px(ctx, sx + 2, botY - 2, 2, 2, C.fangShade);
+      px(ctx, sx + 3, botY - 3, 1, 2, C.fang);
+
+      if (isAtk || chomp === 0) {
+        blooms.push({
+          x: sx,
+          y: by,
+          r: isAtk ? 16 : 12,
+          inner: "rgba(225, 70, 120, 0.26)",
+          outer: "rgba(225, 70, 120, 0)",
+        });
       }
       break;
     }
