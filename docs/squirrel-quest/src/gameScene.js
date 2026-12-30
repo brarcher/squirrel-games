@@ -17,8 +17,11 @@ import {
   drawBubbleVent,
   drawChest,
   drawEnemySprite,
+  drawFallingLavaRock,
   drawGhostBlock,
   drawHeroSprite,
+  drawLadder,
+  drawLavaZone,
   drawOneWayWall,
   drawPickup,
   drawProjectile,
@@ -63,6 +66,8 @@ export class GrasslandGameScene {
     this.input = {
       left: false,
       right: false,
+      up: false,
+      down: false,
       jumpPressed: false,
       swordPressed: false,
       bowPressed: false,
@@ -71,6 +76,8 @@ export class GrasslandGameScene {
 
     this.hero = this._createHeroRuntime();
     this.projectiles = [];
+    this.fallingRocks = [];
+    this.lavaRockSpawnTimer = 1.8;
     this.popups = [];
     this.stageStats = {
       enemiesDefeated: 0,
@@ -94,6 +101,8 @@ export class GrasslandGameScene {
       h: 17,
       facing: 1,
       onGround: true,
+      onLadder: false,
+      ladderStepTimer: 0,
       coyoteTimer: 0,
       invulnTimer: 0,
       swordCooldown: 0,
@@ -130,6 +139,8 @@ export class GrasslandGameScene {
     }
 
     this.projectiles = [];
+    this.fallingRocks = [];
+    this.lavaRockSpawnTimer = 1.6;
     this.popups = [];
     this.stageStats = {
       enemiesDefeated: 0,
@@ -163,11 +174,15 @@ export class GrasslandGameScene {
   setMoveInput(dir, active) {
     if (dir === "left") this.input.left = active;
     if (dir === "right") this.input.right = active;
+    if (dir === "up") this.input.up = active;
+    if (dir === "down") this.input.down = active;
   }
 
   clearInputs() {
     this.input.left = false;
     this.input.right = false;
+    this.input.up = false;
+    this.input.down = false;
     this.input.jumpPressed = false;
     this.input.swordPressed = false;
     this.input.bowPressed = false;
@@ -210,7 +225,14 @@ export class GrasslandGameScene {
     let activeBoss = null;
     if (boss && boss.active && !boss.defeated && !boss.dying) {
       let bossTag = "BOSS";
-      if (boss.type === "gulper") {
+      if (boss.type === "big_rock") {
+        bossTag =
+          boss.state === "windup" || boss.state === "slam"
+            ? "QUAKE SLAM!"
+            : boss.state === "toss"
+              ? "BOULDER TOSS!"
+              : "MAGMA TITAN";
+      } else if (boss.type === "gulper") {
         bossTag =
           boss.state === "suction"
             ? "VORTEX SUCTION!"
@@ -242,7 +264,9 @@ export class GrasslandGameScene {
       };
     } else if (miniboss && miniboss.active && !miniboss.defeated && !miniboss.dying) {
       let miniTag = "MINIBOSS";
-      if (miniboss.type === "zap_barnacle") {
+      if (miniboss.type === "bigback_lava_worm") {
+        miniTag = miniboss.state === "charge" ? "MAGMA CHARGE!" : "LAVA WORM";
+      } else if (miniboss.type === "zap_barnacle") {
         miniTag =
           miniboss.state === "zap"
             ? "ZAP BEAM!"
@@ -296,6 +320,7 @@ export class GrasslandGameScene {
     this._checkZoneTriggers();
     this._updateEnemies(dt);
     this._updateProjectiles(dt);
+    this._updateFallingLavaRocks(dt);
     this._updatePickupsAndChests();
     this._updatePopups(dt);
 
@@ -476,13 +501,36 @@ export class GrasslandGameScene {
       h.facing = moveDir;
     }
 
-    // Jump (land coyote-time) OR Mario-style Underwater Swim Kick (works anywhere in water!)
+    // Climbable Iron Ladders (Stage 4: The Volcano!)
+    const overlapLadder = (this.stage.ladders || []).find(
+      (lad) =>
+        h.x >= lad.x - 4 &&
+        h.x <= lad.x + (lad.w || 12) + 4 &&
+        h.y >= lad.topY - 2 &&
+        h.y <= lad.bottomY + 4,
+    );
+    if (overlapLadder && (this.input.up || this.input.down)) {
+      h.onLadder = true;
+      h.onGround = false;
+      h.vy = 0;
+    } else if (!overlapLadder) {
+      h.onLadder = false;
+    }
+
+    // Jump (land coyote-time) OR Mario-style Underwater Swim Kick OR Climb/Hop off Ladder!
     if (h.onGround) h.coyoteTimer = 0.1;
     else h.coyoteTimer = Math.max(0, h.coyoteTimer - dt);
 
     if (this.input.jumpPressed) {
       this.input.jumpPressed = false;
-      if (isOcean) {
+      if (overlapLadder && moveDir === 0) {
+        h.onLadder = true;
+        h.vy = -WORLD_CONFIG.ladderClimbSpeed;
+      } else if (h.onLadder && moveDir !== 0) {
+        h.onLadder = false;
+        h.vy = WORLD_CONFIG.jumpVelocity * 0.88;
+        this.sfx.playJump();
+      } else if (isOcean) {
         h.vy = WORLD_CONFIG.swimVelocity;
         h.onGround = false;
         h.coyoteTimer = 0;
@@ -601,70 +649,90 @@ export class GrasslandGameScene {
       }
     }
 
-    // --- VERTICAL PHYSICS + SOLID, PLATFORM & GROUND COLLISION ---
-    if (isOcean) {
-      h.vy = Math.min(WORLD_CONFIG.maxSinkSpeed, h.vy + WORLD_CONFIG.swimGravity * dt);
-    } else {
-      h.vy += WORLD_CONFIG.gravity * dt;
-    }
-
-    // Underwater Bubble Vent upward currents!
-    for (const bv of this.stage.bubbleVents || []) {
-      const colH = bv.height || 74;
-      if (Math.abs(h.x - bv.x) < 12 && h.y <= bv.y + 4 && h.y >= bv.y - colH) {
-        h.vy = Math.min(h.vy, WORLD_CONFIG.bubbleBoostVelocity * 0.72);
+    // --- VERTICAL PHYSICS + LADDER, SOLID, PLATFORM & GROUND COLLISION ---
+    if (h.onLadder && overlapLadder) {
+      const climbDir = (this.input.down ? 1 : 0) - (this.input.up ? 1 : 0);
+      h.vy = climbDir * (WORLD_CONFIG.ladderClimbSpeed || 54);
+      h.y = Math.max(overlapLadder.topY - 2, Math.min(overlapLadder.bottomY, h.y + h.vy * dt));
+      if (climbDir !== 0) {
+        h.ladderStepTimer = (h.ladderStepTimer || 0) - dt;
+        if (h.ladderStepTimer <= 0) {
+          h.ladderStepTimer = 0.22;
+          if (typeof this.sfx.playLadderStep === "function") this.sfx.playLadderStep();
+        }
+      }
+      if (h.y <= overlapLadder.topY - 1 && this.input.up) {
+        h.y = overlapLadder.topY - 2;
+        h.vy = 0;
+        h.onGround = true;
+      } else {
         h.onGround = false;
       }
-    }
+    } else {
+      if (isOcean) {
+        h.vy = Math.min(WORLD_CONFIG.maxSinkSpeed, h.vy + WORLD_CONFIG.swimGravity * dt);
+      } else {
+        h.vy += WORLD_CONFIG.gravity * dt;
+      }
 
-    h.y += h.vy * dt;
-    h.onGround = false;
-
-    for (const s of activeSolids) {
-      if (h.x + halfW > s.x + 1 && h.x - halfW < s.x + s.w - 1) {
-        if (h.vy >= 0 && prevY <= s.y + 3 && h.y >= s.y) {
-          h.y = s.y;
-          h.vy = 0;
-          h.onGround = true;
-        } else if (h.vy < 0 && prevY - h.h >= s.y + s.h - 3 && h.y - h.h < s.y + s.h) {
-          h.y = s.y + s.h + h.h;
-          h.vy = 0;
+      // Underwater Bubble Vent upward currents!
+      for (const bv of this.stage.bubbleVents || []) {
+        const colH = bv.height || 74;
+        if (Math.abs(h.x - bv.x) < 12 && h.y <= bv.y + 4 && h.y >= bv.y - colH) {
+          h.vy = Math.min(h.vy, WORLD_CONFIG.bubbleBoostVelocity * 0.72);
+          h.onGround = false;
         }
+      }
+
+      h.y += h.vy * dt;
+      h.onGround = false;
+
+      for (const s of activeSolids) {
+        if (h.x + halfW > s.x + 1 && h.x - halfW < s.x + s.w - 1) {
+          if (h.vy >= 0 && prevY <= s.y + 3 && h.y >= s.y) {
+            h.y = s.y;
+            h.vy = 0;
+            h.onGround = true;
+          } else if (h.vy < 0 && prevY - h.h >= s.y + s.h - 3 && h.y - h.h < s.y + s.h) {
+            h.y = s.y + s.h + h.h;
+            h.vy = 0;
+          }
+        }
+      }
+
+      // One-way jump-through platforms (also covers Secret Room return cap!)
+      if (h.vy >= 0 && !this.input.down) {
+        for (const plat of this.stage.platforms) {
+          if (
+            h.x + halfW >= plat.x &&
+            h.x - halfW <= plat.x + plat.w &&
+            prevY <= plat.y + 3 &&
+            h.y >= plat.y
+          ) {
+            h.y = plat.y;
+            h.vy = 0;
+            h.onGround = true;
+            break;
+          }
+        }
+      }
+
+      // Surface ground (solid everywhere on land stages except over floorGaps)
+      if (
+        !this.stage.noSurfaceGround &&
+        !this._isOverFloorGap(h.x) &&
+        h.vy >= 0 &&
+        prevY <= this.stage.groundY + 4 &&
+        h.y >= this.stage.groundY
+      ) {
+        h.y = this.stage.groundY;
+        h.vy = 0;
+        h.onGround = true;
       }
     }
 
-    // One-way jump-through platforms (also covers Secret Room spring bounce-out exit!)
-    if (h.vy >= 0) {
-      for (const plat of this.stage.platforms) {
-        if (
-          h.x + halfW >= plat.x &&
-          h.x - halfW <= plat.x + plat.w &&
-          prevY <= plat.y + 3 &&
-          h.y >= plat.y
-        ) {
-          h.y = plat.y;
-          h.vy = 0;
-          h.onGround = true;
-          break;
-        }
-      }
-    }
-
-    // Surface mossy ground (solid everywhere on land stages except over floorGaps)
-    if (
-      !this.stage.noSurfaceGround &&
-      !this._isOverFloorGap(h.x) &&
-      h.vy >= 0 &&
-      prevY <= this.stage.groundY + 4 &&
-      h.y >= this.stage.groundY
-    ) {
-      h.y = this.stage.groundY;
-      h.vy = 0;
-      h.onGround = true;
-    }
-
-    // Record last safe land touched (for Forest Water teleport recovery!)
-    if (h.onGround && !this._isOverWater(h.x)) {
+    // Record last safe land touched (for Forest Water & Volcano Lava teleport recovery!)
+    if (h.onGround && !this._isOverWater(h.x) && !this._isOverLava(h.x)) {
       const overGhost = (this.stage.ghostBlocks || []).some(
         (gb) => h.x >= gb.x && h.x <= gb.x + gb.w,
       );
@@ -682,6 +750,14 @@ export class GrasslandGameScene {
       }
     }
 
+    // Volcano Lava Hazard: deals 15 damage & teleports hero back to the last land they touched!
+    for (const lz of this.stage.lavaZones || []) {
+      if (h.x + halfW > lz.x + 2 && h.x - halfW < lz.x + lz.w - 2 && h.y >= lz.y + 1) {
+        this._handleLavaFall(lz);
+        break;
+      }
+    }
+
     // Safety floor clamp in case anything ever drops deep
     const maxY = this.stage.worldMaxY ?? WORLD_CONFIG.worldMaxY;
     if (h.y > maxY) {
@@ -691,7 +767,7 @@ export class GrasslandGameScene {
       h.onGround = true;
     }
 
-    // Bouncy Spring Shrooms & Forest Glowshroom Pads! (hero bounces high; enemies walk right past!)
+    // Bouncy Spring Shrooms, Forest Glowshroom Pads & Volcano Steam Vents!
     for (const sp of this.stage.springs) {
       if (sp.bounceTimer > 0) sp.bounceTimer = Math.max(0, sp.bounceTimer - dt);
       if (
@@ -702,9 +778,15 @@ export class GrasslandGameScene {
       ) {
         h.vy = sp.velocity || WORLD_CONFIG.springVelocity;
         h.onGround = false;
+        h.onLadder = false;
         sp.bounceTimer = 0.24;
-        this.sfx.playSpring();
-        this._addPopup(sp.x, sp.y - 18, "BOING!", "#fff59e");
+        if (sp.style === "steam_vent" && typeof this.sfx.playSteamVent === "function") {
+          this.sfx.playSteamVent();
+          this._addPopup(sp.x, sp.y - 18, "WHOOSH!", "#fff5c2");
+        } else {
+          this.sfx.playSpring();
+          this._addPopup(sp.x, sp.y - 18, "BOING!", "#fff59e");
+        }
       }
     }
 
@@ -740,7 +822,8 @@ export class GrasslandGameScene {
     }
 
     if (h.action !== "attack" && h.action !== "bow" && h.action !== "potion") {
-      if (!h.onGround) h.action = "jump";
+      if (h.onLadder) h.action = Math.abs(h.vy) > 2 ? "walk" : "idle";
+      else if (!h.onGround) h.action = "jump";
       else if (Math.abs(h.vx) > 2) h.action = "walk";
       else h.action = "idle";
     }
@@ -751,6 +834,49 @@ export class GrasslandGameScene {
       if (x >= wz.x && x <= wz.x + wz.w) return true;
     }
     return false;
+  }
+
+  _isOverLava(x) {
+    for (const lz of this.stage.lavaZones || []) {
+      if (x >= lz.x && x <= lz.x + lz.w) return true;
+    }
+    return false;
+  }
+
+  _handleLavaFall(lz) {
+    const h = this.hero;
+    if (this.finished) return;
+    if (typeof this.sfx.playLavaSplash === "function") {
+      this.sfx.playLavaSplash();
+    } else {
+      this.sfx.playHeroHurt();
+    }
+    this._addPopup(h.x, lz.y - 8, "SCORCH!", "#ff9b38");
+
+    // Teleport hero cleanly back to the last safe land they touched
+    h.x = h.lastSafeX;
+    h.y = h.lastSafeY;
+    h.vx = 0;
+    h.vy = 0;
+    h.knockbackVx = 0;
+    h.knockbackTimer = 0;
+    h.onGround = true;
+    h.onLadder = false;
+
+    // Deal exact 15 lava damage + brief invulnerability for soft-edge recovery
+    const dmg = WORLD_CONFIG.lavaDamage || 15;
+    this.questState.hp = Math.max(0, this.questState.hp - dmg);
+    h.invulnTimer = WORLD_CONFIG.invulnDuration;
+    this.shakeTimer = 0.28;
+    this._addPopup(h.x, h.y - 22, `-${dmg}`, "#ff7a45");
+
+    if (this.questState.hp <= 0) {
+      this.finished = true;
+      this._emitHud();
+      if (this.onHeroDefeated) {
+        this.onHeroDefeated({ ...this.stageStats });
+      }
+    }
   }
 
   _handleWaterFall(wz) {
@@ -903,13 +1029,21 @@ export class GrasslandGameScene {
       enemy.state = "final";
       enemy.fallProgress = 0;
       enemy.victoryJinglePlayed = false;
-      if (enemy.type === "sausage_assassin" || enemy.type === "gulper") {
+      if (
+        enemy.type === "sausage_assassin" ||
+        enemy.type === "gulper" ||
+        enemy.type === "big_rock"
+      ) {
         enemy.persistDefeated = true;
       }
       this.shakeTimer = 0.45;
       this.sfx.playBossFall();
       this._addPopup(enemy.x, enemy.y - 36, `+${enemy.xp} XP!`, "#7dff9b");
-    } else if (enemy.type === "king_acid_spitter" || enemy.type === "zap_barnacle") {
+    } else if (
+      enemy.type === "king_acid_spitter" ||
+      enemy.type === "zap_barnacle" ||
+      enemy.type === "bigback_lava_worm"
+    ) {
       enemy.state = "defeated";
       enemy.fallProgress = 0;
       enemy.persistDefeated = true;
@@ -922,7 +1056,11 @@ export class GrasslandGameScene {
         enemy.x,
         enemy.y - 30,
         `+${enemy.xp} XP!`,
-        enemy.type === "zap_barnacle" ? "#7ceeff" : "#86ff70",
+        enemy.type === "bigback_lava_worm"
+          ? "#ffca3a"
+          : enemy.type === "zap_barnacle"
+            ? "#7ceeff"
+            : "#86ff70",
       );
     } else {
       this.sfx.playEnemyDefeat();
@@ -955,7 +1093,7 @@ export class GrasslandGameScene {
     }
   }
 
-  /** Finds supporting surface Y under a ground enemy at x (grass hill, forest cliff/boss, coral seafloor, or ground). */
+  /** Finds supporting surface Y under a ground enemy at x. */
   _getSupportYForEnemy(x, currentY) {
     let bestY = this.stage.noSurfaceGround || this._isOverFloorGap(x) ? currentY : this.stage.groundY;
     for (const s of this.stage.solids || []) {
@@ -963,7 +1101,10 @@ export class GrasslandGameScene {
         s.style === "grass_hill" ||
         s.style === "forest_cliff" ||
         s.style === "forest_boss" ||
-        s.style === "coral_rock";
+        s.style === "coral_rock" ||
+        s.style === "volcanic_rock" ||
+        s.style === "lava_brick" ||
+        s.style === "boss_obsidian";
       if (walkable && x >= s.x + 2 && x <= s.x + s.w - 2) {
         if (Math.abs(s.y - currentY) <= 16 && (this.stage.noSurfaceGround || s.y <= bestY)) {
           bestY = s.y;
@@ -986,8 +1127,14 @@ export class GrasslandGameScene {
       }
       return false;
     }
-    if (this._isOverFloorGap(x) || this._isOverWater(x)) return true;
-    // Keep normal mobs out of the Stone Temple / Wooden Arena and Boss Arena!
+    if (
+      this._isOverFloorGap(x) ||
+      this._isOverWater(x) ||
+      (typeof this._isOverLava === "function" && this._isOverLava(x))
+    ) {
+      return true;
+    }
+    // Keep normal mobs out of the Stone Temple / Wooden Arena / Lava Dome and Boss Arena!
     // (Enemies are allowed to walk freely through spikes; only the hero takes spike damage.)
     const tz = this.stage.templeZone;
     if (tz && x >= tz.x - 10 && x <= tz.x + tz.w + 10) return true;
@@ -1030,7 +1177,11 @@ export class GrasslandGameScene {
             this.sfx.playPortal();
             this._addPopup(this.stage.portal.x, this.stage.portal.y - 30, "PORTAL APPEARED!", "#7ceeff");
           }
-        } else if (e.type === "king_acid_spitter" || e.type === "zap_barnacle") {
+        } else if (
+          e.type === "king_acid_spitter" ||
+          e.type === "zap_barnacle" ||
+          e.type === "bigback_lava_worm"
+        ) {
           e.y = e.homeY;
           e.fallProgress = Math.min(1, e.deathTimer / 0.72);
           if (e.deathTimer >= 0.85) {
@@ -1050,7 +1201,9 @@ export class GrasslandGameScene {
       if (!e.isBoss && !e.isMiniboss && !e.ambushGroup && absDist > 195) continue;
 
       if (e.isMiniboss) {
-        if (e.type === "zap_barnacle") {
+        if (e.type === "bigback_lava_worm") {
+          this._updateBigbackLavaWorm(e, dt, distToHero, absDist, e.homeY);
+        } else if (e.type === "zap_barnacle") {
           this._updateZapBarnacle(e, dt, distToHero, absDist, e.homeY);
         } else if (e.type === "king_acid_spitter") {
           this._updateKingAcidSpitter(e, dt, distToHero, absDist, e.homeY);
@@ -1058,13 +1211,125 @@ export class GrasslandGameScene {
           this._updateLostRobot(e, dt, distToHero, absDist, groundY);
         }
       } else if (e.isBoss) {
-        if (e.type === "gulper") {
+        if (e.type === "big_rock") {
+          this._updateBigRock(e, dt, distToHero, absDist, e.homeY);
+        } else if (e.type === "gulper") {
           this._updateGulper(e, dt, distToHero, absDist, e.homeY);
         } else if (e.type === "sausage_assassin") {
           this._updateSausageAssassin(e, dt, distToHero, absDist, e.homeY);
         } else {
           this._updateGrasslandBoss(e, dt, distToHero, absDist, e.homeY);
         }
+      } else if (e.kind === "lava_crawler") {
+        e.stateTimer += dt;
+        const lunge = absDist < 60 && Math.abs(h.y - e.y) < 28;
+        e.state = lunge ? "attack" : "patrol";
+        if (lunge) {
+          e.facing = distToHero < 0 ? -1 : 1;
+          const nx = e.x + e.facing * e.speed * 1.45 * dt;
+          if (!this._isBlockedForNormalMob(nx, e)) e.x = nx;
+        } else {
+          if (!e.patrolDir) e.patrolDir = -1;
+          const nx = e.x + e.patrolDir * e.speed * dt;
+          if (Math.abs(nx - e.homeX) > (e.patrolRange || 34) || this._isBlockedForNormalMob(nx, e)) {
+            e.patrolDir *= -1;
+          } else {
+            e.x = nx;
+          }
+          e.facing = e.patrolDir;
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
+      } else if (e.kind === "lava_slam") {
+        e.stateTimer += dt;
+        e.attackCooldown -= dt;
+        if (absDist < 54 && Math.abs(h.y - e.y) < 32 && e.attackCooldown <= 0) {
+          e.state = "attack";
+          e.attackCooldown = 1.9;
+          e.stateTimer = 0;
+        } else if (e.state === "attack" && e.stateTimer > 0.55) {
+          e.state = "patrol";
+        }
+        if (e.state !== "attack") {
+          if (!e.patrolDir) e.patrolDir = -1;
+          const nx = e.x + e.patrolDir * e.speed * dt;
+          if (Math.abs(nx - e.homeX) > (e.patrolRange || 26) || this._isBlockedForNormalMob(nx, e)) {
+            e.patrolDir *= -1;
+          } else {
+            e.x = nx;
+          }
+          e.facing = e.patrolDir;
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
+      } else if (e.kind === "lava_hopper") {
+        // Bounces high out of lava pools on a rhythmic arc!
+        e.stateTimer += dt;
+        const arc = Math.abs(Math.sin(e.stateTimer * 2.4));
+        e.y = e.homeY - arc * 46;
+        e.x = e.homeX + Math.sin(e.stateTimer * 1.2) * (e.patrolRange || 10);
+        e.facing = distToHero < 0 ? -1 : 1;
+        e.state = arc > 0.6 ? "attack" : "patrol";
+      } else if (e.kind === "rock_ambush") {
+        e.x = e.homeX;
+        e.y = e.homeY;
+        e.facing = distToHero < 0 ? -1 : 1;
+        e.state = absDist < 62 && Math.abs(h.y - e.y) < 40 ? "attack" : "patrol";
+      } else if (e.kind === "ranged_fire") {
+        e.facing = distToHero < 0 ? -1 : 1;
+        e.attackCooldown -= dt;
+        if (absDist < 120 && e.attackCooldown <= 0) {
+          e.attackCooldown = 2.1;
+          e.state = "attack";
+          if (typeof this.sfx.playFireball === "function") this.sfx.playFireball();
+          this.projectiles.push({
+            fromHero: false,
+            kind: "fireball",
+            x: e.x + e.facing * 8,
+            y: e.y - 11,
+            vx: e.facing * 64,
+            vy: -78,
+            damage: e.attack,
+            life: 2.2,
+          });
+        } else if (e.attackCooldown < 1.7) {
+          e.state = "patrol";
+        }
+        if (absDist > 52) {
+          const nx = e.x + Math.sin(this.time * 1.8 + e.homeX) * e.speed * 0.4 * dt;
+          if (!this._isBlockedForNormalMob(nx, e)) e.x = nx;
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
+      } else if (e.kind === "shell_slider") {
+        e.stateTimer += dt;
+        if (e.state === "spin") {
+          const nx = e.x + e.facing * e.speed * 2.1 * dt;
+          if (this._isBlockedForNormalMob(nx, e) || Math.abs(nx - e.homeX) > (e.patrolRange || 34) + 18) {
+            e.facing *= -1;
+            e.state = "patrol";
+            e.stateTimer = 0;
+          } else {
+            e.x = nx;
+          }
+          if (e.stateTimer > 1.35) {
+            e.state = "patrol";
+            e.stateTimer = 0;
+          }
+        } else {
+          if (absDist < 76 && Math.abs(h.y - e.y) < 28 && e.stateTimer > 1.0) {
+            e.facing = distToHero < 0 ? -1 : 1;
+            e.state = "spin";
+            e.stateTimer = 0;
+          } else {
+            if (!e.patrolDir) e.patrolDir = -1;
+            const nx = e.x + e.patrolDir * e.speed * 0.75 * dt;
+            if (Math.abs(nx - e.homeX) > (e.patrolRange || 30) || this._isBlockedForNormalMob(nx, e)) {
+              e.patrolDir *= -1;
+            } else {
+              e.x = nx;
+            }
+            e.facing = e.patrolDir;
+          }
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
       } else if (e.kind === "swim_chaser") {
         e.stateTimer += dt;
         const dyHero = h.y - e.y;
@@ -1697,26 +1962,217 @@ export class GrasslandGameScene {
     }
   }
 
+  /** Stage 4 Miniboss: Bigback Lava Worm slithers and charges across the central island! */
+  _updateBigbackLavaWorm(worm, dt, distToHero, absDist, arenaFloorY) {
+    worm.stateTimer += dt;
+    worm.y = arenaFloorY;
+    const minX = worm.arenaMinX ?? worm.homeX - 48;
+    const maxX = worm.arenaMaxX ?? worm.homeX + 48;
+
+    if (worm.state === "charge") {
+      const nextX = worm.x + worm.facing * worm.speed * 1.95 * dt;
+      if (nextX <= minX || nextX >= maxX || worm.stateTimer >= 1.15) {
+        worm.x = Math.max(minX, Math.min(maxX, nextX));
+        worm.state = "slither";
+        worm.stateTimer = 0;
+        worm.facing = distToHero < 0 ? -1 : 1;
+      } else {
+        worm.x = nextX;
+      }
+    } else {
+      worm.facing = distToHero < 0 ? -1 : 1;
+      const nx = worm.x + worm.facing * worm.speed * 0.65 * dt;
+      worm.x = Math.max(minX, Math.min(maxX, nx));
+      if (worm.stateTimer >= 1.85 && absDist < 140) {
+        worm.state = "charge";
+        worm.stateTimer = 0;
+        worm.facing = distToHero < 0 ? -1 : 1;
+        this.shakeTimer = 0.14;
+        if (typeof this.sfx.playLavaSplash === "function") this.sfx.playLavaSplash();
+        this._addPopup(worm.x, worm.y - 26, "CHARGE!", "#ffca3a");
+      }
+    }
+  }
+
+  /** Stage 4 Boss: Big Rock strides, winds up Quake Slams (shockwaves), and tosses magma boulders! */
+  _updateBigRock(boss, dt, distToHero, absDist, arenaFloorY) {
+    boss.stateTimer += dt;
+    boss.y = arenaFloorY;
+    const minX = boss.arenaMinX ?? boss.homeX - 64;
+    const maxX = boss.arenaMaxX ?? boss.homeX + 64;
+    const enraged = boss.hp <= boss.maxHp * 0.5;
+
+    if (boss.state === "normal") {
+      boss.facing = distToHero < 0 ? -1 : 1;
+      boss.x = Math.max(minX, Math.min(maxX, boss.x + boss.facing * boss.speed * (enraged ? 1.1 : 0.85) * dt));
+      if (boss.stateTimer >= (enraged ? 1.7 : 2.2)) {
+        boss.nextAction = boss.nextAction === "toss" ? "windup" : "toss";
+        boss.state = boss.nextAction;
+        boss.stateTimer = 0;
+        boss.actionFired = false;
+        if (boss.state === "windup") {
+          this._addPopup(boss.x, boss.y - 40, "QUAKE SLAM!", "#ffca3a");
+        }
+      }
+    } else if (boss.state === "windup") {
+      boss.facing = distToHero < 0 ? -1 : 1;
+      if (boss.stateTimer >= 0.72) {
+        boss.state = "slam";
+        boss.stateTimer = 0;
+        this.shakeTimer = 0.34;
+        if (typeof this.sfx.playBossSlam === "function") {
+          this.sfx.playBossSlam();
+        } else {
+          this.sfx.playBossFall();
+        }
+        // Send two low ground-hugging quake shockwaves left & right that Pip can jump over!
+        for (const dir of [-1, 1]) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "quake_wave",
+            x: boss.x + dir * 18,
+            y: arenaFloorY - 3,
+            vx: dir * (enraged ? 105 : 88),
+            vy: 0,
+            damage: boss.attack,
+            life: 2.1,
+            groundSkim: true,
+          });
+        }
+      }
+    } else if (boss.state === "slam") {
+      if (boss.stateTimer >= 0.52) {
+        boss.state = "normal";
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "toss") {
+      boss.facing = distToHero < 0 ? -1 : 1;
+      if (!boss.actionFired && boss.stateTimer >= 0.38) {
+        boss.actionFired = true;
+        if (typeof this.sfx.playFireball === "function") this.sfx.playFireball();
+        const speeds = enraged ? [66, 98] : [80];
+        for (const sp of speeds) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "lava_boulder",
+            x: boss.x + boss.facing * 20,
+            y: boss.y - 24,
+            vx: boss.facing * sp,
+            vy: -102,
+            damage: boss.attack,
+            life: 2.6,
+          });
+        }
+      }
+      if (boss.stateTimer >= 0.9) {
+        boss.state = "normal";
+        boss.stateTimer = 0;
+      }
+    }
+  }
+
+  /** Slowly falling volcanic lava rocks from background volcanoes (blocked by roofed Lava Brick dome!). */
+  _updateFallingLavaRocks(dt) {
+    if (!this.stage.fallingLavaRocks) return;
+    const h = this.hero;
+    const tz = this.stage.templeZone;
+
+    // Don't rain lava rocks while deep inside the underground vault
+    const underground = h.y > this.stage.groundY + 18;
+    if (!underground) {
+      this.lavaRockSpawnTimer -= dt;
+      if (this.lavaRockSpawnTimer <= 0 && this.fallingRocks.length < 3) {
+        this.lavaRockSpawnTimer = 2.4 + Math.random() * 1.3;
+        // Pick an X in the visible sky that gives Pip a fair chance to dodge!
+        let rx = this.cameraX + 18 + Math.random() * (PW - 36);
+        if (Math.abs(rx - h.x) < 16) {
+          rx += rx < h.x ? -22 : 22;
+        }
+        rx = Math.max(24, Math.min(this.stage.length - 30, rx));
+        const overDome = tz && tz.blocksFallingRocks && rx >= tz.x - 4 && rx <= tz.x + tz.w + 4;
+        this.fallingRocks.push({
+          x: rx,
+          y: this.cameraY - 14,
+          vx: (Math.random() - 0.5) * 8,
+          vy: WORLD_CONFIG.lavaRockFallSpeed || 32,
+          floorY: overDome ? tz.y : this.stage.groundY,
+          shatterTimer: 0,
+        });
+      }
+    }
+
+    const kept = [];
+    for (const r of this.fallingRocks) {
+      if (r.shatterTimer > 0) {
+        r.shatterTimer -= dt;
+        if (r.shatterTimer > 0) kept.push(r);
+        continue;
+      }
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+
+      // Check hero hit (fair tight hitbox)
+      if (
+        !this.finished &&
+        Math.abs(r.x - h.x) < 8 &&
+        r.y + 4 >= h.y - h.h &&
+        r.y - 4 <= h.y
+      ) {
+        r.shatterTimer = 0.35;
+        if (typeof this.sfx.playRockShatter === "function") this.sfx.playRockShatter();
+        this._damageHero(WORLD_CONFIG.lavaRockDamage || 8, r.x < h.x ? 1 : -1);
+        kept.push(r);
+        continue;
+      }
+
+      // Check landing on platforms or roof/ground
+      let hitSurface = false;
+      if (r.y >= r.floorY - 2) {
+        r.y = r.floorY - 2;
+        hitSurface = true;
+      } else {
+        for (const p of this.stage.platforms || []) {
+          if (r.x >= p.x && r.x <= p.x + p.w && r.y >= p.y - 3 && r.y <= p.y + 4) {
+            r.y = p.y - 2;
+            hitSurface = true;
+            break;
+          }
+        }
+      }
+
+      if (hitSurface) {
+        r.shatterTimer = 0.35;
+        if (Math.abs(r.x - h.x) < 120 && typeof this.sfx.playRockShatter === "function") {
+          this.sfx.playRockShatter();
+        }
+      }
+      kept.push(r);
+    }
+    this.fallingRocks = kept;
+  }
+
   _updateProjectiles(dt) {
     const h = this.hero;
     const solids = this._getActiveSolids();
     const remaining = [];
 
     for (const p of this.projectiles) {
-      if (p.kind === "acid") {
-        p.vy += 170 * dt;
+      if (p.kind === "acid" || p.kind === "fireball" || p.kind === "lava_boulder") {
+        p.vy += (p.kind === "lava_boulder" ? 210 : 170) * dt;
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
       if (p.life <= 0 || p.x < 0 || p.x > this.stage.length) continue;
 
-      // Stop projectiles hitting solid walls/doors
+      // Stop projectiles hitting solid walls/doors (groundSkim quake waves glide over floor slabs!)
       let blocked = false;
-      for (const s of solids) {
-        if (p.x >= s.x && p.x <= s.x + s.w && p.y >= s.y && p.y <= s.y + s.h) {
-          blocked = true;
-          break;
+      if (!p.groundSkim) {
+        for (const s of solids) {
+          if (p.x >= s.x && p.x <= s.x + s.w && p.y >= s.y && p.y <= s.y + s.h) {
+            blocked = true;
+            break;
+          }
         }
       }
       if (blocked) continue;
@@ -1826,12 +2282,110 @@ export class GrasslandGameScene {
 
     const isForest = this.stage.theme === "forest";
     const isOcean = this.stage.theme === "ocean";
+    const isVolcano = this.stage.theme === "volcano";
 
     pctx.clearRect(0, 0, PW, PH);
 
-    // 1. Sky / Underwater Parallax Background (Grassland vs. Forest vs. Deep Coral Ocean!)
+    // 1. Sky / Underwater / Volcano Parallax Background
     const skyShift = Math.round(-camY * 0.25);
-    if (isOcean) {
+    if (isVolcano) {
+      // Deep ember-twilight caldera sky bands
+      pctx.fillStyle = "#190c17";
+      pctx.fillRect(0, 0, PW, PH);
+      pctx.fillStyle = "#3d1620";
+      pctx.fillRect(0, Math.max(0, 26 + skyShift), PW, PH);
+      pctx.fillStyle = "#75281c";
+      pctx.fillRect(0, Math.max(0, 62 + skyShift), PW, PH);
+      pctx.fillStyle = "#ad441e";
+      pctx.fillRect(0, Math.max(0, 96 + skyShift), PW, PH);
+
+      // Drifting volcanic ash clouds
+      pctx.fillStyle = "#4d2027";
+      for (let i = 0; i < 6; i += 1) {
+        const cx = Math.round(
+          (((i * 58 + this.time * 1.4 - camX * 0.05) % (PW + 68)) + (PW + 68)) % (PW + 68) - 34,
+        );
+        const cy = 10 + (i % 3) * 10 + Math.round(skyShift * 0.35);
+        pctx.fillRect(cx, cy, 34, 5);
+        pctx.fillRect(cx + 6, cy - 3, 20, 4);
+      }
+
+      // Two giant parallax active volcanoes in the background ("Volcano in background")!
+      const peaks = [
+        { wx: 96, w: 138, topY: 26, craterW: 24 },
+        { wx: 288, w: 166, topY: 16, craterW: 30 },
+      ];
+      for (const p of peaks) {
+        const vx = (((p.wx - camX * 0.08) % 380) + 380) % 380 - 60;
+        const vy = p.topY + Math.round(skyShift * 0.35);
+        pctx.fillStyle = "#261016";
+        pctx.beginPath();
+        pctx.moveTo(vx - p.w / 2, PH + 10);
+        pctx.lineTo(vx - p.craterW / 2, vy);
+        pctx.lineTo(vx + p.craterW / 2, vy);
+        pctx.lineTo(vx + p.w / 2, PH + 10);
+        pctx.closePath();
+        pctx.fill();
+
+        // Glowing crater rim & trickling lava streams down slope
+        pctx.fillStyle = "#ff7a1f";
+        pctx.fillRect(Math.round(vx - p.craterW / 2 + 2), vy, p.craterW - 4, 3);
+        pctx.fillStyle = "#e3391e";
+        pctx.fillRect(Math.round(vx - 3), vy + 2, 2, 18);
+        pctx.fillStyle = "#ff7a1f";
+        pctx.fillRect(Math.round(vx - 4), vy + 18, 2, 14);
+        pctx.fillStyle = "#e3391e";
+        pctx.fillRect(Math.round(vx + 4), vy + 3, 2, 12);
+
+        const pulse = 0.36 + 0.18 * Math.sin(this.time * 2.8 + p.wx);
+        blooms.push({
+          x: vx,
+          y: vy,
+          r: 34,
+          inner: `rgba(255, 130, 35, ${pulse})`,
+          outer: "rgba(255, 60, 15, 0)",
+        });
+
+        // Rising crater smoke plumes & ember sparks
+        for (let s = 0; s < 4; s += 1) {
+          const sp = (this.time * 0.32 + s * 0.25) % 1;
+          const sx = Math.round(vx + Math.sin(sp * 5 + s) * 8);
+          const sy = Math.round(vy - 4 - sp * 26);
+          pctx.save();
+          pctx.globalAlpha = (1 - sp) * 0.42;
+          pctx.fillStyle = "#542a2e";
+          pctx.fillRect(sx - 5, sy - 3, Math.round(10 + sp * 6), 5);
+          pctx.restore();
+          if (sp < 0.45) {
+            pctx.fillStyle = "#ffca3a";
+            pctx.fillRect(Math.round(vx + Math.sin(s * 3 + this.time * 5) * 6), Math.round(vy - 2 - sp * 22), 2, 2);
+          }
+        }
+      }
+
+      // Midground jagged obsidian caldera ridges
+      pctx.fillStyle = "#1c0d12";
+      for (let i = 0; i < 10; i += 1) {
+        const rx = (((i * 36 - camX * 0.22) % 360) + 360) % 360 - 40;
+        const rh = 24 + (i % 3) * 12;
+        pctx.beginPath();
+        pctx.moveTo(rx - 22, PH + 8);
+        pctx.lineTo(rx, PH - rh);
+        pctx.lineTo(rx + 26, PH + 8);
+        pctx.closePath();
+        pctx.fill();
+      }
+
+      // Rising ambient glowing embers
+      for (let i = 0; i < 14; i += 1) {
+        const ex = Math.round(
+          (((i * 31 - camX * 0.35 + Math.sin(this.time + i) * 7) % (PW + 16)) + (PW + 16)) % (PW + 16) - 8,
+        );
+        const ey = Math.round(PH - ((this.time * 11 + i * 19) % PH));
+        pctx.fillStyle = i % 3 === 0 ? "#fff7b8" : "#ff7a1f";
+        pctx.fillRect(ex, ey, 1, 1);
+      }
+    } else if (isOcean) {
       // Layered sunlit turquoise -> deep reef blue underwater depth bands!
       pctx.fillStyle = "#2b89ab";
       pctx.fillRect(0, 0, PW, PH);
@@ -1985,7 +2539,7 @@ export class GrasslandGameScene {
       }
     }
 
-    // 2. Temple / Wooden Arena / Ocean Sanctuary interior backdrop
+    // 2. Temple / Wooden Arena / Lava Dome / Ocean Sanctuary interior backdrop
     if (this.stage.templeZone) {
       const tz = this.stage.templeZone;
       if (tz.x + tz.w > camX - 20 && tz.x < camX + PW + 20) {
@@ -2000,27 +2554,45 @@ export class GrasslandGameScene {
       drawSceneryProp(pctx, prop, sx, prop.y - camY);
     }
 
-    // 4. Surface mossy earth (skipping floorGaps & skipped entirely in carved Ocean caverns!)
+    // 4. Surface ground (mossy grassland, twilight forest, or magma-cracked volcanic basalt!)
     if (!this.stage.noSurfaceGround) {
       for (let x = 0; x < PW; x += 1) {
         const worldX = x + camX;
         if (this._isOverFloorGap(worldX)) continue;
-        pctx.fillStyle = isForest ? "#291e1a" : "#5e3e28";
-        pctx.fillRect(x, groundScreenY, 1, PH - groundScreenY + 20);
-        pctx.fillStyle = isForest ? "#2d7d4e" : "#52c25e";
-        pctx.fillRect(x, groundScreenY, 1, 4);
-        pctx.fillStyle = isForest ? "#62d482" : "#90f088";
-        pctx.fillRect(x, groundScreenY, 1, 1);
-        pctx.fillStyle = isForest ? "#1b4a33" : "#2f6b3a";
-        pctx.fillRect(x, groundScreenY + 4, 1, 1);
+        if (isVolcano) {
+          pctx.fillStyle = "#24191c";
+          pctx.fillRect(x, groundScreenY, 1, PH - groundScreenY + 20);
+          pctx.fillStyle = "#3d2c30";
+          pctx.fillRect(x, groundScreenY, 1, 5);
+          pctx.fillStyle = "#75575d";
+          pctx.fillRect(x, groundScreenY, 1, 2);
+          if (worldX % 18 >= 4 && worldX % 18 <= 8) {
+            pctx.fillStyle = worldX % 18 === 6 ? "#ff7a1f" : "#e3391e";
+            pctx.fillRect(x, groundScreenY + 7, 1, 1);
+          }
+        } else {
+          pctx.fillStyle = isForest ? "#291e1a" : "#5e3e28";
+          pctx.fillRect(x, groundScreenY, 1, PH - groundScreenY + 20);
+          pctx.fillStyle = isForest ? "#2d7d4e" : "#52c25e";
+          pctx.fillRect(x, groundScreenY, 1, 4);
+          pctx.fillStyle = isForest ? "#62d482" : "#90f088";
+          pctx.fillRect(x, groundScreenY, 1, 1);
+          pctx.fillStyle = isForest ? "#1b4a33" : "#2f6b3a";
+          pctx.fillRect(x, groundScreenY + 4, 1, 1);
+        }
       }
     }
 
-    // 4b. Shimmering Forest Water Zones (flat 5 damage + teleport to last safe land!)
+    // 4b. Shimmering Forest Water Zones & Bubbling Volcano Lava Pools!
     for (const wz of this.stage.waterZones || []) {
       const sx = wz.x - camX;
       if (sx + wz.w < -4 || sx > PW + 4) continue;
       drawWaterZone(pctx, wz, sx, wz.y - camY, this.time, blooms);
+    }
+    for (const lz of this.stage.lavaZones || []) {
+      const sx = lz.x - camX;
+      if (sx + lz.w < -4 || sx > PW + 4) continue;
+      drawLavaZone(pctx, lz, sx, lz.y - camY, this.time, blooms);
     }
 
     // Draw underground secret room cavity right on top of deep soil
@@ -2031,7 +2603,7 @@ export class GrasslandGameScene {
       }
     }
 
-    // 5. Solid blocks (hills, cliffs, coral cave walls, Temple Bricks, Wooden Arena logs, Boss flagstones)
+    // 5. Solid blocks (hills, cliffs, coral cave walls, volcanic rock, Lava Bricks, Boss flagstones)
     for (const b of this.stage.solids || []) {
       const sx = b.x - camX;
       const sy = b.y - camY;
@@ -2039,7 +2611,7 @@ export class GrasslandGameScene {
       drawSolidBlock(pctx, b, sx, sy);
     }
 
-    // 6. One-way walls, sliding Temple/Wooden/Coral Doors, & shimmering Ghost Blocks
+    // 6. One-way walls, sliding Doors, shimmering Ghost Blocks, & Climbable Iron Ladders
     for (const wall of this.stage.oneWayWalls || []) {
       const sx = wall.x - camX;
       if (sx + wall.w < -4 || sx > PW + 4) continue;
@@ -2055,14 +2627,28 @@ export class GrasslandGameScene {
       if (sx + gb.w < -4 || sx > PW + 4) continue;
       drawGhostBlock(pctx, gb, sx, gb.y - camY, this.time, blooms);
     }
+    for (const lad of this.stage.ladders || []) {
+      const sx = lad.x - camX;
+      if (sx + (lad.w || 12) < -4 || sx > PW + 4) continue;
+      drawLadder(pctx, lad, sx, lad.topY - camY, lad.bottomY - camY);
+    }
 
-    // 7. Elevated jump-through mossy platforms (including glowing secret exit return cap)
+    // 7. Elevated jump-through platforms (mossy, forest, volcanic basalt, or secret return cap)
     for (const plat of this.stage.platforms) {
       const sx = Math.round(plat.x - camX);
       const sy = Math.round(plat.y - camY);
       if (sx + plat.w < -4 || sx > PW + 4 || sy < -10 || sy > PH + 10) continue;
       if (plat.style === "ghost_return") {
         drawGhostBlock(pctx, { x: plat.x, y: plat.y, w: plat.w, h: plat.h }, sx, sy, this.time, blooms);
+      } else if (plat.style === "volcanic" || isVolcano) {
+        pctx.fillStyle = "#160d0c";
+        pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
+        pctx.fillStyle = "#4d4349";
+        pctx.fillRect(sx, sy, plat.w, plat.h);
+        pctx.fillStyle = "#7a6d75";
+        pctx.fillRect(sx, sy, plat.w, 2);
+        pctx.fillStyle = "#ff7a1f";
+        pctx.fillRect(sx + 3, sy + plat.h - 2, Math.max(2, plat.w - 6), 1);
       } else {
         pctx.fillStyle = "#1f1610";
         pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
@@ -2075,7 +2661,7 @@ export class GrasslandGameScene {
       }
     }
 
-    // 8. Bubble Vents, Spikes (real + Ghost Spikes), Spring Shrooms, Chests (wood + clam), Pickups, & Portal
+    // 8. Bubble Vents, Spikes, Spring Shrooms / Steam Vents, Chests, Pickups, & Portal
     for (const bv of this.stage.bubbleVents || []) {
       const sx = bv.x - camX;
       if (sx < -20 || sx > PW + 20) continue;
@@ -2135,6 +2721,13 @@ export class GrasslandGameScene {
         pctx.fillStyle = "#ff5c72";
         pctx.fillRect(bx, by, Math.max(1, Math.round((e.hp / e.maxHp) * bw)), 2);
       }
+    }
+
+    // 9b. Slowly Falling Volcano Lava Rocks!
+    for (const rock of this.fallingRocks) {
+      const sx = rock.x - camX;
+      if (sx < -16 || sx > PW + 16) continue;
+      drawFallingLavaRock(pctx, rock, sx, rock.y - camY, rock.floorY - camY, this.time, blooms);
     }
 
     // 10. Hero Scarf Squirrel (or Scuba Diving Suit Pip underwater!)

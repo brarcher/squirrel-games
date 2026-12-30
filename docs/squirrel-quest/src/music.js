@@ -36,6 +36,12 @@ export const MUSIC_THEMES = [
     description: "Swaying 3/4 underwater waltz with shimmering pearl chimes, flowing coral harp arpeggios, and deep warm currents.",
   },
   {
+    id: "volcano",
+    label: "Stage 4 — Molten Caldera",
+    mood: "Fiery & Driving",
+    description: "Rhythmic D-Phrygian volcanic trek with forge-brass melody, crackling ember arpeggios, molten bass, and tribal anvil drums.",
+  },
+  {
     id: "miniboss",
     label: "Miniboss — Guardian Encounter",
     mood: "Dark & Ominous",
@@ -492,6 +498,53 @@ const INTERMISSION_BASS = [
   "G2", null, null, null, "C3", null, null, null,
 ];
 
+/* ==================== THEME 6: STAGE 4 VOLCANO (MOLTEN CALDERA) ==================== */
+
+// 64 energetic eighth-note steps (~0.195s each) in D Phrygian / D Minor — driving, fiery & adventurous!
+const VOLCANO_LEAD = [
+  "D5", null, "Eb5", "D5", "A4", null, "C5", null,
+  "D5", null, "F5", "E5", "D5", null, null, null,
+  "G5", null, "F5", "Eb5", "D5", null, "C5", "Bb4",
+  "A4", null, "Bb4", "C5", "A4", null, null, null,
+  "D5", null, "F5", "G5", "A5", null, "G5", "F5",
+  "Eb5", null, "D5", "C5", "Bb4", null, "D5", null,
+  "C5", null, "Bb4", "A4", "G4", null, "Bb4", "A4",
+  "Cs5", null, "E5", "D5", "D5", null, null, null,
+];
+
+const VOLCANO_ARP = [
+  "D4", "A4", "F4", "A4", "D4", "A4", "Eb4", "A4",
+  "D4", "A4", "F4", "A4", "C4", "G4", "D4", "A4",
+  "G3", "D4", "Bb4", "D4", "Eb4", "Bb4", "G4", "Bb4",
+  "A3", "E4", "Cs4", "E4", "A3", "E4", "A4", null,
+  "D4", "A4", "F4", "A4", "F4", "C5", "A4", "C5",
+  "Eb4", "Bb4", "G4", "Bb4", "Bb3", "F4", "D4", "F4",
+  "C4", "G4", "Eb4", "G4", "G3", "D4", "Bb3", "D4",
+  "A3", "E4", "Cs5", "A4", "D4", "A4", "D5", null,
+];
+
+const VOLCANO_BASS = [
+  "D2", null, "D2", "A2", "D2", null, "Eb2", null,
+  "D2", null, "D2", "F2", "D2", null, "C2", null,
+  "G2", null, "G2", "D3", "Eb2", null, "Bb2", null,
+  "A2", null, "E2", null, "A2", null, "G2", "E2",
+  "D2", null, "D2", "A2", "F2", null, "C3", null,
+  "Eb2", null, "Bb2", null, "Bb1", null, "F2", null,
+  "C2", null, "G2", null, "G2", null, "D2", null,
+  "A1", null, "E2", "A2", "D2", null, "A2", null,
+];
+
+const VOLCANO_PADS = {
+  0: ["D3", "A3", "F4"],
+  8: ["D3", "A3", "Eb4"],
+  16: ["G2", "D3", "Bb3"],
+  24: ["A2", "E3", "Cs4"],
+  32: ["D3", "A3", "F4"],
+  40: ["Eb3", "Bb3", "G4"],
+  48: ["C3", "G3", "Eb4"],
+  56: ["A2", "E3", "Cs4"],
+};
+
 export class QuestMusic {
   constructor() {
     this.ctx = null;
@@ -604,6 +657,7 @@ export class QuestMusic {
     if (this.theme === "grassland") return 3600;
     if (this.theme === "forest") return 2650;
     if (this.theme === "ocean") return 1950;
+    if (this.theme === "volcano") return 2950;
     if (this.theme === "boss") return 3500;
     if (this.theme === "intermission") return 2600;
     if (this.theme === "miniboss") return 1350;
@@ -625,9 +679,11 @@ export class QuestMusic {
             ? 0.028
             : this.theme === "ocean"
               ? 0.024
-              : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
-                ? 0.0001
-                : 0.055;
+              : this.theme === "volcano"
+                ? 0.032
+                : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
+                  ? 0.0001
+                  : 0.055;
     this._setWindLevel(windLevel);
   }
 
@@ -746,13 +802,15 @@ export class QuestMusic {
           ? 0.23
           : this.theme === "ocean"
             ? 0.24
-            : this.theme === "miniboss"
-              ? 0.225
-              : this.theme === "boss"
-                ? 0.155
-                : this.theme === "intermission"
-                  ? 0.28
-                  : 0.44;
+            : this.theme === "volcano"
+              ? 0.195
+              : this.theme === "miniboss"
+                ? 0.225
+                : this.theme === "boss"
+                  ? 0.155
+                  : this.theme === "intermission"
+                    ? 0.28
+                    : 0.44;
     const loopLen =
       this.theme === "grassland"
         ? GRASS_LEAD.length
@@ -760,13 +818,15 @@ export class QuestMusic {
           ? FOREST_LEAD.length
           : this.theme === "ocean"
             ? OCEAN_LEAD.length
-            : this.theme === "miniboss"
-              ? MINIBOSS_LEAD.length
-              : this.theme === "boss"
-                ? BOSS_LEAD.length
-                : this.theme === "intermission"
-                  ? INTERMISSION_LEAD.length
-                  : TITLE_FLUTE.length;
+            : this.theme === "volcano"
+              ? VOLCANO_LEAD.length
+              : this.theme === "miniboss"
+                ? MINIBOSS_LEAD.length
+                : this.theme === "boss"
+                  ? BOSS_LEAD.length
+                  : this.theme === "intermission"
+                    ? INTERMISSION_LEAD.length
+                    : TITLE_FLUTE.length;
 
     while (this.nextStepTime < this.ctx.currentTime + 0.18) {
       if (this.theme === "grassland") {
@@ -775,6 +835,8 @@ export class QuestMusic {
         this._scheduleForestStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "ocean") {
         this._scheduleOceanStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
+      } else if (this.theme === "volcano") {
+        this._scheduleVolcanoStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "miniboss") {
         this._scheduleMinibossStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "boss") {
@@ -787,6 +849,69 @@ export class QuestMusic {
       this.stepIndex = (this.stepIndex + 1) % loopLen;
       this.nextStepTime += stepDuration;
     }
+  }
+
+  _scheduleVolcanoStep(idx, time, dur) {
+    // 1. Simmering molten caldera pads
+    const chord = VOLCANO_PADS[idx];
+    if (chord) {
+      for (const note of chord) {
+        if (NOTE_FREQ[note]) {
+          this._playPadVoice(NOTE_FREQ[note], time, dur * 8.2, 0.068);
+        }
+      }
+    }
+
+    // 2. Driving forge-brass D-Phrygian melody
+    const lead = VOLCANO_LEAD[idx];
+    if (lead && NOTE_FREQ[lead]) {
+      this._playHeroicBrass(NOTE_FREQ[lead], time, dur * 2.0, 0.145);
+    }
+
+    // 3. Crackling staccato ember arpeggio
+    const arp = VOLCANO_ARP[idx];
+    if (arp && NOTE_FREQ[arp]) {
+      this._playPluck(NOTE_FREQ[arp], time, dur * 1.1, "triangle", 0.082);
+    }
+
+    // 4. Deep pulsing magma bass
+    const bass = VOLCANO_BASS[idx];
+    if (bass && NOTE_FREQ[bass]) {
+      this._playOminousBass(NOTE_FREQ[bass], time, dur * 1.75, 0.185);
+    }
+
+    // 5. Tribal caldera drums + metallic volcanic anvil ping on off-beats
+    const beat = idx % 8;
+    if (beat === 0 || beat === 3 || beat === 4) {
+      this._playLowDrum(time, beat === 0 ? 0.19 : 0.12, beat === 0 ? 98 : 82);
+    }
+    if (beat === 2 || beat === 6) {
+      this._playAnvilPing(time, beat === 2 ? 0.048 : 0.036);
+    } else if (beat === 7) {
+      this._playShaker(time, 0.03);
+    }
+  }
+
+  _playAnvilPing(time, peak) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(1180, time);
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(1760, time);
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(peak, time + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.09);
+    osc.connect(gain);
+    osc2.connect(gain);
+    gain.connect(this.filter);
+    osc.start(time);
+    osc2.start(time);
+    osc.stop(time + 0.11);
+    osc2.stop(time + 0.11);
   }
 
   _scheduleOceanStep(idx, time, dur) {

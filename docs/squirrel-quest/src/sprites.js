@@ -205,6 +205,42 @@ export const PALETTE = {
   clamMid: "#824cb0",
   clamHi: "#c494eb",
   pearl: "#fff8eb",
+  // Stage 4: The Volcano
+  volcStoneDark: "#2b2529",
+  volcStoneMid: "#4d4349",
+  volcStoneHi: "#7a6d75",
+  volcStoneRim: "#a6959e",
+  slateDark: "#36333d",
+  slateMid: "#5c5766",
+  slateHi: "#8b8496",
+  slateRim: "#bab2c4",
+  lavaDeep: "#9e1c14",
+  lavaRed: "#e3391e",
+  lavaOrange: "#ff7a1f",
+  lavaGold: "#ffca3a",
+  lavaCore: "#fff7b8",
+  wormDark: "#5e1c18",
+  wormMid: "#a83320",
+  wormHi: "#e85d2a",
+  batDark: "#24161e",
+  batMid: "#422733",
+  batHi: "#6e3c48",
+  impDark: "#3d1822",
+  impMid: "#7d2630",
+  impHi: "#bf433d",
+  impHorn: "#f5ddb8",
+  shellDark: "#30242c",
+  shellMid: "#543d48",
+  shellHi: "#80606e",
+  turtleSkin: "#9c4b32",
+  turtleHi: "#d4764c",
+  ladderDark: "#4f3b32",
+  ladderMid: "#8c6954",
+  ladderHi: "#c99f7d",
+  steamCore: "#f5fcff",
+  steamMid: "#c7e6f2",
+  ashMid: "#615b63",
+  ashHi: "#948d96",
 };
 
 const C = PALETTE;
@@ -1507,11 +1543,425 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
       break;
     }
 
+    // ==================== STAGE 4: THE VOLCANO ====================
+    case "lava_worm": {
+      drawFlipped(ctx, sx, enemy.facing, () => {
+        const lunge = enemy.state === "attack";
+        const segs = 8;
+        const baseX = -16;
+        for (let i = 0; i < segs; i += 1) {
+          const ex = baseX + i * 4.2;
+          const wave = Math.sin(time * (lunge ? 11 : 6.5) - i * 0.72) * (lunge ? 2.2 : 1.5);
+          const ey = Math.round(sy) - 5 + wave;
+          const r = i === 0 ? 2.5 : i === segs - 1 ? 4 : 3.4;
+          const rw = Math.round(r * 2);
+          px(ctx, ex - r - 1, ey - r, rw + 2, rw, C.ink);
+          px(ctx, ex - r, ey - r - 1, rw, rw + 2, C.ink);
+          px(ctx, ex - r, ey - r, rw, rw, flash ? C.white : C.wormMid);
+          px(ctx, ex - r + 1, ey - r, Math.max(2, rw - 2), Math.max(2, Math.floor(rw * 0.45)), C.wormHi);
+          if (i > 0) px(ctx, ex - r, ey - 1, 1, 2, C.lavaGold);
+        }
+        const hx = baseX + (segs - 1) * 4.2 + 2;
+        const hy = Math.round(sy) - 5 + Math.sin(time * (lunge ? 11 : 6.5) - (segs - 1) * 0.72) * 1.6;
+        const mr = lunge ? 5 : 4;
+        px(ctx, hx - mr - 1, hy - mr, mr * 2 + 2, mr * 2, C.ink);
+        px(ctx, hx - mr, hy - mr - 1, mr * 2, mr * 2 + 2, C.ink);
+        px(ctx, hx - mr, hy - mr, mr * 2, mr * 2, flash ? C.white : C.wormHi);
+        px(ctx, hx - mr + 1, hy - mr + 1, mr * 2 - 2, mr * 2 - 2, C.mawDeep);
+        px(ctx, hx - 1, hy - 1, 2, 2, C.lavaGold);
+        for (const [tx, ty] of [[-mr + 1, -mr + 1], [mr - 2, -mr + 1], [-mr + 1, mr - 2], [mr - 2, mr - 2]]) {
+          px(ctx, hx + tx, hy + ty, 2, 2, C.fang);
+        }
+      });
+      blooms.push({
+        x: sx + enemy.facing * 12,
+        y: sy - 5,
+        r: 14,
+        inner: "rgba(255, 130, 35, 0.32)",
+        outer: "rgba(255, 90, 20, 0)",
+      });
+      break;
+    }
+
+    case "lava_rock": {
+      const slam = enemy.state === "attack";
+      const bob = slam ? -3 : Math.round(Math.sin(time * 4.5 + enemy.homeX) * 1.2);
+      const armLift = slam ? -5 : Math.round(Math.sin(time * 4.5 + 0.8) * 1.5);
+      const gy = Math.round(sy);
+      drawCrackedVolcanoBoulder(ctx, sx - 5, gy - 2, 4, 2, flash, slam);
+      drawCrackedVolcanoBoulder(ctx, sx + 5, gy - 2, 4, 2, flash, slam);
+      const by = gy - 11 + bob;
+      drawCrackedVolcanoBoulder(ctx, sx, by, 9, 7, flash, slam);
+      px(ctx, sx - 5, by - 2, 3, 2, C.ink);
+      px(ctx, sx - 4, by - 2, 2, 1, C.lavaCore);
+      px(ctx, sx + 2, by - 2, 3, 2, C.ink);
+      px(ctx, sx + 3, by - 2, 2, 1, C.lavaCore);
+      drawCrackedVolcanoBoulder(ctx, sx - 12, by - 2 + armLift, 3, 3, flash, slam);
+      drawCrackedVolcanoBoulder(ctx, sx - 14, by + 3 + armLift, 3, 3, flash, slam);
+      drawCrackedVolcanoBoulder(ctx, sx + 12, by - 2 + armLift, 3, 3, flash, slam);
+      drawCrackedVolcanoBoulder(ctx, sx + 14, by + 3 + armLift, 3, 3, flash, slam);
+      blooms.push({
+        x: sx,
+        y: by,
+        r: 20,
+        inner: "rgba(255, 120, 30, 0.3)",
+        outer: "rgba(255, 80, 15, 0)",
+      });
+      break;
+    }
+
+    case "fire_bat": {
+      const fy = Math.round(sy) - 7;
+      const wingLift = Math.round(Math.sin(time * 12 + enemy.homeX) * 4);
+      // Roaring flames rising straight off top of wings!
+      for (let i = -10; i <= 10; i += 3) {
+        const dist = Math.abs(i);
+        const wy = fy - 3 - Math.round((dist / 12) * wingLift);
+        const fh = Math.round(4 + ((Math.sin(time * 14 + i * 0.9) + 1) * 2.4) * (1 - dist / 22));
+        px(ctx, sx + i - 1, wy - fh, 3, fh + 1, C.lavaRed);
+        px(ctx, sx + i, wy - Math.max(1, fh - 1), 2, Math.max(1, fh - 1), C.lavaOrange);
+        if (fh > 4) px(ctx, sx + i, wy - Math.max(1, fh - 3), 1, Math.max(1, fh - 3), C.lavaGold);
+      }
+      for (const side of [-1, 1]) {
+        const ix = sx + side * 3;
+        const iy = fy - 2 - Math.round(wingLift * 0.35);
+        px(ctx, side < 0 ? ix - 5 : ix, iy - 2, 6, 6, C.ink);
+        px(ctx, side < 0 ? ix - 4 : ix + 1, iy - 1, 4, 4, flash ? C.white : C.batMid);
+        const ox = sx + side * 9;
+        const oy = fy - 4 - wingLift;
+        px(ctx, side < 0 ? ox - 6 : ox, oy, 6, 7, C.ink);
+        px(ctx, side < 0 ? ox - 5 : ox + 1, oy + 1, 4, 5, flash ? C.white : C.batDark);
+        px(ctx, side < 0 ? ox - 5 : ox + 1, oy, 4, 1, C.lavaGold);
+        px(ctx, side < 0 ? ox - 5 : ox + 3, oy + 6, 2, 2, C.ink);
+      }
+      px(ctx, sx - 4, fy - 4, 8, 8, C.ink);
+      px(ctx, sx - 3, fy - 3, 6, 6, C.lavaOrange);
+      px(ctx, sx - 2, fy - 2, 4, 4, C.lavaCore);
+      px(ctx, sx, fy - 2, 1, 4, C.ink);
+      blooms.push({
+        x: sx,
+        y: fy - 3,
+        r: 20,
+        inner: "rgba(255, 130, 35, 0.44)",
+        outer: "rgba(255, 70, 15, 0)",
+      });
+      break;
+    }
+
+    case "lava_bubble": {
+      const by = Math.round(sy) - 8;
+      // 3 falling molten droplets beneath it!
+      for (const [dx, off] of [[-5, 0], [0, 3], [5, 5]]) {
+        const dy = 7 + Math.round(((time * 16 + off) % 6));
+        px(ctx, sx + dx - 1, by + dy - 1, 3, 3, C.ink);
+        px(ctx, sx + dx, by + dy, 1, 2, C.lavaGold);
+      }
+      px(ctx, sx - 7, by - 6, 14, 12, C.ink);
+      px(ctx, sx - 8, by - 4, 16, 10, C.ink);
+      px(ctx, sx - 6, by - 5, 12, 10, flash ? C.white : C.lavaRed);
+      px(ctx, sx - 7, by - 3, 14, 8, flash ? C.white : C.lavaOrange);
+      px(ctx, sx - 4, by - 5, 8, 5, C.lavaGold);
+      px(ctx, sx - 2, by - 4, 4, 2, C.lavaCore);
+      // Angry furrowed eyebrows + vertical-slit eyes + smirk
+      px(ctx, sx - 5, by - 3, 3, 1, C.ink);
+      px(ctx, sx + 2, by - 3, 3, 1, C.ink);
+      px(ctx, sx - 4, by - 2, 2, 3, C.lavaCore);
+      px(ctx, sx - 3, by - 1, 1, 2, C.ink);
+      px(ctx, sx + 2, by - 2, 2, 3, C.lavaCore);
+      px(ctx, sx + 3, by - 1, 1, 2, C.ink);
+      px(ctx, sx - 3, by + 2, 6, 2, C.ink);
+      blooms.push({
+        x: sx,
+        y: by,
+        r: 18,
+        inner: "rgba(255, 160, 40, 0.48)",
+        outer: "rgba(255, 70, 20, 0)",
+      });
+      break;
+    }
+
+    case "rock_worm": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const gy = Math.round(sy);
+        const chomp = enemy.state === "attack";
+        const sway = Math.sin(time * (chomp ? 9 : 4.2));
+        const lungeX = chomp ? Math.max(0, sway) * -4 : sway * 1.2;
+        // Basalt eruption mound
+        px(ctx, -2, gy - 4, 15, 4, C.ink);
+        px(ctx, -1, gy - 3, 13, 3, C.volcStoneMid);
+        const spine = [
+          [6, gy - 5, 6, 4],
+          [6, gy - 10, 6, 5],
+          [5, gy - 16, 6, 5],
+          [2 + lungeX * 0.4, gy - 21, 6, 5],
+          [-4 + lungeX * 0.8, gy - 21, 6, 6],
+          [-10 + lungeX, gy - 20, 6, 6],
+        ];
+        for (let i = 0; i < spine.length; i += 1) {
+          const [rx, ry, rw, rh] = spine[i];
+          px(ctx, rx - rw - 1, ry - rh, rw * 2 + 2, rh * 2, C.ink);
+          px(ctx, rx - rw, ry - rh - 1, rw * 2, rh * 2 + 2, C.ink);
+          px(ctx, rx - rw, ry - rh, rw * 2, rh * 2, flash ? C.white : C.slateMid);
+          px(ctx, rx - rw + 1, ry - rh + 1, rw - 1, rh - 1, C.slateHi);
+          px(ctx, rx + 1, ry, rw - 2, rh - 1, C.slateDark);
+          if (i % 2 === 1) px(ctx, rx - 1, ry, 2, 1, C.lavaOrange);
+        }
+        const mx = -15 + lungeX;
+        const my = gy - 20;
+        const mr = chomp && sway > 0 ? 7 : 6;
+        px(ctx, mx - 3, my - mr - 1, 7, mr * 2 + 2, C.ink);
+        px(ctx, mx - 2, my - mr, 5, mr * 2, C.slateRim);
+        px(ctx, mx - 2, my - mr + 1, 4, mr * 2 - 2, C.mawDeep);
+        px(ctx, mx - 1, my - 2, 2, 4, C.lavaRed);
+        for (let ty = -mr + 1; ty <= mr - 2; ty += 3) {
+          px(ctx, mx - 3, my + ty, 2, 2, C.fang);
+        }
+      });
+      break;
+    }
+
+    case "cinder_imp": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const hop = Math.round(Math.abs(Math.sin(time * 7 + enemy.homeX)) * 3);
+        const iy = Math.round(sy) - 2 - hop;
+        const wag = Math.round(Math.sin(time * 9) * 2);
+        px(ctx, 4, iy - 6 + wag, 4, 2, C.ink);
+        px(ctx, 7, iy - 8 + wag, 3, 3, C.lavaOrange);
+        px(ctx, -4, iy - 2, 3, 4, C.ink);
+        px(ctx, 1, iy - 2, 3, 4, C.ink);
+        px(ctx, -5, iy - 12, 10, 10, C.ink);
+        px(ctx, -4, iy - 11, 8, 8, flash ? C.white : C.impMid);
+        px(ctx, -3, iy - 11, 5, 3, C.impHi);
+        px(ctx, -5, iy - 15, 2, 3, C.ink);
+        px(ctx, -4, iy - 14, 1, 2, C.impHorn);
+        px(ctx, 3, iy - 15, 2, 3, C.ink);
+        px(ctx, 3, iy - 14, 1, 2, C.impHorn);
+        px(ctx, -3, iy - 9, 2, 2, C.lavaCore);
+        px(ctx, 1, iy - 9, 2, 2, C.lavaCore);
+        px(ctx, -2, iy - 5, 4, 1, C.lavaGold);
+        px(ctx, -8, iy - 9 + Math.round(Math.sin(time * 8) * 2), 3, 3, C.lavaGold);
+      });
+      break;
+    }
+
+    case "magma_shell": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const gy = Math.round(sy);
+        const spin = enemy.state === "spin";
+        const step = frame % 2;
+        if (!spin) {
+          px(ctx, -7 + step, gy - 4, 3, 4, C.ink);
+          px(ctx, 4 - step, gy - 4, 3, 4, C.ink);
+          px(ctx, -12, gy - 8, 5, 5, C.ink);
+          px(ctx, -11, gy - 7, 4, 3, flash ? C.white : C.turtleSkin);
+          px(ctx, -10, gy - 7, 2, 2, C.lavaCore);
+        }
+        const sy2 = gy - (spin ? 10 : 12);
+        px(ctx, -9, sy2 + 2, 18, 8, C.ink);
+        px(ctx, -7, sy2, 14, 10, C.ink);
+        px(ctx, -8, sy2 + 3, 16, 6, flash ? C.white : C.shellDark);
+        px(ctx, -6, sy2 + 1, 12, 6, flash ? C.white : C.shellMid);
+        const sh = spin ? (Math.floor(time * 24) % 5) - 2 : 0;
+        px(ctx, -4 + sh, sy2 + 4, 8, 1, C.lavaOrange);
+        px(ctx, -1 + sh, sy2 + 2, 2, 5, C.lavaGold);
+        px(ctx, -4, sy2 - 3, 2, 3, C.lavaOrange);
+        px(ctx, 0, sy2 - 4, 2, 4, C.lavaGold);
+        px(ctx, 3, sy2 - 3, 2, 3, C.lavaOrange);
+      });
+      if (enemy.state === "spin") {
+        blooms.push({
+          x: sx,
+          y: sy - 6,
+          r: 16,
+          inner: "rgba(255, 130, 35, 0.45)",
+          outer: "rgba(255, 70, 15, 0)",
+        });
+      }
+      break;
+    }
+
+    case "bigback_lava_worm": {
+      drawBigbackLavaWorm(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
+    case "big_rock": {
+      drawBigRock(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
     default:
       break;
   }
 
   ctx.restore();
+}
+
+function drawCrackedVolcanoBoulder(ctx, x, y, rx, ry, flash, bright) {
+  px(ctx, x - rx - 1, y - ry + 1, rx * 2 + 2, ry * 2 - 2, C.ink);
+  px(ctx, x - rx + 1, y - ry - 1, rx * 2 - 2, ry * 2 + 2, C.ink);
+  px(ctx, x - rx, y - ry, rx * 2, ry * 2, flash ? C.white : C.volcStoneDark);
+  px(ctx, x - rx + 1, y - ry + 1, rx * 2 - 2, ry * 2 - 2, flash ? C.white : C.volcStoneMid);
+  px(ctx, x - rx + 2, y - ry + 1, Math.max(2, rx * 2 - 5), Math.max(1, Math.floor(ry * 0.65)), C.volcStoneHi);
+  px(ctx, x - Math.floor(rx * 0.45), y - 1, Math.max(2, rx), 1, bright ? C.lavaCore : C.lavaOrange);
+  px(ctx, x, y - Math.floor(ry * 0.5), 1, Math.max(2, ry), C.lavaRed);
+}
+
+function drawBigbackLavaWorm(ctx, enemy, sx, sy, time, flash, blooms) {
+  const gy = Math.round(sy);
+  if (enemy.dying || enemy.defeated || enemy.state === "defeated") {
+    // Cooled cracked basalt worm coil resting flat on the central island!
+    for (let i = 0; i < 10; i += 1) {
+      const wx = sx - 26 + i * 5.8;
+      const wy = gy - 4 - (i < 5 ? i * 0.4 : (9 - i) * 0.4);
+      px(ctx, wx - 4, wy - 4, 8, 7, C.ink);
+      px(ctx, wx - 3, wy - 3, 6, 5, C.ashMid);
+      px(ctx, wx - 2, wy - 3, 4, 2, C.ashHi);
+      if (i % 2 === 0) px(ctx, wx - 1, wy, 2, 1, C.lavaRed);
+    }
+    for (let s = 0; s < 3; s += 1) {
+      const lift = (time * 14 + s * 9) % 16;
+      const wx = sx - 14 + s * 14 + Math.round(Math.sin(time * 4 + s) * 2);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 0.7 - lift / 18);
+      px(ctx, wx, gy - 9 - lift, 3, 3, C.steamCore);
+      ctx.restore();
+    }
+    return;
+  }
+
+  const charge = enemy.state === "charge";
+  drawFlipped(ctx, sx, -enemy.facing, () => {
+    const segs = 12;
+    for (let i = segs - 1; i >= 0; i -= 1) {
+      const frac = i / (segs - 1);
+      const wx = -22 + i * 4.8;
+      const wave = Math.sin(time * (charge ? 10 : 5.5) - i * 0.55) * (charge ? 3.2 : 2.2);
+      const arch = (1 - frac) * (charge ? -5 : -2) + Math.sin(frac * Math.PI) * -4;
+      const wy = gy - 7 + wave + arch;
+      const r = Math.max(3, Math.round(8.5 - frac * 5.2));
+      const rw = r * 2;
+      px(ctx, wx - r - 1, wy - r, rw + 2, rw, C.ink);
+      px(ctx, wx - r, wy - r - 1, rw, rw + 2, C.ink);
+      px(ctx, wx - r, wy - r, rw, rw, flash ? C.white : C.wormDark);
+      px(ctx, wx - r + 1, wy - r + 1, rw - 2, Math.max(2, rw - 3), flash ? C.white : C.wormMid);
+      px(ctx, wx - r + 2, wy - r + 1, Math.max(2, rw - 4), Math.max(2, Math.floor(rw * 0.4)), C.wormHi);
+      if (i > 0 && i < segs - 2) {
+        px(ctx, wx - 2, wy - r - 2, 4, 3, C.ink);
+        px(ctx, wx - 1, wy - r - 1, 2, 2, charge ? C.lavaCore : C.lavaGold);
+      }
+      px(ctx, wx + r - 1, wy - r + 2, 1, Math.max(2, rw - 4), C.lavaOrange);
+    }
+    const hx = -25;
+    const hy = gy - 10 + Math.sin(time * (charge ? 10 : 5.5)) * (charge ? 3 : 2);
+    const mr = charge ? 9 : 8;
+    px(ctx, hx - mr - 1, hy - mr, mr * 2 + 2, mr * 2, C.ink);
+    px(ctx, hx - mr, hy - mr - 1, mr * 2, mr * 2 + 2, C.ink);
+    px(ctx, hx - mr, hy - mr, mr * 2, mr * 2, flash ? C.white : C.wormHi);
+    px(ctx, hx - mr + 2, hy - mr + 2, mr * 2 - 4, mr * 2 - 4, C.mawDeep);
+    px(ctx, hx - 3, hy - 3, 6, 6, C.lavaRed);
+    px(ctx, hx - 2, hy - 2, 4, 4, charge ? C.lavaCore : C.lavaGold);
+    for (const [fx, fy] of [
+      [0, -mr + 2], [0, mr - 4], [-mr + 2, 0], [mr - 4, 0],
+      [-mr + 3, -mr + 3], [mr - 5, -mr + 3], [-mr + 3, mr - 5], [mr - 5, mr - 5],
+    ]) {
+      px(ctx, hx + fx, hy + fy, 2, 2, C.fang);
+    }
+  });
+
+  blooms.push({
+    x: sx + enemy.facing * 24,
+    y: gy - 10,
+    r: charge ? 34 : 26,
+    inner: charge ? "rgba(255, 200, 75, 0.58)" : "rgba(255, 125, 30, 0.42)",
+    outer: "rgba(255, 65, 15, 0)",
+  });
+}
+
+function drawBigRock(ctx, enemy, sx, sy, time, flash, blooms) {
+  const gy = Math.round(sy);
+  const fallP = Math.min(1, enemy.fallProgress || 0);
+  if (enemy.dying || enemy.defeated || fallP > 0.05) {
+    // Crumbled steaming boulder pile on the caldera floor!
+    const rocks = [
+      [-15, -5, 8, 5], [14, -5, 8, 5], [-4, -8, 11, 7], [8, -10, 6, 4], [-11, -10, 5, 4],
+    ];
+    for (const [ox, oy, rx, ry] of rocks) {
+      drawCrackedVolcanoBoulder(ctx, sx + ox, gy + oy, rx, ry, flash && fallP < 0.35, false);
+    }
+    px(ctx, sx - 8, gy - 10, 3, 1, C.lavaOrange);
+    px(ctx, sx - 7, gy - 11, 1, 3, C.lavaOrange);
+    px(ctx, sx - 2, gy - 10, 3, 1, C.lavaOrange);
+    px(ctx, sx - 1, gy - 11, 1, 3, C.lavaOrange);
+    for (let s = 0; s < 4; s += 1) {
+      const lift = (time * 13 + s * 8) % 20;
+      const wx = sx - 16 + s * 10 + Math.round(Math.sin(time * 3.5 + s) * 2);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 0.75 - lift / 22);
+      px(ctx, wx, gy - 14 - lift, 4, 3, C.steamCore);
+      ctx.restore();
+    }
+    blooms.push({
+      x: sx,
+      y: gy - 8,
+      r: 30,
+      inner: "rgba(255, 130, 45, 0.3)",
+      outer: "rgba(255, 80, 20, 0)",
+    });
+    return;
+  }
+
+  const slam = enemy.state === "slam";
+  const windup = enemy.state === "windup";
+  const toss = enemy.state === "toss";
+  const bright = slam || windup || toss;
+  const bob = windup ? -5 : slam ? 3 : Math.round(Math.sin(time * 3.4) * 1.5);
+  const armY = windup ? -9 : slam ? 6 : toss ? -6 : Math.round(Math.sin(time * 3.4 + 0.7) * 2);
+
+  // 2 wide flat cracked boulder feet
+  drawCrackedVolcanoBoulder(ctx, sx - 10, gy - 3, 7, 3, flash, slam);
+  drawCrackedVolcanoBoulder(ctx, sx + 10, gy - 3, 7, 3, flash, slam);
+
+  // Giant cracked magma-veined boulder torso
+  const by = gy - 21 + bob;
+  drawCrackedVolcanoBoulder(ctx, sx, by, 16, 13, flash, bright);
+  px(ctx, sx - 12, by - 5, 5, 1, C.lavaRed);
+  px(ctx, sx - 8, by - 10, 1, 5, bright ? C.lavaCore : C.lavaOrange);
+  px(ctx, sx + 7, by - 10, 1, 5, bright ? C.lavaCore : C.lavaOrange);
+  px(ctx, sx + 8, by - 5, 5, 1, C.lavaRed);
+  px(ctx, sx - 10, by + 6, 6, 1, C.lavaOrange);
+  px(ctx, sx + 4, by + 6, 7, 1, C.lavaOrange);
+
+  // Expressive V-eyebrows, half-lidded glowing eyes with vertical pupils, nose & wide smirk!
+  px(ctx, sx - 10, by - 6, 5, 2, C.ink);
+  px(ctx, sx - 6, by - 5, 3, 2, C.ink);
+  px(ctx, sx + 5, by - 6, 5, 2, C.ink);
+  px(ctx, sx + 3, by - 5, 3, 2, C.ink);
+  px(ctx, sx - 9, by - 4, 5, 4, C.ink);
+  px(ctx, sx - 8, by - 3, 3, 2, C.lavaCore);
+  px(ctx, sx - 7, by - 3, 1, 2, C.ink);
+  px(ctx, sx + 4, by - 4, 5, 4, C.ink);
+  px(ctx, sx + 5, by - 3, 3, 2, C.lavaCore);
+  px(ctx, sx + 6, by - 3, 1, 2, C.ink);
+  px(ctx, sx - 1, by, 2, 2, C.ink);
+  px(ctx, sx - 8, by + 4, 16, 3, C.ink);
+  px(ctx, sx - 7, by + 5, 14, 1, bright ? C.lavaCore : C.lavaGold);
+  px(ctx, sx - 4, by + 4, 2, 1, C.fang);
+  px(ctx, sx + 2, by + 4, 2, 1, C.fang);
+
+  // 4 floating stacked cracked rock fists!
+  drawCrackedVolcanoBoulder(ctx, sx - 21, by - 4 + armY, 5, 4, flash, bright);
+  drawCrackedVolcanoBoulder(ctx, sx - 25, by + 5 + Math.round(armY * 1.1), 5, 5, flash, bright);
+  drawCrackedVolcanoBoulder(ctx, sx + 21, by - 4 + armY, 5, 4, flash, bright);
+  drawCrackedVolcanoBoulder(ctx, sx + 25, by + 5 + Math.round(armY * 1.1), 5, 5, flash, bright);
+
+  blooms.push({
+    x: sx,
+    y: by,
+    r: bright ? 46 : 36,
+    inner: bright ? "rgba(255, 185, 65, 0.52)" : "rgba(255, 115, 25, 0.34)",
+    outer: "rgba(255, 60, 10, 0)",
+  });
 }
 
 function drawZapTheBarnacle(ctx, enemy, sx, sy, time, flash, blooms) {
@@ -2330,6 +2780,31 @@ function drawGrasslandBoss(ctx, boss, sx, sy, time, flash, blooms) {
 
 export function drawSpringShroom(ctx, sx, sy, bounceTimer, style = "red", blooms = null) {
   const squash = bounceTimer > 0 ? 2 : 0;
+  if (style === "steam_vent") {
+    const erupt = bounceTimer > 0;
+    px(ctx, sx - 9, sy - 5, 18, 5, C.ink);
+    px(ctx, sx - 7, sy - 7, 14, 7, C.ink);
+    px(ctx, sx - 8, sy - 4, 16, 4, C.volcStoneDark);
+    px(ctx, sx - 6, sy - 6, 12, 5, C.volcStoneMid);
+    px(ctx, sx - 5, sy - 6, 10, 2, C.volcStoneHi);
+    px(ctx, sx - 4, sy - 7, 8, 2, erupt ? C.lavaCore : C.lavaOrange);
+    const jetH = erupt ? 20 : 8;
+    ctx.save();
+    ctx.globalAlpha = erupt ? 0.9 : 0.62;
+    px(ctx, sx - 3, sy - 7 - jetH, 6, jetH, C.steamCore);
+    px(ctx, sx - 2, sy - 7 - jetH + 2, 4, Math.max(2, jetH - 3), C.steamMid);
+    ctx.restore();
+    if (blooms) {
+      blooms.push({
+        x: sx,
+        y: sy - 8,
+        r: erupt ? 24 : 14,
+        inner: "rgba(255, 220, 145, 0.48)",
+        outer: "rgba(255, 125, 40, 0)",
+      });
+    }
+    return;
+  }
   if (style === "glowshroom") {
     px(ctx, sx - 4, sy - 7 + squash, 8, 7 - squash, C.ink);
     px(ctx, sx - 3, sy - 6 + squash, 6, 6 - squash, C.shroomStem);
@@ -2655,11 +3130,51 @@ export function drawProjectile(ctx, proj, sx, sy, blooms) {
       inner: "rgba(120, 245, 255, 0.72)",
       outer: "rgba(255, 235, 90, 0)",
     });
+  } else if (proj.kind === "fireball") {
+    px(ctx, x - 3, y - 3, 6, 6, C.lavaRed);
+    px(ctx, x - 2, y - 2, 4, 4, C.lavaOrange);
+    px(ctx, x - 1, y - 1, 2, 2, C.lavaCore);
+    blooms.push({
+      x,
+      y,
+      r: 15,
+      inner: "rgba(255, 165, 45, 0.6)",
+      outer: "rgba(255, 70, 15, 0)",
+    });
+  } else if (proj.kind === "lava_boulder") {
+    drawCrackedVolcanoBoulder(ctx, x, y, 5, 5, false, true);
+    blooms.push({
+      x,
+      y,
+      r: 18,
+      inner: "rgba(255, 150, 40, 0.55)",
+      outer: "rgba(255, 65, 15, 0)",
+    });
+  } else if (proj.kind === "quake_wave") {
+    px(ctx, x - 5, y - 6, 10, 6, C.ink);
+    px(ctx, x - 4, y - 5, 8, 5, C.lavaOrange);
+    px(ctx, x - 3, y - 4, 6, 3, C.lavaGold);
+    px(ctx, x - 2, y - 7, 4, 3, C.lavaCore);
+    blooms.push({
+      x,
+      y: y - 3,
+      r: 18,
+      inner: "rgba(255, 190, 70, 0.68)",
+      outer: "rgba(255, 85, 20, 0)",
+    });
   }
 }
 
 export function drawSceneryProp(ctx, prop, sx, sy) {
   const y = Math.round(sy);
+  if (prop.kind === "volcano_rock") {
+    px(ctx, sx - 7, y - 9, 14, 9, C.ink);
+    px(ctx, sx - 6, y - 8, 12, 8, C.volcStoneDark);
+    px(ctx, sx - 5, y - 8, 9, 4, C.volcStoneMid);
+    px(ctx, sx - 3, y - 5, 4, 1, C.lavaOrange);
+    px(ctx, sx + 1, y - 3, 3, 1, C.lavaRed);
+    return;
+  }
   if (prop.kind === "tree") {
     px(ctx, sx - 3, y - 16, 6, 16, C.barkDark);
     px(ctx, sx - 2, y - 16, 3, 16, C.bark);
@@ -2719,6 +3234,32 @@ export function drawTempleBackdrop(ctx, zone, camX, camY, time, blooms) {
   const sy = Math.round(zone.y - camY);
   const w = zone.w;
   const h = zone.h;
+
+  if (zone.style === "lava_brick") {
+    // Enclosed Lava Brick Miniboss Arena interior with glowing magma sconces!
+    px(ctx, sx + 6, sy + 12, w - 12, h - 12, "#210e12");
+    px(ctx, sx + 12, sy + 16, w - 24, h - 16, "#2c1419");
+    ctx.fillStyle = "#190a0d";
+    for (let row = 0; row < h - 16; row += 10) {
+      ctx.fillRect(sx + 12, sy + 16 + row, w - 24, 1);
+    }
+    const flicker = Math.floor(time * 9) % 2;
+    for (let bx = 36; bx < w - 36; bx += 54) {
+      const tx = sx + bx;
+      const ty = sy + 36;
+      px(ctx, tx - 2, sy + 16, 4, h - 22, "#3a1a1f");
+      px(ctx, tx - 2, ty - 2 - flicker, 5, 4 + flicker, C.lavaOrange);
+      px(ctx, tx - 1, ty - 1 - flicker, 3, 2, C.lavaCore);
+      blooms.push({
+        x: tx,
+        y: ty,
+        r: 26,
+        inner: "rgba(255, 145, 45, 0.36)",
+        outer: "rgba(255, 80, 20, 0)",
+      });
+    }
+    return;
+  }
 
   if (zone.style === "ocean") {
     // Deep sunken coral sanctuary backdrop for Zap the Barnacle!
@@ -2812,6 +3353,23 @@ export function drawTempleBackdrop(ctx, zone, camX, camY, time, blooms) {
 export function drawSecretRoomBackdrop(ctx, room, camX, camY, time, blooms) {
   const sx = Math.round(room.x - camX);
   const sy = Math.round(room.y - camY);
+  if (room.style === "volcano") {
+    px(ctx, sx, sy, room.w, room.h, "#180d12");
+    px(ctx, sx + 3, sy + 3, room.w - 6, room.h - 4, "#24131a");
+    for (let rx = 10; rx < room.w - 10; rx += 18) {
+      px(ctx, sx + rx, sy + 14, 6, 2, "#452229");
+      px(ctx, sx + rx + 4, sy + 28, 8, 2, "#452229");
+    }
+    const pulse = 0.8 + Math.sin(time * 3.2) * 0.2;
+    blooms.push({
+      x: sx + 28,
+      y: sy + room.h - 14,
+      r: 32,
+      inner: `rgba(255, 195, 95, ${0.42 * pulse})`,
+      outer: "rgba(255, 140, 40, 0)",
+    });
+    return;
+  }
   // Warm carved underground hideout cavity
   px(ctx, sx, sy, room.w, room.h, "#2b1d15");
   px(ctx, sx + 3, sy + 3, room.w - 6, room.h - 4, "#3b281d");
@@ -2835,6 +3393,54 @@ export function drawSolidBlock(ctx, block, sx, sy) {
   const y = Math.round(sy);
   const w = Math.round(block.w);
   const h = Math.round(block.h);
+
+  if (block.style === "lava_brick") {
+    px(ctx, x, y, w, h, "#451919");
+    for (let ry = 0; ry < h; ry += 6) {
+      const off = (ry / 6) % 2 === 0 ? 0 : 6;
+      for (let rx = -off; rx < w; rx += 12) {
+        const bx = Math.max(0, rx);
+        const bw = Math.min(10, w - bx);
+        if (bw > 1) {
+          px(ctx, x + bx, y + ry + 1, bw, Math.min(4, h - ry - 1), "#702822");
+          px(ctx, x + bx, y + ry + 1, bw, 1, "#9e3b2e");
+        }
+      }
+      if (ry > 0 && ry < h - 1) {
+        px(ctx, x + 1, y + ry, w - 2, 1, "#b83c1c");
+      }
+    }
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    return;
+  }
+  if (block.style === "volcanic_rock" || block.style === "underground_basalt") {
+    px(ctx, x, y, w, h, "#24191c");
+    px(ctx, x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2), "#3d2c30");
+    px(ctx, x, y, w, Math.min(3, h), "#75575d");
+    for (let cx = 6; cx < w - 6; cx += 18) {
+      if (h > 8) {
+        px(ctx, x + cx, y + 6, 4, 1, C.lavaRed);
+        px(ctx, x + cx + 1, y + 6, 2, 1, C.lavaOrange);
+      }
+    }
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    return;
+  }
+  if (block.style === "boss_obsidian") {
+    px(ctx, x, y, w, h, "#1d141a");
+    px(ctx, x, y, w, 3, "#543b4a");
+    px(ctx, x, y + 3, w, 1, C.lavaOrange);
+    ctx.fillStyle = "#2b1d26";
+    for (let col = 0; col < w; col += 18) {
+      ctx.fillRect(x + col, y + 4, 1, Math.max(0, h - 4));
+    }
+    px(ctx, x, y, w, 1, C.ink);
+    return;
+  }
 
   if (block.style === "coral_rock") {
     // Deep oceanic coral-limestone reef cave rock with bright aqua crust & organic pockets!
@@ -3051,9 +3657,10 @@ export function drawTempleDoor(ctx, door, sx, sy, time, blooms) {
   const y = Math.round(sy);
   const isWood = door.style === "wood";
   const isCoral = door.style === "coral";
-  const outer = isCoral ? "#153d54" : isWood ? "#472916" : "#4f4a45";
-  const mid = isCoral ? "#286e8c" : isWood ? "#7d4a28" : "#7a6f64";
-  const inner = isCoral ? "#1b506b" : isWood ? "#5c341b" : "#595048";
+  const isLavaBrick = door.style === "lava_brick";
+  const outer = isLavaBrick ? "#361212" : isCoral ? "#153d54" : isWood ? "#472916" : "#4f4a45";
+  const mid = isLavaBrick ? "#702822" : isCoral ? "#286e8c" : isWood ? "#7d4a28" : "#7a6f64";
+  const inner = isLavaBrick ? "#4f1b19" : isCoral ? "#1b506b" : isWood ? "#5c341b" : "#595048";
 
   px(ctx, x, y, door.w, drawH, outer);
   px(ctx, x + 1, y + 1, door.w - 2, Math.max(0, drawH - 2), mid);
@@ -3063,26 +3670,134 @@ export function drawTempleDoor(ctx, door, sx, sy, time, blooms) {
     for (let by = y + 4; by < y + drawH - 3; by += 6) {
       px(ctx, x + 2, by, door.w - 4, 1, "#62d4e8");
     }
+  } else if (isLavaBrick && drawH > 8) {
+    for (let by = y + 4; by < y + drawH - 3; by += 6) {
+      px(ctx, x + 2, by, door.w - 4, 1, C.lavaOrange);
+    }
   }
-  // Glowing golden/cyan lock seal in center while closed
+  // Glowing golden/cyan/lava lock seal in center while closed
   if (!door.open && drawH > 12) {
     const cy = y + Math.floor(drawH / 2) - 2;
     const lx = x + Math.max(1, Math.floor((door.w - 6) / 2));
     px(ctx, lx, cy, Math.min(6, door.w - 2), 5, C.ink);
-    px(ctx, lx + 1, cy + 1, Math.max(2, Math.min(4, door.w - 4)), 3, isCoral ? C.zapArc : C.gold);
+    px(
+      ctx,
+      lx + 1,
+      cy + 1,
+      Math.max(2, Math.min(4, door.w - 4)),
+      3,
+      isLavaBrick ? C.lavaGold : isCoral ? C.zapArc : C.gold,
+    );
     if (blooms) {
       blooms.push({
         x: x + door.w / 2,
         y: cy + 2,
         r: 14,
-        inner: isCoral ? "rgba(110, 240, 255, 0.5)" : "rgba(255, 215, 100, 0.42)",
-        outer: "rgba(255, 215, 100, 0)",
+        inner: isLavaBrick
+          ? "rgba(255, 165, 50, 0.52)"
+          : isCoral
+            ? "rgba(110, 240, 255, 0.5)"
+            : "rgba(255, 215, 100, 0.42)",
+        outer: "rgba(255, 165, 50, 0)",
       });
     }
   }
   ctx.strokeStyle = C.ink;
   ctx.lineWidth = 1;
   ctx.strokeRect(x + 0.5, y + 0.5, door.w - 1, drawH - 1);
+}
+
+export function drawLavaZone(ctx, lava, sx, sy, time, blooms) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(lava.w);
+  const h = Math.round(lava.h);
+
+  px(ctx, x, y + 2, w, Math.max(4, h - 2), C.lavaDeep);
+  px(ctx, x, y + 1, w, 6, C.lavaRed);
+  px(ctx, x, y, w, 3, C.lavaOrange);
+
+  const shift = Math.floor(time * 7);
+  for (let lx = 0; lx < w; lx += 6) {
+    const wave = Math.round(Math.sin(time * 5 + (lava.x + lx) * 0.25));
+    px(ctx, x + lx, y + wave, Math.min(4, w - lx), 2, C.lavaGold);
+    if ((lx + shift) % 12 === 0 && lx + 2 < w) {
+      px(ctx, x + lx + 1, y - 2, 2, 2, C.lavaCore);
+    }
+  }
+
+  if (blooms) {
+    blooms.push({
+      x: x + w / 2,
+      y: y + 2,
+      r: Math.min(34, Math.max(16, w * 0.45)),
+      inner: "rgba(255, 120, 30, 0.36)",
+      outer: "rgba(255, 65, 15, 0)",
+    });
+  }
+}
+
+export function drawLadder(ctx, ladder, sx, topSy, bottomSy) {
+  const x = Math.round(sx);
+  const top = Math.round(topSy);
+  const bot = Math.round(bottomSy);
+  const w = Math.round(ladder.w || 12);
+  const h = Math.max(4, bot - top);
+
+  // Iron & volcanic timber side rails
+  px(ctx, x, top, 3, h, C.ink);
+  px(ctx, x + 1, top, 1, h, C.ladderHi);
+  px(ctx, x + w - 3, top, 3, h, C.ink);
+  px(ctx, x + w - 2, top, 1, h, C.ladderHi);
+
+  // Horizontal rungs every 6px
+  for (let ry = top + 3; ry < bot - 1; ry += 6) {
+    px(ctx, x + 2, ry, w - 4, 2, C.ink);
+    px(ctx, x + 2, ry, w - 4, 1, C.ladderMid);
+    px(ctx, x + 3, ry, Math.max(1, w - 6), 1, C.ladderHi);
+  }
+}
+
+export function drawFallingLavaRock(ctx, rock, sx, sy, floorSy, time, blooms) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  if (rock.shatterTimer > 0) {
+    const sp = 1 - rock.shatterTimer / 0.35;
+    for (const [dx, dy] of [[-1, -1], [-0.4, -1.4], [0.5, -1.3], [1, -0.9]]) {
+      const fx = x + dx * sp * 14;
+      const fy = y + dy * sp * 11 + sp * sp * 10;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - sp);
+      px(ctx, fx - 1, fy - 1, 3, 3, sp < 0.45 ? C.lavaCore : C.lavaOrange);
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Ground warning shimmer when rock is nearing impact
+  const dist = floorSy - y;
+  if (dist > 0 && dist < 72) {
+    ctx.save();
+    ctx.globalAlpha = 0.22 + (1 - dist / 72) * 0.5;
+    px(ctx, x - 5, Math.round(floorSy) - 2, 10, 2, C.lavaGold);
+    ctx.restore();
+  }
+
+  // Trailing sparks above slowly falling volcanic meteor
+  const wig = Math.round(Math.sin(time * 12 + rock.x) * 1.5);
+  px(ctx, x + wig - 1, y - 8, 2, 2, C.lavaRed);
+  px(ctx, x - wig, y - 5, 2, 2, C.lavaGold);
+
+  drawCrackedVolcanoBoulder(ctx, x, y, 4, 4, false, true);
+  if (blooms) {
+    blooms.push({
+      x,
+      y,
+      r: 14,
+      inner: "rgba(255, 160, 40, 0.54)",
+      outer: "rgba(255, 65, 15, 0)",
+    });
+  }
 }
 
 export function drawSpikes(ctx, sp, sx, sy, time = 0, blooms = null) {

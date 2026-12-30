@@ -235,8 +235,16 @@ class SquirrelQuestApp {
     bindHold(this.dom.btnTouchRight, "right");
     this.dom.btnTouchJump.addEventListener("pointerdown", (ev) => {
       ev.preventDefault();
+      this.gameScene.setMoveInput("up", true);
       this.gameScene.triggerJump();
     });
+    const releaseTouchJump = (ev) => {
+      ev.preventDefault();
+      this.gameScene.setMoveInput("up", false);
+    };
+    this.dom.btnTouchJump.addEventListener("pointerup", releaseTouchJump);
+    this.dom.btnTouchJump.addEventListener("pointerleave", releaseTouchJump);
+    this.dom.btnTouchJump.addEventListener("pointercancel", releaseTouchJump);
 
     // Keyboard controls
     window.addEventListener("keydown", (ev) => {
@@ -255,8 +263,12 @@ class SquirrelQuestApp {
       } else if (code === "ArrowRight" || code === "KeyD") {
         ev.preventDefault();
         this.gameScene.setMoveInput("right", true);
+      } else if (code === "ArrowDown" || code === "KeyS") {
+        ev.preventDefault();
+        this.gameScene.setMoveInput("down", true);
       } else if (code === "Space" || code === "ArrowUp" || code === "KeyW") {
         ev.preventDefault();
+        this.gameScene.setMoveInput("up", true);
         if (!ev.repeat) this.gameScene.triggerJump();
       } else if (code === "KeyJ" || code === "KeyZ") {
         ev.preventDefault();
@@ -276,6 +288,10 @@ class SquirrelQuestApp {
         this.gameScene.setMoveInput("left", false);
       } else if (code === "ArrowRight" || code === "KeyD") {
         this.gameScene.setMoveInput("right", false);
+      } else if (code === "ArrowDown" || code === "KeyS") {
+        this.gameScene.setMoveInput("down", false);
+      } else if (code === "Space" || code === "ArrowUp" || code === "KeyW") {
+        this.gameScene.setMoveInput("up", false);
       }
     });
 
@@ -379,11 +395,13 @@ class SquirrelQuestApp {
     this.questState.location = stageData.name;
     this.music.setSilent(false);
     const exploreTheme =
-      stageData.theme === "ocean"
-        ? "ocean"
-        : stageData.theme === "forest"
-          ? "forest"
-          : "grassland";
+      stageData.theme === "volcano"
+        ? "volcano"
+        : stageData.theme === "ocean"
+          ? "ocean"
+          : stageData.theme === "forest"
+            ? "forest"
+            : "grassland";
     this.music.setTheme(exploreTheme);
     this.gameScene.loadStage(this.questState, stageData);
     this._syncAudioUi();
@@ -492,7 +510,13 @@ class SquirrelQuestApp {
         this.music.setSilent(false);
         const curTheme = this.gameScene.stage?.theme;
         const exploreTheme =
-          curTheme === "ocean" ? "ocean" : curTheme === "forest" ? "forest" : "grassland";
+          curTheme === "volcano"
+            ? "volcano"
+            : curTheme === "ocean"
+              ? "ocean"
+              : curTheme === "forest"
+                ? "forest"
+                : "grassland";
         const targetTheme =
           info.activeBoss && info.activeBoss.kind === "boss"
             ? "boss"

@@ -82,6 +82,48 @@ export const SFX_CATALOG = [
     description: "Crackling electric discharge fired by Zap the Barnacle.",
   },
   {
+    id: "lava_splash",
+    method: "playLavaSplash",
+    label: "Volcano Lava Scorch",
+    category: "Movement",
+    description: "Sizzling magma plunge and scorch warning when Pip touches lava or Bigback Lava Worm surges.",
+  },
+  {
+    id: "steam_vent",
+    method: "playSteamVent",
+    label: "Steam Vent Launch",
+    category: "Movement",
+    description: "Rushing superheated volcanic steam whoosh launching Pip onto high ledges.",
+  },
+  {
+    id: "ladder_step",
+    method: "playLadderStep",
+    label: "Iron Ladder Rung",
+    category: "Movement",
+    description: "Crisp iron rung clink as Pip climbs volcanic ladders.",
+  },
+  {
+    id: "fireball",
+    method: "playFireball",
+    label: "Magma Fireball / Boulder",
+    category: "Combat",
+    description: "Fiery whoosh when Cinder Imp or Big Rock hurls molten projectiles.",
+  },
+  {
+    id: "rock_shatter",
+    method: "playRockShatter",
+    label: "Falling Lava Rock Shatter",
+    category: "Combat",
+    description: "Rocky volcanic crunch and ember pop when a falling lava rock hits stone.",
+  },
+  {
+    id: "boss_slam",
+    method: "playBossSlam",
+    label: "Big Rock Quake Slam",
+    category: "Combat",
+    description: "Earth-shaking caldera rumble as Big Rock unleashes magma shockwaves.",
+  },
+  {
     id: "pickup",
     method: "playPickup",
     label: "Acorn / Chest Pickup",
@@ -239,6 +281,43 @@ export class QuestSfx {
     this._tone(920, 260, 0.12, "sawtooth", 0.09);
     this._tone(1420, 540, 0.09, "square", 0.06, 0.04);
     this._tone(740, 1180, 0.08, "sawtooth", 0.07, 0.09);
+  }
+
+  playLavaSplash() {
+    // Sizzling volcanic magma plunge + low molten rumble
+    this._tone(180, 68, 0.24, "sawtooth", 0.14);
+    this._tone(540, 190, 0.16, "sawtooth", 0.07, 0.03);
+    this._tone(120, 52, 0.22, "triangle", 0.12, 0.05);
+  }
+
+  playSteamVent() {
+    // Superheated upward geyser whoosh
+    this._tone(220, 860, 0.24, "triangle", 0.13);
+    this._tone(480, 1240, 0.18, "sine", 0.08, 0.04);
+  }
+
+  playLadderStep() {
+    // Crisp metallic iron rung clink
+    this._tone(520, 640, 0.045, "triangle", 0.06);
+  }
+
+  playFireball() {
+    // Fiery projectile launch whoosh
+    this._tone(360, 130, 0.16, "sawtooth", 0.1);
+    this._tone(240, 95, 0.14, "triangle", 0.09, 0.03);
+  }
+
+  playRockShatter() {
+    // Falling lava rock crunch on volcanic stone
+    this._tone(165, 58, 0.16, "square", 0.09);
+    this._tone(290, 110, 0.11, "sawtooth", 0.07, 0.04);
+  }
+
+  playBossSlam() {
+    // Deep earth-shaking rumble when Big Rock slams shockwaves!
+    this._tone(135, 38, 0.42, "sawtooth", 0.16);
+    this._tone(92, 34, 0.46, "triangle", 0.16, 0.03);
+    this._tone(220, 65, 0.24, "square", 0.08, 0.02);
   }
 
   playPickup() {

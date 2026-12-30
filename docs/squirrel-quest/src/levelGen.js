@@ -1873,7 +1873,473 @@ export function generateOceanStage(seed = 3) {
     solids,
     floorGaps: [],
     waterZones: [],
+    lavaZones: [],
+    ladders: [],
     bubbleVents,
+    ghostBlocks,
+    oneWayWalls,
+    doors,
+    springs,
+    spikes,
+    pickups,
+    chests,
+    enemies,
+    scenery,
+    portal,
+  };
+}
+
+// ============================================================================
+// STAGE 4: THE VOLCANO (Molten Caldera, Ladders, Lava Brick Dome & Big Rock)
+// ============================================================================
+
+const VOLCANO_CHUNKS = [
+  "magma_stepping_stones",
+  "iron_ladder_cliff",
+  "rock_worm_ridge",
+  "steam_vent_ascent",
+  "caldera_lava_bridge",
+  "ember_pillar_crossing",
+];
+
+function buildVolcanoChunk(ctx, kind, startX, difficulty) {
+  const {
+    rng,
+    groundY,
+    platforms,
+    solids,
+    floorGaps,
+    lavaZones,
+    ladders,
+    springs,
+    pickups,
+    chests,
+    enemies,
+    scenery,
+  } = ctx;
+  const uid = () => {
+    ctx.uid += 1;
+    return ctx.uid;
+  };
+  const addLava = (x, w) => {
+    floorGaps.push({ x, w });
+    lavaZones.push({ x, y: groundY + 4, w, h: 24 });
+  };
+  const groundPool =
+    difficulty === 0
+      ? ["lava_worm", "cinder_imp", "lava_rock"]
+      : ["lava_worm", "lava_rock", "cinder_imp", "magma_shell"];
+
+  if (kind === "magma_stepping_stones") {
+    addLava(startX + 12, 92);
+    platforms.push({ x: startX + 20, y: groundY - 12, w: 24, h: 6, style: "volcanic" });
+    platforms.push({ x: startX + 52, y: groundY - 24, w: 24, h: 6, style: "volcanic" });
+    platforms.push({ x: startX + 82, y: groundY - 14, w: 20, h: 6, style: "volcanic" });
+    enemies.push(spawnEnemy("lava_bubble", startX + 46, groundY + 2, { uid: uid(), patrolRange: 14 }));
+    enemies.push(spawnEnemy("fire_bat", startX + 78, groundY - 52, { uid: uid(), patrolRange: 30 }));
+    pickups.push({ id: `vac_${uid()}`, type: "acorn", x: startX + 64, y: groundY - 32, collected: false });
+    enemies.push(spawnEnemy(pick(rng, groundPool), startX + 140, groundY, { uid: uid() }));
+    scenery.push({ kind: "volcano_rock", x: startX + 158, y: groundY, variant: 0 });
+    return 174;
+  }
+
+  if (kind === "iron_ladder_cliff") {
+    solids.push({ x: startX + 28, y: groundY - 36, w: 72, h: 36, style: "volcanic_rock" });
+    ladders.push({
+      id: `vlad_${uid()}`,
+      x: startX + 14,
+      topY: groundY - 38,
+      bottomY: groundY,
+      w: 12,
+    });
+    chests.push({
+      id: `vch_${uid()}`,
+      x: startX + 56,
+      y: groundY - 36,
+      opened: false,
+      reward: rng() < 0.5 ? "potion" : "acorn_cache",
+    });
+    enemies.push(
+      spawnEnemy("lava_rock", startX + 82, groundY - 36, {
+        uid: uid(),
+        patrolRange: 18,
+        arenaMinX: startX + 34,
+        arenaMaxX: startX + 94,
+      }),
+    );
+    addLava(startX + 106, 36);
+    platforms.push({ x: startX + 114, y: groundY - 16, w: 22, h: 6, style: "volcanic" });
+    enemies.push(spawnEnemy("cinder_imp", startX + 160, groundY, { uid: uid() }));
+    return 178;
+  }
+
+  if (kind === "rock_worm_ridge") {
+    solids.push({ x: startX + 14, y: groundY - 14, w: 46, h: 14, style: "volcanic_rock" });
+    solids.push({ x: startX + 76, y: groundY - 22, w: 62, h: 22, style: "volcanic_rock" });
+    enemies.push(
+      spawnEnemy("lava_worm", startX + 36, groundY - 14, {
+        uid: uid(),
+        patrolRange: 14,
+        arenaMinX: startX + 20,
+        arenaMaxX: startX + 54,
+      }),
+    );
+    enemies.push(spawnEnemy("rock_worm", startX + 106, groundY - 22, { uid: uid(), patrolRange: 0 }));
+    platforms.push({ x: startX + 52, y: groundY - 44, w: 38, h: 6, style: "volcanic" });
+    pickups.push({
+      id: `vpk_${uid()}`,
+      type: rng() < 0.45 ? "potion" : "acorn",
+      x: startX + 71,
+      y: groundY - 52,
+      collected: false,
+    });
+    enemies.push(spawnEnemy("fire_bat", startX + 154, groundY - 46, { uid: uid(), patrolRange: 28 }));
+    return 176;
+  }
+
+  if (kind === "steam_vent_ascent") {
+    springs.push({ x: startX + 24, y: groundY, bounceTimer: 0, style: "steam_vent" });
+    platforms.push({ x: startX + 44, y: groundY - 42, w: 46, h: 6, style: "volcanic" });
+    platforms.push({ x: startX + 104, y: groundY - 56, w: 48, h: 6, style: "volcanic" });
+    chests.push({
+      id: `vch_${uid()}`,
+      x: startX + 128,
+      y: groundY - 56,
+      opened: false,
+      reward: "potion",
+    });
+    enemies.push(spawnEnemy("cinder_imp", startX + 66, groundY - 42, { uid: uid(), patrolRange: 14 }));
+    enemies.push(spawnEnemy("magma_shell", startX + 98, groundY, { uid: uid(), patrolRange: 30 }));
+    enemies.push(spawnEnemy("lava_worm", startX + 156, groundY, { uid: uid() }));
+    return 178;
+  }
+
+  if (kind === "caldera_lava_bridge") {
+    addLava(startX + 18, 42);
+    solids.push({ x: startX + 60, y: groundY - 10, w: 38, h: 30, style: "lava_brick" });
+    addLava(startX + 98, 44);
+    platforms.push({ x: startX + 28, y: groundY - 16, w: 22, h: 6, style: "volcanic" });
+    platforms.push({ x: startX + 108, y: groundY - 16, w: 22, h: 6, style: "volcanic" });
+    enemies.push(
+      spawnEnemy("magma_shell", startX + 78, groundY - 10, {
+        uid: uid(),
+        patrolRange: 12,
+        arenaMinX: startX + 64,
+        arenaMaxX: startX + 94,
+      }),
+    );
+    enemies.push(spawnEnemy("lava_bubble", startX + 118, groundY + 2, { uid: uid(), patrolRange: 14 }));
+    pickups.push({ id: `vac_${uid()}`, type: "acorn", x: startX + 78, y: groundY - 30, collected: false });
+    return 176;
+  }
+
+  // ember_pillar_crossing
+  solids.push({ x: startX + 22, y: groundY - 22, w: 18, h: 22, style: "lava_brick" });
+  solids.push({ x: startX + 68, y: groundY - 34, w: 20, h: 34, style: "lava_brick" });
+  solids.push({ x: startX + 116, y: groundY - 20, w: 18, h: 20, style: "lava_brick" });
+  addLava(startX + 40, 28);
+  addLava(startX + 88, 28);
+  pickups.push({ id: `vac_${uid()}`, type: "acorn", x: startX + 78, y: groundY - 42, collected: false });
+  enemies.push(spawnEnemy("fire_bat", startX + 102, groundY - 56, { uid: uid(), patrolRange: 28 }));
+  enemies.push(spawnEnemy("rock_worm", startX + 154, groundY, { uid: uid(), patrolRange: 0 }));
+  return 174;
+}
+
+export function generateVolcanoStage(seed = 4) {
+  const rng = createSeededRng(seed);
+  const groundY = WORLD_CONFIG.groundY;
+  const platforms = [];
+  const solids = [];
+  const floorGaps = [];
+  const lavaZones = [];
+  const ladders = [];
+  const ghostBlocks = [];
+  const oneWayWalls = [];
+  const doors = [];
+  const springs = [];
+  const spikes = [];
+  const pickups = [];
+  const chests = [];
+  const enemies = [];
+  const scenery = [];
+
+  const ctx = {
+    rng,
+    groundY,
+    platforms,
+    solids,
+    floorGaps,
+    lavaZones,
+    ladders,
+    springs,
+    pickups,
+    chests,
+    enemies,
+    scenery,
+    uid: 1,
+  };
+
+  const addLava = (x, w) => {
+    floorGaps.push({ x, w });
+    lavaZones.push({ x, y: groundY + 4, w, h: 24 });
+  };
+
+  // ==================== 1. CONSISTENT SKETCH INTRO (x = 0 .. 468) ====================
+  scenery.push({ kind: "volcano_rock", x: 16, y: groundY, variant: 0 });
+  scenery.push({ kind: "sign", x: 46, y: groundY, variant: 0 });
+
+  // Lava Pool #1 -> volcanic arch mound -> Lava Pool #2
+  addLava(74, 34);
+  platforms.push({ x: 82, y: groundY - 14, w: 18, h: 6, style: "volcanic" });
+  solids.push({ x: 112, y: groundY - 12, w: 62, h: 12, style: "volcanic_rock" });
+  solids.push({ x: 124, y: groundY - 20, w: 38, h: 8, style: "volcanic_rock" });
+  enemies.push(spawnEnemy("lava_bubble", 91, groundY + 2, { uid: ++ctx.uid, patrolRange: 10 }));
+  enemies.push(
+    spawnEnemy("lava_worm", 142, groundY - 20, {
+      uid: ++ctx.uid,
+      patrolRange: 12,
+      arenaMinX: 128,
+      arenaMaxX: 158,
+    }),
+  );
+  addLava(180, 40);
+  platforms.push({ x: 190, y: groundY - 12, w: 20, h: 6, style: "volcanic" });
+
+  // Hidden Underground Vault ("ghost blocks" -> "chest" -> "ladder to climb out")
+  const secX = 242;
+  const secW = 114;
+  const secFloorY = groundY + 54;
+  const dropX = secX + 38;
+  const dropW = 24;
+  const exitX = secX + secW - 22;
+  const exitW = 16;
+
+  floorGaps.push({ x: dropX, w: dropW });
+  floorGaps.push({ x: exitX, w: exitW });
+  ghostBlocks.push({ id: "volcano_ghost_entry", x: dropX, y: groundY, w: dropW, h: 8, kind: "drop" });
+  // One-way cap over the ladder exit shaft so Pip steps cleanly out onto the surface
+  platforms.push({ x: exitX, y: groundY, w: exitW, h: 6, style: "ghost_return" });
+
+  solids.push({ x: secX - 8, y: groundY + 8, w: 10, h: secFloorY - (groundY + 8) + 16, style: "underground_basalt" });
+  solids.push({ x: secX + secW, y: groundY + 8, w: 10, h: secFloorY - (groundY + 8) + 16, style: "underground_basalt" });
+  solids.push({ x: secX + 2, y: groundY + 8, w: dropX - (secX + 2), h: 10, style: "underground_basalt" });
+  solids.push({ x: dropX + dropW, y: groundY + 8, w: exitX - (dropX + dropW), h: 10, style: "underground_basalt" });
+  solids.push({ x: secX - 8, y: secFloorY, w: secW + 18, h: 18, style: "underground_basalt" });
+
+  chests.push({
+    id: "secret_potion_chest",
+    x: secX + 26,
+    y: secFloorY,
+    opened: false,
+    reward: "potion_bundle",
+  });
+  pickups.push({ id: `vsec_ac_${++ctx.uid}`, type: "acorn", x: secX + 62, y: secFloorY - 8, collected: false });
+  ladders.push({
+    id: "volcano_vault_exit_ladder",
+    x: exitX + 2,
+    topY: groundY - 2,
+    bottomY: secFloorY,
+    w: 12,
+  });
+
+  // Sky-Ladder Spire ("ladder" + high "chest" via floating stepping slabs)
+  const spireX = 376;
+  platforms.push({ x: spireX + 4, y: groundY - 18, w: 22, h: 5, style: "volcanic" });
+  platforms.push({ x: spireX + 18, y: groundY - 36, w: 22, h: 5, style: "volcanic" });
+  platforms.push({ x: spireX + 4, y: groundY - 54, w: 22, h: 5, style: "volcanic" });
+  platforms.push({ x: spireX + 16, y: groundY - 70, w: 22, h: 5, style: "volcanic" });
+  ladders.push({
+    id: "volcano_sky_chest_ladder",
+    x: spireX + 20,
+    topY: groundY - 114,
+    bottomY: groundY - 70,
+    w: 12,
+  });
+  platforms.push({ x: spireX + 32, y: groundY - 112, w: 48, h: 6, style: "volcanic" });
+  chests.push({
+    id: "volcano_sky_chest",
+    x: spireX + 58,
+    y: groundY - 112,
+    opened: false,
+    reward: "potion",
+  });
+  enemies.push(spawnEnemy("fire_bat", spireX + 56, groundY - 52, { uid: ++ctx.uid, patrolRange: 26 }));
+
+  // ==================== 2. PROCEDURAL VOLCANIC APPROACH (5 shuffled chunks) ====================
+  const chosenChunks = shuffle(rng, VOLCANO_CHUNKS).slice(0, 5);
+  let cursorX = 468;
+  for (let i = 0; i < chosenChunks.length; i += 1) {
+    const diff = i < 2 ? 0 : 1;
+    cursorX += buildVolcanoChunk(ctx, chosenChunks[i], cursorX, diff) + randInt(rng, 10, 16);
+  }
+
+  // ==================== 3. LAVA BRICK MINIBOSS ARENA (Consistent with sketch) ====================
+  const mbX = Math.max(1410, cursorX + 14);
+  const mbW = 248;
+  const mbTopY = groundY - 96;
+  const mbDoorH = 30;
+  const mbEntryTop = groundY - 36;
+
+  // Enclosed roofed Lava Brick dome (roof blocks falling lava rocks!)
+  solids.push({ x: mbX, y: mbTopY, w: mbW, h: 16, style: "lava_brick" });
+  solids.push({ x: mbX, y: mbTopY + 16, w: 16, h: mbEntryTop - (mbTopY + 16), style: "lava_brick" });
+  solids.push({
+    x: mbX + mbW - 16,
+    y: mbTopY + 16,
+    w: 16,
+    h: groundY - mbDoorH - (mbTopY + 16),
+    style: "lava_brick",
+  });
+
+  // Left entrance One-Way Wall (safe entry lip mbX..mbX+20 before left lava pit!)
+  oneWayWalls.push({
+    id: "temple_entrance",
+    x: mbX + 4,
+    y: mbEntryTop,
+    w: 8,
+    h: groundY - mbEntryTop,
+    allowDir: 1,
+  });
+
+  // Signature sketch floor: Left lava pit + Central basalt battle island + Right lava pit!
+  addLava(mbX + 20, 26);
+  solids.push({ x: mbX + 46, y: groundY - 4, w: mbW - 92, h: 24, style: "volcanic_rock" });
+  addLava(mbX + mbW - 46, 26);
+
+  // Mid-height dodge platform inside dome
+  platforms.push({ x: mbX + 96, y: groundY - 38, w: 54, h: 6, style: "volcanic" });
+
+  // Right locked exit door ("door opens when miniboss is killed")
+  doors.push({
+    id: "temple_exit_door",
+    x: mbX + mbW - 16,
+    y: groundY - mbDoorH,
+    w: 16,
+    h: mbDoorH,
+    style: "lava_brick",
+    open: false,
+    openProgress: 0,
+    unlockOnEnemyId: "temple_miniboss",
+  });
+
+  const templeZone = {
+    x: mbX,
+    y: mbTopY,
+    w: mbW,
+    h: groundY - mbTopY,
+    style: "lava_brick",
+    blocksFallingRocks: true,
+    entered: false,
+  };
+
+  const minibossX = mbX + 148;
+  enemies.push(
+    spawnEnemy("bigback_lava_worm", minibossX, groundY - 4, {
+      id: "temple_miniboss",
+      active: false,
+      state: "slither",
+      patrolRange: 48,
+      arenaMinX: mbX + 68,
+      arenaMaxX: mbX + mbW - 68,
+    }),
+  );
+
+  // ==================== 4. POST-MINIBOSS VOLCANIC GAUNTLET ====================
+  let postX = mbX + mbW;
+  // Sketch's wide stepping-stone lava crossing right outside the miniboss exit door
+  addLava(postX + 14, 72);
+  platforms.push({ x: postX + 22, y: groundY - 12, w: 22, h: 6, style: "volcanic" });
+  platforms.push({ x: postX + 54, y: groundY - 18, w: 22, h: 6, style: "volcanic" });
+  enemies.push(spawnEnemy("lava_bubble", postX + 48, groundY + 2, { uid: ++ctx.uid, patrolRange: 14 }));
+  pickups.push({ id: `vpost_ac_${++ctx.uid}`, type: "acorn", x: postX + 65, y: groundY - 28, collected: false });
+  postX += 104;
+
+  // 2 brisk randomized chunks before Boss Arena
+  const postChunks = shuffle(rng, [
+    "iron_ladder_cliff",
+    "rock_worm_ridge",
+    "steam_vent_ascent",
+    "caldera_lava_bridge",
+  ]).slice(0, 2);
+  for (const ch of postChunks) {
+    postX += buildVolcanoChunk(ctx, ch, postX, 1) + randInt(rng, 10, 14);
+  }
+
+  // ==================== 5. BIG ROCK BOSS ARENA & PORTAL ====================
+  const bossX = postX + 16;
+  const bossW = 268;
+  const bossFloorY = groundY;
+
+  oneWayWalls.push({
+    id: "boss_arena_entry",
+    x: bossX,
+    y: groundY - 68,
+    w: 8,
+    h: 68,
+    allowDir: 1,
+  });
+
+  floorGaps.push({ x: bossX, w: bossW + 64 });
+  solids.push({ x: bossX - 4, y: bossFloorY, w: bossW + 4, h: 30, style: "boss_obsidian" });
+  platforms.push({ x: bossX + 36, y: bossFloorY - 34, w: 40, h: 6, style: "volcanic" });
+  platforms.push({ x: bossX + 162, y: bossFloorY - 34, w: 40, h: 6, style: "volcanic" });
+
+  const bossZone = {
+    x: bossX,
+    y: bossFloorY - 78,
+    w: bossW,
+    h: 86,
+    entered: false,
+  };
+
+  const bossMarkerX = bossX + 168;
+  enemies.push(
+    spawnEnemy("big_rock", bossMarkerX, bossFloorY, {
+      id: "stage_boss",
+      active: false,
+      state: "normal",
+      patrolRange: 64,
+      arenaMinX: bossX + 36,
+      arenaMaxX: bossX + bossW - 44,
+    }),
+  );
+
+  const portal = {
+    x: bossX + bossW - 18,
+    y: bossFloorY,
+    unlocked: false,
+    visible: false,
+  };
+
+  // Right lava edge beyond arena so Pip stays safely in bounds
+  const rightEdgeX = bossX + bossW;
+  lavaZones.push({ x: rightEdgeX, y: groundY + 4, w: 68, h: 24 });
+
+  const stageLength = rightEdgeX + 64;
+  const maxHeroX = rightEdgeX - 6;
+
+  return {
+    stage: 4,
+    theme: "volcano",
+    name: "The Volcano",
+    fallingLavaRocks: true,
+    seed: seed >>> 0,
+    length: stageLength,
+    maxHeroX,
+    groundY,
+    worldMinY: -136,
+    worldMaxY: 184,
+    minibossMarkerX: minibossX,
+    bossMarkerX,
+    templeZone,
+    secretRoom: { x: secX, y: groundY + 8, w: secW, h: secFloorY - (groundY + 8), style: "volcano" },
+    bossZone,
+    platforms,
+    solids,
+    floorGaps,
+    waterZones: [],
+    lavaZones,
+    ladders,
     ghostBlocks,
     oneWayWalls,
     doors,
@@ -1893,6 +2359,9 @@ export function generateStage(stageNum = 1, seed = 1) {
   }
   if (stageNum === 3) {
     return generateOceanStage(seed);
+  }
+  if (stageNum === 4) {
+    return generateVolcanoStage(seed);
   }
   return generateGrasslandStage(seed);
 }

@@ -12,6 +12,7 @@ import {
   generateGrasslandStage,
   generateOceanStage,
   generateStage,
+  generateVolcanoStage,
 } from "../src/levelGen.js";
 import { GrasslandGameScene } from "../src/gameScene.js";
 import { createInitialQuestState } from "../src/state.js";
@@ -597,3 +598,161 @@ test("Gulper suction pulls Pip at an angle in front (or slightly above) and has 
   assert.equal(sceneStub.hero.x, behindX, "Expected zero suction behind Gulper");
   assert.equal(sceneStub.hero.y, behindY, "Expected zero vertical suction behind Gulper");
 });
+
+test("Stage 4 Volcano matches Forest-scale length, includes sketched landmarks, ladders, lava pools, and varies across seeds", () => {
+  const s1 = generateStage(4, 404);
+  const s2 = generateStage(4, 909);
+  assert.equal(s1.stage, 4);
+  assert.equal(s1.theme, "volcano");
+  assert.equal(s1.name, "The Volcano");
+  assert.equal(s1.fallingLavaRocks, true);
+  assert.ok(s1.length >= 2150 && s1.length <= 2750, `Expected Forest-scale length, got ${s1.length}`);
+
+  // Consistent opening landmarks: Lava Pools, Ghost Blocks underground vault + exit ladder, Sky Ladder + chest
+  assert.ok(s1.lavaZones.length >= 6, "Expected multiple bubbling lava pools");
+  assert.ok(s1.ghostBlocks.some((g) => g.id === "volcano_ghost_entry"));
+  assert.ok(s1.ladders.some((l) => l.id === "volcano_vault_exit_ladder"));
+  assert.ok(s1.ladders.some((l) => l.id === "volcano_sky_chest_ladder"));
+  assert.ok(s1.chests.some((c) => c.id === "volcano_sky_chest"));
+
+  // Roofed Lava Brick Miniboss Arena with Bigback Lava Worm + Big Rock Boss Arena + Portal
+  assert.equal(s1.templeZone.style, "lava_brick");
+  assert.equal(s1.templeZone.blocksFallingRocks, true);
+  const miniboss = s1.enemies.find((e) => e.id === "temple_miniboss");
+  assert.equal(miniboss.type, "bigback_lava_worm");
+  assert.equal(miniboss.active, false);
+  const boss = s1.enemies.find((e) => e.id === "stage_boss");
+  assert.equal(boss.type, "big_rock");
+  assert.equal(boss.active, false);
+  assert.equal(s1.portal.visible, false);
+
+  // Procedural variation across seeds
+  const types1 = s1.enemies.map((e) => `${e.type}@${Math.round(e.x)}`).join(",");
+  const types2 = s2.enemies.map((e) => `${e.type}@${Math.round(e.x)}`).join(",");
+  assert.notEqual(types1, types2, "Expected procedural enemy/chunk variation across seeds");
+});
+
+test("Stage 4 Lava Pool deals 15 damage and teleports Pip back to the last safe land touched", () => {
+  const stage = generateVolcanoStage(404);
+  const questState = createInitialQuestState(404);
+  questState.maxHp = 45;
+  questState.hp = 45;
+  let lavaSfxCount = 0;
+
+  const sceneStub = {
+    stage,
+    questState,
+    finished: false,
+    shakeTimer: 0,
+    hero: {
+      ...GrasslandGameScene.prototype._createHeroRuntime(),
+      x: stage.lavaZones[0].x + 10,
+      y: stage.lavaZones[0].y + 4,
+      lastSafeX: 52,
+      lastSafeY: stage.groundY,
+    },
+    sfx: {
+      playLavaSplash() {
+        lavaSfxCount += 1;
+      },
+      playHeroHurt() {},
+    },
+    _addPopup() {},
+    _emitHud() {},
+  };
+
+  GrasslandGameScene.prototype._handleLavaFall.call(sceneStub, stage.lavaZones[0]);
+  assert.equal(lavaSfxCount, 1);
+  assert.equal(questState.hp, 30, "Expected exact 15 lava damage");
+  assert.equal(sceneStub.hero.x, 52, "Expected teleport back to last safe X");
+  assert.equal(sceneStub.hero.y, stage.groundY, "Expected teleport back to last safe Y");
+});
+
+test("Stage 4 climbable iron ladders lift Pip smoothly and Miniboss dome blocks falling lava rocks", () => {
+  const stage = generateVolcanoStage(404);
+  const vaultLadder = stage.ladders.find((l) => l.id === "volcano_vault_exit_ladder");
+  assert.ok(vaultLadder);
+
+  const sceneStub = {
+    stage,
+    questState: createInitialQuestState(404),
+    finished: false,
+    time: 0,
+    cameraX: stage.templeZone.x,
+    cameraY: 0,
+    shakeTimer: 0,
+    input: { left: false, right: false, up: true, down: false, jumpPressed: false, swordPressed: false, bowPressed: false, potionPressed: false },
+    hero: {
+      ...GrasslandGameScene.prototype._createHeroRuntime(),
+      x: vaultLadder.x + 5,
+      y: vaultLadder.bottomY - 4,
+    },
+    projectiles: [],
+    fallingRocks: [
+      {
+        x: stage.templeZone.x + 80,
+        y: stage.templeZone.y - 4,
+        vx: 0,
+        vy: 32,
+        floorY: stage.templeZone.y,
+        shatterTimer: 0,
+      },
+    ],
+    lavaRockSpawnTimer: 5,
+    sfx: {
+      playLadderStep() {},
+      playRockShatter() {},
+      playJump() {},
+    },
+    _getActiveSolids: GrasslandGameScene.prototype._getActiveSolids,
+    _isOverFloorGap: GrasslandGameScene.prototype._isOverFloorGap,
+    _isOverWater: GrasslandGameScene.prototype._isOverWater,
+    _isOverLava: GrasslandGameScene.prototype._isOverLava,
+    _addPopup() {},
+    _damageHero() {},
+  };
+
+  const yBefore = sceneStub.hero.y;
+  GrasslandGameScene.prototype._updateHero.call(sceneStub, 0.25);
+  assert.equal(sceneStub.hero.onLadder, true);
+  assert.ok(sceneStub.hero.y < yBefore, "Expected Pip to climb upward on ladder");
+
+  // Falling lava rock shatters cleanly on top of the Lava Brick Miniboss Arena roof!
+  GrasslandGameScene.prototype._updateFallingLavaRocks.call(sceneStub, 0.2);
+  assert.ok(sceneStub.fallingRocks[0].shatterTimer > 0, "Expected lava rock to shatter on dome roof");
+  assert.ok(sceneStub.fallingRocks[0].y <= stage.templeZone.y, "Lava rock must not pass through dome roof");
+});
+
+test("Stage 4 Boss Big Rock unleashes Quake Slam shockwaves and persists crumbled upon defeat", () => {
+  const stage = generateVolcanoStage(404);
+  const boss = stage.enemies.find((e) => e.id === "stage_boss");
+  boss.active = true;
+  boss.state = "windup";
+  boss.stateTimer = 0.7;
+
+  let slamSfx = 0;
+  const sceneStub = {
+    stage,
+    questState: createInitialQuestState(404),
+    stageStats: { enemiesDefeated: 0, xpEarned: 0, acornsEarned: 0, potionsUsed: 0 },
+    shakeTimer: 0,
+    projectiles: [],
+    sfx: {
+      playBossSlam() {
+        slamSfx += 1;
+      },
+      playBossFall() {},
+    },
+    _addPopup() {},
+  };
+
+  GrasslandGameScene.prototype._updateBigRock.call(sceneStub, boss, 0.1, -60, 60, boss.homeY);
+  assert.equal(boss.state, "slam");
+  assert.equal(slamSfx, 1);
+  const waves = sceneStub.projectiles.filter((p) => p.kind === "quake_wave");
+  assert.equal(waves.length, 2, "Expected left and right quake shockwaves from Big Rock Slam");
+
+  GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, boss);
+  assert.equal(boss.persistDefeated, true, "Big Rock should remain as a smoking boulder pile on defeat");
+});
+
