@@ -5,12 +5,12 @@
  */
 
 import { QuestSfx } from "./audio.js";
-import { STAGE_THEMES } from "./constants.js";
 import { GrasslandGameScene } from "./gameScene.js";
 import { generateStage } from "./levelGen.js";
 import { QuestMusic } from "./music.js";
 import { drawHeroSprite } from "./sprites.js";
 import {
+  advanceToNextStage,
   applyRoguelikePerk,
   createInitialQuestState,
   formatSaveSummary,
@@ -181,12 +181,6 @@ class SquirrelQuestApp {
     // Stage Clear & Defeat buttons
     this.dom.btnStageContinue.addEventListener("click", () => {
       this.dom.stageClearModal.classList.add("hidden");
-      if (this.questState.stage < 2) {
-        this.questState.stage = 2;
-        this.questState.location = STAGE_THEMES[1]?.name || "The Forest";
-      }
-      // Roll a fresh procedural seed for the next stage run
-      this.questState.runSeed = ((this.questState.runSeed * 1664525 + 1013904223) >>> 0) || 1;
       saveQuest(this.questState);
       this._startStagePlay();
     });
@@ -463,6 +457,9 @@ class SquirrelQuestApp {
     this.gameScene.clearInputs();
     this.questState.stagesCleared += 1;
 
+    const completedStage = this.questState.stage;
+    const completedLocation = this.questState.location;
+
     // Snapshot pre-level-up numbers BEFORE resolving so we can animate XP pouring in & Level-Ups!
     const earnedXp = Math.max(0, Math.min(this.questState.xp, stageStats.xpEarned || 0));
     const preSnapshot = {
@@ -477,15 +474,17 @@ class SquirrelQuestApp {
       acorns: this.questState.acorns,
     };
 
-    // Persist automatic end-of-stage level-ups & full heal immediately so progress is always safe
+    // Resolve end-of-stage level-ups & advance checkpoint to the start of the next stage immediately,
+    // so reloading or returning to Title at any point resumes cleanly at the next stage start!
     const lvlRes = resolveStageLevelUps(this.questState);
+    advanceToNextStage(this.questState, 2);
     saveQuest(this.questState);
 
     // Switch to simple, stage-independent between-stages music!
     this.music.setTheme("intermission");
     this.music.setSilent(false);
 
-    this.dom.clearTitle.textContent = `Stage ${this.questState.stage} Complete: ${this.questState.location}`;
+    this.dom.clearTitle.textContent = `Stage ${completedStage} Complete: ${completedLocation}`;
     this.dom.levelupBanner.classList.add("hidden");
     this.dom.clearLevelupChip.classList.add("hidden");
 
@@ -494,7 +493,7 @@ class SquirrelQuestApp {
     this.perkChosen = false;
     this.dom.btnStageContinue.disabled = true;
     this.dom.clearNextNote.classList.add("hidden");
-    this._renderPerkChoices(stageStats);
+    this._renderPerkChoices(stageStats, completedStage);
 
     this._startClearAnimation(preSnapshot, earnedXp, lvlRes, stageStats);
     this.dom.stageClearModal.classList.remove("hidden");
@@ -794,7 +793,7 @@ class SquirrelQuestApp {
     );
   }
 
-  _renderPerkChoices(stageStats) {
+  _renderPerkChoices(stageStats, completedStage = 1) {
     this.dom.perkChoices.innerHTML = "";
     this.stagePerks.forEach((perk, index) => {
       const btn = document.createElement("button");
@@ -844,7 +843,7 @@ class SquirrelQuestApp {
         );
         this.dom.btnStageContinue.disabled = false;
         this.dom.clearNextNote.textContent =
-          this.questState.stage < 2
+          completedStage < 2
             ? `Blessed with ${perk.name}! Click Continue to venture into Stage 2: The Forest!`
             : `Blessed with ${perk.name}! Click Continue to explore a fresh procedural Forest run (Stage 3 coming next!).`;
         this.dom.clearNextNote.classList.remove("hidden");

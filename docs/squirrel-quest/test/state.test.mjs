@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 
 import {
   SAVE_KEY,
+  advanceToNextStage,
   applyRoguelikePerk,
   awardEnemyRewards,
   calculateDamage,
@@ -126,6 +127,40 @@ test("combat damage, bow vs sword balance, potions, end-of-stage level-ups, and 
   applyRoguelikePerk(state, "keen_blade");
   assert.equal(state.attack, atkBefore + 3);
   assert.ok(state.perks.includes("keen_blade"));
+});
+
+test("end-of-stage checkpoint advances and persists next stage so mid-stage reload resumes from stage start", () => {
+  const storage = createMemoryStorage();
+  const state = createInitialQuestState(101);
+  saveQuest(state, storage);
+
+  // Mid-Stage 1 combat mutates in-memory state without overwriting saved checkpoint
+  state.hp = 12;
+  state.potions = 1;
+  const midStage1Reload = loadSavedQuest(storage);
+  assert.equal(midStage1Reload.stage, 1);
+  assert.equal(midStage1Reload.hp, 30);
+  assert.equal(midStage1Reload.potions, 2);
+
+  // End of Stage 1: resolve level-up, advance checkpoint to Stage 2, apply perk, save!
+  awardEnemyRewards(state, 90, 20);
+  resolveStageLevelUps(state);
+  advanceToNextStage(state, 2);
+  applyRoguelikePerk(state, "keen_blade");
+  saveQuest(state, storage);
+
+  // Mid-Stage 2 damage & potion use without saving
+  state.hp = 7;
+  state.potions = 0;
+
+  // Refreshing mid-Stage 2 restores the clean Stage 2 start checkpoint!
+  const midStage2Reload = loadSavedQuest(storage);
+  assert.equal(midStage2Reload.stage, 2);
+  assert.equal(midStage2Reload.location, "The Forest");
+  assert.equal(midStage2Reload.level, 2);
+  assert.equal(midStage2Reload.hp, midStage2Reload.maxHp);
+  assert.equal(midStage2Reload.potions, 1);
+  assert.ok(midStage2Reload.perks.includes("keen_blade"));
 });
 
 test("sanitizes corrupted save data and handles throwing storage gracefully", () => {

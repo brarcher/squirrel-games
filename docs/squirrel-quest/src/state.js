@@ -205,6 +205,22 @@ export function resolveStageLevelUps(state) {
   };
 }
 
+/**
+ * Advances questState to the start checkpoint of the next playable stage
+ * with a fresh procedural run seed.
+ */
+export function advanceToNextStage(state, maxAvailableStage = 2) {
+  const nextStage = Math.min(maxAvailableStage, Math.max(1, (state.stage || 1) + 1));
+  const theme = STAGE_THEMES[nextStage - 1] || STAGE_THEMES[STAGE_THEMES.length - 1];
+  state.stage = nextStage;
+  state.location = theme ? theme.name : state.location;
+  state.runSeed = ((state.runSeed * 1664525 + 1013904223) >>> 0) || 1;
+  return {
+    stage: state.stage,
+    location: state.location,
+  };
+}
+
 export function pickRoguelikePerks(rng = Math.random, count = 3) {
   const pool = [...ROGUELIKE_PERKS];
   const chosen = [];
