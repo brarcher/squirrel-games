@@ -1044,15 +1044,25 @@ test("Stage 5 Mine mechanics: C4 pickup & auto-plant blast, sword-breakable wall
   assert.equal(qs.hp, 30, "Jumping ~1/2 jump upward above TNT should take zero blast damage");
   assert.equal(tntMob.hp, 10, "Expected baddie on TNT to take 50 HP explosion damage (60 -> 10)");
 
-  // 8. Unstable Earth crumbles & falls away in 2 seconds once Pip walks onto it!
+  // 8. Unstable Earth crumbles & falls away left-to-right in 2 seconds once Pip walks onto it!
   const uf = stage.unstableFloors[0];
+  const ufRight = stage.unstableFloors[stage.unstableFloors.length - 1];
   sceneStub.hero.x = uf.x + 8;
   sceneStub.hero.y = uf.y;
   sceneStub.hero.onGround = true;
   GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 0.1);
   assert.equal(uf.state, "shaking");
   assert.ok(crumbleSfx >= 1);
-  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 2.2);
+  assert.ok(
+    uf.timer < ufRight.timer,
+    `Expected left tile to collapse before right tile (${uf.timer} < ${ufRight.timer})`,
+  );
+  // Advance partway: leftmost tile falls first while rightmost tile is still shaking!
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 1.45);
+  assert.equal(uf.state, "fallen", "Expected leftmost unstable tile to fall first");
+  assert.equal(ufRight.state, "shaking", "Expected rightmost unstable tile to fall last");
+  // Advance remainder: entire unstable bridge has fallen by ~2s
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 0.8);
   assert.ok(stage.unstableFloors.every((t) => t.state === "fallen"));
 });
 

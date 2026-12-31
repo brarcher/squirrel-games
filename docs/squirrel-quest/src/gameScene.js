@@ -725,15 +725,19 @@ export class GrasslandGameScene {
           h.x - halfW < uf.x + uf.w - 1 &&
           Math.abs(h.y - uf.y) <= 4;
         if (standingOn) {
-          // Trigger the entire unstable bridge in a crisp 2-second collapse wave so Pip falls cleanly!
+          // Trigger the entire unstable bridge in a crisp left-to-right collapse wave
+          // starting from the left side where Pip enters and completing at ~2.0s!
           if (typeof this.sfx.playEarthCrumble === "function") this.sfx.playEarthCrumble();
           this.shakeTimer = 0.22;
           this._addPopup(uf.x + uf.w / 2, uf.y - 16, "FLOOR CRUMBLING!", "#ffbe4d");
-          for (let j = 0; j < unstableList.length; j += 1) {
-            const tile = unstableList[j];
+          const orderedByLeft = [...unstableList].sort((a, b) => a.x - b.x);
+          const stepDelay = 0.1;
+          const maxWaveSpan = Math.max(0, (orderedByLeft.length - 1) * stepDelay);
+          for (let j = 0; j < orderedByLeft.length; j += 1) {
+            const tile = orderedByLeft[j];
             if (tile.state === "solid") {
               tile.state = "shaking";
-              tile.timer = Math.max(0.4, crumbleDelay - Math.abs(j - i) * 0.08);
+              tile.timer = Math.max(0.4, crumbleDelay - maxWaveSpan + j * stepDelay);
             }
           }
         }
