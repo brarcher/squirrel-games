@@ -1450,8 +1450,17 @@ test("Stage 6 Frosthorn Yeti shakes tunnel icicles loose and Borealis Frost Drag
     },
   };
 
+  // Walking straight through the Frozen Mountain Tunnel one-way gate on the ground floor (y = tz.floorY,
+  // below stage.groundY!) must immediately activate Frosthorn Yeti without jumping onto the platform!
+  const tz = stage.templeZone;
+  assert.equal(yeti.active, false);
+  sceneStub.hero.x = tz.x + 15;
+  sceneStub.hero.y = tz.floorY;
+  GrasslandGameScene.prototype._checkZoneTriggers.call(sceneStub);
+  assert.equal(tz.entered, true, "Expected entering the Frozen Mountain Tunnel on the floor to trigger templeZone");
+  assert.equal(yeti.active, true, "Expected Frosthorn Yeti to spawn immediately past the one-way wall");
+
   // Frosthorn Yeti strictly rotates stomp -> roll -> breath
-  yeti.active = true;
   const yetiMoves = [];
   for (let i = 0; i < 3; i += 1) {
     yeti.state = "stalk";

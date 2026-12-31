@@ -513,11 +513,18 @@ export class GrasslandGameScene {
       this._addPopup(h.x, h.y - 26, "AMBUSH! DEFEAT ALL FOES!", "#ff9eb0");
     }
 
-    // 1. Stone Temple / Wood Fort / Ocean Miniboss Sanctuary entry trigger -> Miniboss spawns!
+    // 1. Stone Temple / Wood Fort / Ocean Sanctuary / Frozen Mountain Tunnel entry trigger -> Miniboss spawns!
     const tz = this.stage.templeZone;
+    const tzFloorY = tz
+      ? (tz.floorY ?? (tz.y != null && tz.h != null ? tz.y + tz.h : this.stage.groundY))
+      : this.stage.groundY;
     const inTemple = this.stage.underwater
       ? tz && h.x > tz.x + 12 && h.x < tz.x + tz.w - 12 && h.y > tz.y + 8 && h.y <= tz.y + tz.h + 4
-      : tz && h.x > tz.x + 20 && h.x < tz.x + tz.w && h.y <= this.stage.groundY + 2;
+      : tz &&
+        h.x > tz.x + 12 &&
+        h.x < tz.x + tz.w &&
+        h.y <= tzFloorY + 4 &&
+        (tz.ceilY == null || h.y > tz.ceilY);
     if (tz && !tz.entered && inTemple) {
       tz.entered = true;
       for (const door of this.stage.doors || []) {
