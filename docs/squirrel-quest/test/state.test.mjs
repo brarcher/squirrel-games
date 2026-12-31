@@ -225,7 +225,7 @@ test("sanitizes corrupted save data and handles throwing storage gracefully", ()
   assert.equal(clearSavedQuest(brokenStorage), false);
 });
 
-test("QuestMusic supports every theme in MUSIC_THEMES including title, grassland, forest, ocean, volcano, miniboss, and boss", () => {
+test("QuestMusic supports every theme in MUSIC_THEMES including title, grassland, forest, ocean, volcano, mine, miniboss, and boss", () => {
   const music = new QuestMusic();
   assert.equal(music.enabled, false);
   assert.equal(music.theme, "title");
@@ -236,6 +236,7 @@ test("QuestMusic supports every theme in MUSIC_THEMES including title, grassland
   assert.ok(ids.includes("forest"));
   assert.ok(ids.includes("ocean"));
   assert.ok(ids.includes("volcano"));
+  assert.ok(ids.includes("mine"));
   assert.ok(ids.includes("miniboss"));
   assert.ok(ids.includes("boss"));
   assert.ok(ids.includes("intermission"));

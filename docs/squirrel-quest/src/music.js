@@ -42,6 +42,12 @@ export const MUSIC_THEMES = [
     description: "Rhythmic D-Phrygian volcanic trek with forge-brass melody, crackling ember arpeggios, molten bass, and tribal anvil drums.",
   },
   {
+    id: "mine",
+    label: "Stage 5 — Deep Infected Mine",
+    mood: "Dark & Subterranean",
+    description: "Echoing C-minor cavern exploration with water-drop celesta chimes, hollow subterranean bass, distant pickaxe clinks, and brooding mine pads.",
+  },
+  {
     id: "miniboss",
     label: "Miniboss — Guardian Encounter",
     mood: "Dark & Ominous",
@@ -545,6 +551,53 @@ const VOLCANO_PADS = {
   56: ["A2", "E3", "Cs4"],
 };
 
+/* ==================== THEME 7: STAGE 5 MINE (DEEP INFECTED MINE) ==================== */
+
+// 64 atmospheric subterranean eighth-note steps (~0.25s each) in C Natural Minor —
+// echoing water-drop cavern chimes, hollow underground bass, distant pickaxe clinks & brooding pads.
+const MINE_LEAD = [
+  "C5", null, null, "Eb5", null, null, "G5", null,
+  "Fs5", null, "G5", null, "Eb5", null, null, null,
+  "F5", null, null, "Eb5", "D5", null, "C5", null,
+  "Bb4", null, null, "G4", null, null, null, null,
+  "Ab4", null, null, "C5", null, null, "Eb5", null,
+  "D5", null, "C5", null, "G4", null, null, null,
+  "F4", null, "Ab4", null, "C5", null, "Eb5", "D5",
+  "C5", null, "G4", null, "C5", null, null, null,
+];
+
+const MINE_ARP = [
+  "C3", null, "G3", "Eb4", null, "G3", "C4", null,
+  "C3", null, "G3", "Fs4", null, "G3", "Eb4", null,
+  "F3", null, "C4", "Ab4", null, "C4", "F4", null,
+  "G3", null, "D4", "Bb4", null, "D4", "G4", null,
+  "Ab2", null, "Eb3", "C4", null, "Eb3", "Ab3", null,
+  "G2", null, "D3", "B3", null, "D3", "G3", null,
+  "F2", null, "C3", "Ab3", "G2", null, "D3", "B3",
+  "C3", null, "G3", "Eb4", "C4", null, null, null,
+];
+
+const MINE_BASS = [
+  "C2", null, null, null, "G2", null, null, null,
+  "C2", null, null, null, "Eb2", null, null, null,
+  "F2", null, null, null, "C2", null, null, null,
+  "G2", null, null, null, "D2", null, null, null,
+  "Ab1", null, null, null, "Eb2", null, null, null,
+  "G2", null, null, null, "D2", null, null, null,
+  "F2", null, null, null, "G2", null, null, null,
+  "C2", null, null, null, "G2", null, "C2", null,
+];
+
+const MINE_PADS = {
+  0: ["C3", "G3", "Eb4"],
+  16: ["F2", "C3", "Ab3"],
+  24: ["G2", "D3", "Bb3"],
+  32: ["Ab2", "Eb3", "C4"],
+  40: ["G2", "D3", "B3"],
+  48: ["F2", "C3", "Ab3"],
+  56: ["C3", "G3", "Eb4"],
+};
+
 export class QuestMusic {
   constructor() {
     this.ctx = null;
@@ -658,6 +711,7 @@ export class QuestMusic {
     if (this.theme === "forest") return 2650;
     if (this.theme === "ocean") return 1950;
     if (this.theme === "volcano") return 2950;
+    if (this.theme === "mine") return 1850;
     if (this.theme === "boss") return 3500;
     if (this.theme === "intermission") return 2600;
     if (this.theme === "miniboss") return 1350;
@@ -681,9 +735,11 @@ export class QuestMusic {
               ? 0.024
               : this.theme === "volcano"
                 ? 0.032
-                : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
-                  ? 0.0001
-                  : 0.055;
+                : this.theme === "mine"
+                  ? 0.022
+                  : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
+                    ? 0.0001
+                    : 0.055;
     this._setWindLevel(windLevel);
   }
 
@@ -804,13 +860,15 @@ export class QuestMusic {
             ? 0.24
             : this.theme === "volcano"
               ? 0.195
-              : this.theme === "miniboss"
-                ? 0.225
-                : this.theme === "boss"
-                  ? 0.155
-                  : this.theme === "intermission"
-                    ? 0.28
-                    : 0.44;
+              : this.theme === "mine"
+                ? 0.25
+                : this.theme === "miniboss"
+                  ? 0.225
+                  : this.theme === "boss"
+                    ? 0.155
+                    : this.theme === "intermission"
+                      ? 0.28
+                      : 0.44;
     const loopLen =
       this.theme === "grassland"
         ? GRASS_LEAD.length
@@ -820,13 +878,15 @@ export class QuestMusic {
             ? OCEAN_LEAD.length
             : this.theme === "volcano"
               ? VOLCANO_LEAD.length
-              : this.theme === "miniboss"
-                ? MINIBOSS_LEAD.length
-                : this.theme === "boss"
-                  ? BOSS_LEAD.length
-                  : this.theme === "intermission"
-                    ? INTERMISSION_LEAD.length
-                    : TITLE_FLUTE.length;
+              : this.theme === "mine"
+                ? MINE_LEAD.length
+                : this.theme === "miniboss"
+                  ? MINIBOSS_LEAD.length
+                  : this.theme === "boss"
+                    ? BOSS_LEAD.length
+                    : this.theme === "intermission"
+                      ? INTERMISSION_LEAD.length
+                      : TITLE_FLUTE.length;
 
     while (this.nextStepTime < this.ctx.currentTime + 0.18) {
       if (this.theme === "grassland") {
@@ -837,6 +897,8 @@ export class QuestMusic {
         this._scheduleOceanStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "volcano") {
         this._scheduleVolcanoStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
+      } else if (this.theme === "mine") {
+        this._scheduleMineStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "miniboss") {
         this._scheduleMinibossStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "boss") {
@@ -849,6 +911,111 @@ export class QuestMusic {
       this.stepIndex = (this.stepIndex + 1) % loopLen;
       this.nextStepTime += stepDuration;
     }
+  }
+
+  _scheduleMineStep(idx, time, dur) {
+    // 1. Brooding dark subterranean cavern pads
+    const chord = MINE_PADS[idx];
+    if (chord) {
+      for (const note of chord) {
+        if (NOTE_FREQ[note]) {
+          this._playPadVoice(NOTE_FREQ[note], time, dur * 12.0, 0.064);
+        }
+      }
+    }
+
+    // 2. Echoing crystalline water-drop celesta lead (with cavernous multi-tap echo!)
+    const lead = MINE_LEAD[idx];
+    if (lead && NOTE_FREQ[lead]) {
+      const hz = NOTE_FREQ[lead];
+      this._playCavernChime(hz, time, dur * 2.8, 0.145);
+      this._playCavernChime(hz, time + 0.19, dur * 2.2, 0.052);
+      this._playCavernChime(hz, time + 0.38, dur * 1.8, 0.022);
+    }
+
+    // 3. Creeping low-mid hollow cavern marimba pluck
+    const arp = MINE_ARP[idx];
+    if (arp && NOTE_FREQ[arp]) {
+      this._playPluck(NOTE_FREQ[arp], time, dur * 1.65, "triangle", 0.072);
+    }
+
+    // 4. Deep resonant hollow underground bass
+    const bass = MINE_BASS[idx];
+    if (bass && NOTE_FREQ[bass]) {
+      this._playOminousBass(NOTE_FREQ[bass], time, dur * 3.4, 0.175);
+    }
+
+    // 5. Sparse subterranean thump + distant metallic pickaxe clink with cave echo!
+    const beat = idx % 16;
+    if (beat === 0 || beat === 10) {
+      this._playLowDrum(time, beat === 0 ? 0.14 : 0.085, beat === 0 ? 72 : 62);
+    }
+    if (beat === 6 || beat === 14) {
+      this._playPickaxeClink(time, beat === 6 ? 0.036 : 0.026);
+      this._playPickaxeClink(time + 0.21, beat === 6 ? 0.014 : 0.01);
+    }
+  }
+
+  _playCavernChime(freq, startTime, duration, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const gain2 = ctx.createGain();
+
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(freq, startTime);
+
+    // Subtle shimmering bell overtone for damp underground acoustics
+    osc2.type = "triangle";
+    osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    gain2.gain.setValueAtTime(0.0001, startTime);
+    gain2.gain.linearRampToValueAtTime(peakGain * 0.24, startTime + 0.008);
+    gain2.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.52);
+
+    osc1.connect(gain);
+    osc2.connect(gain2);
+    gain.connect(this.filter);
+    gain2.connect(this.filter);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc1.stop(startTime + duration + 0.05);
+    osc2.stop(startTime + duration + 0.05);
+  }
+
+  _playPickaxeClink(time, peak) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc1.type = "triangle";
+    osc1.frequency.setValueAtTime(1480, time);
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(2217, time);
+
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(peak, time + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.12);
+
+    osc1.connect(gain);
+    osc2.connect(gain);
+    gain.connect(this.filter);
+
+    osc1.start(time);
+    osc2.start(time);
+    osc1.stop(time + 0.14);
+    osc2.stop(time + 0.14);
   }
 
   _scheduleVolcanoStep(idx, time, dur) {

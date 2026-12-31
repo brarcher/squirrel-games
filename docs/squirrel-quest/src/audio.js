@@ -124,6 +124,48 @@ export const SFX_CATALOG = [
     description: "Earth-shaking caldera rumble as Big Rock unleashes magma shockwaves.",
   },
   {
+    id: "wall_break",
+    method: "playWallBreak",
+    label: "Mineable Wall Shatter",
+    category: "Movement",
+    description: "Crunchy timber-and-ore shatter when Pip slashes through a breakable mine wall.",
+  },
+  {
+    id: "elevator",
+    method: "playElevator",
+    label: "Mine Elevator Lift",
+    category: "Movement",
+    description: "Mechanical winch clank and rising iron hum when stepping onto a mine elevator.",
+  },
+  {
+    id: "tnt_tick",
+    method: "playTntTick",
+    label: "TNT / C4 Fuse Tick",
+    category: "Combat",
+    description: "Urgent countdown beep and sizzling fuse warning on TNT pads or planted C4.",
+  },
+  {
+    id: "explosion",
+    method: "playExplosion",
+    label: "TNT / C4 Blast Explosion",
+    category: "Combat",
+    description: "Heavy underground cavern detonation when TNT or C4 ground blows up.",
+  },
+  {
+    id: "earth_crumble",
+    method: "playEarthCrumble",
+    label: "Unstable Earth Crumble",
+    category: "Movement",
+    description: "Cascading pebbles and collapsing stone as unstable mine flooring gives way.",
+  },
+  {
+    id: "worm_punch",
+    method: "playWormPunch",
+    label: "Wiggle Worm Boxing Punch",
+    category: "Combat",
+    description: "Heavy boxing-glove swoosh and thump from Wiggle Worm's haymaker.",
+  },
+  {
     id: "pickup",
     method: "playPickup",
     label: "Acorn / Chest Pickup",
@@ -318,6 +360,49 @@ export class QuestSfx {
     this._tone(135, 38, 0.42, "sawtooth", 0.16);
     this._tone(92, 34, 0.46, "triangle", 0.16, 0.03);
     this._tone(220, 65, 0.24, "square", 0.08, 0.02);
+  }
+
+  playWallBreak() {
+    // Crunchy timber & ore shatter when breaking a mineable wall
+    this._tone(220, 72, 0.15, "square", 0.12);
+    this._tone(380, 115, 0.11, "sawtooth", 0.09, 0.03);
+    this._tone(150, 52, 0.18, "triangle", 0.11, 0.06);
+  }
+
+  playElevator() {
+    // Mechanical winch clank + smooth rising iron hum
+    this._tone(420, 260, 0.06, "square", 0.08);
+    this._tone(145, 290, 0.28, "triangle", 0.11, 0.05);
+    this._tone(290, 435, 0.22, "sine", 0.06, 0.08);
+  }
+
+  playTntTick() {
+    // Crisp warning countdown beep + short fuse sizzle
+    this._tone(880, 820, 0.07, "square", 0.09);
+    this._tone(1320, 960, 0.05, "triangle", 0.06, 0.05);
+  }
+
+  playExplosion() {
+    // Heavy subterranean TNT / C4 blast boom!
+    this._tone(155, 32, 0.48, "sawtooth", 0.18);
+    this._tone(95, 28, 0.54, "triangle", 0.18, 0.02);
+    this._tone(320, 58, 0.28, "square", 0.12, 0.03);
+    this._tone(210, 44, 0.36, "sawtooth", 0.11, 0.12);
+  }
+
+  playEarthCrumble() {
+    // Cascading loose pebbles & collapsing mine floor
+    this._tone(310, 130, 0.1, "square", 0.08);
+    this._tone(240, 95, 0.12, "triangle", 0.09, 0.06);
+    this._tone(185, 68, 0.16, "sawtooth", 0.08, 0.12);
+    this._tone(135, 52, 0.18, "triangle", 0.09, 0.18);
+  }
+
+  playWormPunch() {
+    // Punchy boxing-glove swoosh and impact thump for Wiggle Worm!
+    this._tone(480, 140, 0.11, "sawtooth", 0.11);
+    this._tone(160, 58, 0.16, "square", 0.13, 0.05);
+    this._tone(110, 46, 0.18, "triangle", 0.12, 0.07);
   }
 
   playPickup() {
