@@ -48,6 +48,12 @@ export const MUSIC_THEMES = [
     description: "Echoing C-minor cavern exploration with water-drop celesta chimes, hollow subterranean bass, distant pickaxe clinks, and brooding mine pads.",
   },
   {
+    id: "snowy_peaks",
+    label: "Stage 6 — Snowy Peaks",
+    mood: "Crisp & Magical",
+    description: "Sparkling D-major/B-minor alpine trek with crystalline frost celesta, cascading snow-harp arpeggios, shimmering aurora pads, soft sleigh-bell dust, and highland breeze.",
+  },
+  {
     id: "miniboss",
     label: "Miniboss — Guardian Encounter",
     mood: "Dark & Ominous",
@@ -598,6 +604,61 @@ const MINE_PADS = {
   56: ["C3", "G3", "Eb4"],
 };
 
+/* ==================== THEME 10: STAGE 6 SNOWY PEAKS ==================== */
+
+// 64 crisp alpine eighth-note steps (~0.215s each) in D Major / B Minor —
+// sparkling frost celesta melody, cascading snow-harp arpeggios, shimmering aurora pads,
+// warm highland cello bass, and crisp sleigh-bell dust!
+const SNOW_LEAD = [
+  // Phrase A: Crisp mountain sunrise (Bm7 -> Gmaj7 -> Dmaj7 -> Aadd9)
+  "Fs5", null, "B5", null, "A5", "Fs5", "E5", null,
+  "D5", null, "E5", "Fs5", "A5", null, null, null,
+  "B5", null, "D6", null, "A5", "Fs5", "E5", "D5",
+  "E5", null, "Fs5", null, "A5", null, null, null,
+
+  // Phrase B: Soaring aurora ridge (Em7 -> Bm7 -> Gmaj7 -> A7sus4 -> D)
+  "G5", null, "B5", "A5", "G5", null, "Fs5", "E5",
+  "Fs5", null, "D5", "B4", "D5", null, "Fs5", null,
+  "G5", null, "A5", "B5", "D6", null, "A5", "Fs5",
+  "E5", null, "Fs5", "E5", "D5", null, null, null,
+];
+
+const SNOW_ARP = [
+  "B3", "Fs4", "D5", "Fs4", "B3", "Fs4", "D5", "Fs4",
+  "G3", "D4", "B4", "D4", "G3", "D4", "B4", "D4",
+  "D3", "A3", "Fs4", "A3", "D3", "A3", "Fs4", "A3",
+  "A3", "E4", "B4", "E4", "A3", "E4", "Cs5", "E4",
+
+  "E3", "B3", "G4", "B3", "E3", "B3", "G4", "B3",
+  "B3", "Fs4", "D5", "Fs4", "B3", "Fs4", "D5", "Fs4",
+  "G3", "D4", "B4", "D4", "A3", "E4", "Cs5", "E4",
+  "D3", "A3", "Fs4", "A3", "D4", "Fs4", "A4", null,
+];
+
+const SNOW_BASS = [
+  "B2", null, null, "Fs2", "B2", null, "D3", null,
+  "G2", null, null, "D3", "G2", null, "B2", null,
+  "D2", null, null, "A2", "D3", null, "Fs2", null,
+  "A2", null, null, "E2", "A2", null, "Cs3", null,
+
+  "E2", null, null, "B2", "E3", null, "G2", null,
+  "B2", null, null, "Fs2", "B2", null, "D3", null,
+  "G2", null, "D3", null, "A2", null, "E2", null,
+  "D2", null, "A2", null, "D2", null, null, null,
+];
+
+const SNOW_PADS = {
+  0: ["B2", "Fs3", "D4", "A4"],
+  8: ["G2", "D3", "B3", "Fs4"],
+  16: ["D3", "A3", "Fs4"],
+  24: ["A2", "E3", "B3", "Cs4"],
+  32: ["E3", "B3", "G4"],
+  40: ["B2", "Fs3", "D4"],
+  48: ["G2", "D3", "B3"],
+  52: ["A2", "E3", "Cs4"],
+  56: ["D3", "A3", "Fs4"],
+};
+
 export class QuestMusic {
   constructor() {
     this.ctx = null;
@@ -712,6 +773,7 @@ export class QuestMusic {
     if (this.theme === "ocean") return 1950;
     if (this.theme === "volcano") return 2950;
     if (this.theme === "mine") return 1850;
+    if (this.theme === "snowy_peaks") return 3850;
     if (this.theme === "boss") return 3500;
     if (this.theme === "intermission") return 2600;
     if (this.theme === "miniboss") return 1350;
@@ -737,9 +799,11 @@ export class QuestMusic {
                 ? 0.032
                 : this.theme === "mine"
                   ? 0.022
-                  : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
-                    ? 0.0001
-                    : 0.055;
+                  : this.theme === "snowy_peaks"
+                    ? 0.038
+                    : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
+                      ? 0.0001
+                      : 0.055;
     this._setWindLevel(windLevel);
   }
 
@@ -862,13 +926,15 @@ export class QuestMusic {
               ? 0.195
               : this.theme === "mine"
                 ? 0.25
-                : this.theme === "miniboss"
-                  ? 0.225
-                  : this.theme === "boss"
-                    ? 0.155
-                    : this.theme === "intermission"
-                      ? 0.28
-                      : 0.44;
+                : this.theme === "snowy_peaks"
+                  ? 0.215
+                  : this.theme === "miniboss"
+                    ? 0.225
+                    : this.theme === "boss"
+                      ? 0.155
+                      : this.theme === "intermission"
+                        ? 0.28
+                        : 0.44;
     const loopLen =
       this.theme === "grassland"
         ? GRASS_LEAD.length
@@ -880,13 +946,15 @@ export class QuestMusic {
               ? VOLCANO_LEAD.length
               : this.theme === "mine"
                 ? MINE_LEAD.length
-                : this.theme === "miniboss"
-                  ? MINIBOSS_LEAD.length
-                  : this.theme === "boss"
-                    ? BOSS_LEAD.length
-                    : this.theme === "intermission"
-                      ? INTERMISSION_LEAD.length
-                      : TITLE_FLUTE.length;
+                : this.theme === "snowy_peaks"
+                  ? SNOW_LEAD.length
+                  : this.theme === "miniboss"
+                    ? MINIBOSS_LEAD.length
+                    : this.theme === "boss"
+                      ? BOSS_LEAD.length
+                      : this.theme === "intermission"
+                        ? INTERMISSION_LEAD.length
+                        : TITLE_FLUTE.length;
 
     while (this.nextStepTime < this.ctx.currentTime + 0.18) {
       if (this.theme === "grassland") {
@@ -899,6 +967,8 @@ export class QuestMusic {
         this._scheduleVolcanoStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "mine") {
         this._scheduleMineStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
+      } else if (this.theme === "snowy_peaks") {
+        this._scheduleSnowyPeaksStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "miniboss") {
         this._scheduleMinibossStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "boss") {
@@ -910,6 +980,118 @@ export class QuestMusic {
       }
       this.stepIndex = (this.stepIndex + 1) % loopLen;
       this.nextStepTime += stepDuration;
+    }
+  }
+
+  _scheduleSnowyPeaksStep(idx, time, dur) {
+    // 1. Shimmering aurora pads floating above the snow peaks
+    const chord = SNOW_PADS[idx];
+    if (chord) {
+      for (const note of chord) {
+        if (NOTE_FREQ[note]) {
+          this._playPadVoice(NOTE_FREQ[note], time, dur * 8.2, 0.055);
+        }
+      }
+    }
+
+    // 2. Crystalline frost celesta / glockenspiel lead with crisp alpine sparkle echo
+    const lead = SNOW_LEAD[idx];
+    if (lead && NOTE_FREQ[lead]) {
+      const hz = NOTE_FREQ[lead];
+      this._playFrostCelesta(hz, time, dur * 2.4, 0.14);
+      this._playFrostCelesta(hz, time + 0.17, dur * 1.9, 0.045);
+    }
+
+    // 3. Cascading snowflake harp arpeggios
+    const arp = SNOW_ARP[idx];
+    if (arp && NOTE_FREQ[arp]) {
+      this._playPluck(NOTE_FREQ[arp], time, dur * 1.45, "sine", 0.068);
+    }
+
+    // 4. Warm alpine cello bass keeping a brisk adventurous mountain stride
+    const bass = SNOW_BASS[idx];
+    if (bass && NOTE_FREQ[bass]) {
+      this._playPluck(NOTE_FREQ[bass], time, dur * 2.8, "triangle", 0.155);
+    }
+
+    // 5. Light snowy pulse: soft muffled snow-drum on downbeats + delicate sleigh-bell shimmer on offbeats
+    const beat = idx % 8;
+    if (beat === 0) {
+      this._playLowDrum(time, 0.085, 88);
+    }
+    if (beat === 2 || beat === 6) {
+      this._playSleighBell(time, beat === 2 ? 0.032 : 0.024);
+    }
+    if (beat === 4) {
+      this._playShaker(time, 0.022);
+    }
+  }
+
+  _playFrostCelesta(freq, startTime, duration, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const osc3 = ctx.createOscillator();
+    const gain1 = ctx.createGain();
+    const gain2 = ctx.createGain();
+    const gain3 = ctx.createGain();
+
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(freq, startTime);
+
+    osc2.type = "triangle";
+    osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+    osc3.type = "sine";
+    osc3.frequency.setValueAtTime(freq * 3, startTime);
+
+    gain1.gain.setValueAtTime(0.0001, startTime);
+    gain1.gain.linearRampToValueAtTime(peakGain, startTime + 0.01);
+    gain1.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    gain2.gain.setValueAtTime(0.0001, startTime);
+    gain2.gain.linearRampToValueAtTime(peakGain * 0.24, startTime + 0.008);
+    gain2.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.55);
+
+    gain3.gain.setValueAtTime(0.0001, startTime);
+    gain3.gain.linearRampToValueAtTime(peakGain * 0.11, startTime + 0.006);
+    gain3.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.28);
+
+    osc1.connect(gain1);
+    osc2.connect(gain2);
+    osc3.connect(gain3);
+    gain1.connect(this.filter);
+    gain2.connect(this.filter);
+    gain3.connect(this.filter);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc3.start(startTime);
+    osc1.stop(startTime + duration + 0.04);
+    osc2.stop(startTime + duration + 0.04);
+    osc3.stop(startTime + duration + 0.04);
+  }
+
+  _playSleighBell(startTime, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    // Tiny bright metallic shimmer cluster (high inharmonic bell partials)
+    const freqs = [2480, 3140, 3720];
+    for (let i = 0; i < freqs.length; i += 1) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freqs[i], startTime + i * 0.008);
+      gain.gain.setValueAtTime(0.0001, startTime + i * 0.008);
+      gain.gain.linearRampToValueAtTime(peakGain * (1 - i * 0.2), startTime + i * 0.008 + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + i * 0.008 + 0.085);
+      osc.connect(gain);
+      gain.connect(this.filter);
+      osc.start(startTime + i * 0.008);
+      osc.stop(startTime + i * 0.008 + 0.11);
     }
   }
 

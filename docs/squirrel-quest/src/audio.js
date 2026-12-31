@@ -166,6 +166,41 @@ export const SFX_CATALOG = [
     description: "Heavy boxing-glove swoosh and thump from Wiggle Worm's haymaker.",
   },
   {
+    id: "ice_slide",
+    method: "playIceSlide",
+    label: "Glacier Ice Slide",
+    category: "Movement",
+    description: "Crisp crystalline skate-glide whoosh when Pip slides across slippery alpine ice.",
+  },
+  {
+    id: "icicle_crack",
+    method: "playIcicleCrack",
+    label: "Hanging Icicle Crack",
+    category: "Combat",
+    description: "Sharp glassy creak and snap warning right before a hanging icicle drops.",
+  },
+  {
+    id: "ice_shatter",
+    method: "playIceShatter",
+    label: "Ice Block / Icicle Shatter",
+    category: "Combat",
+    description: "Sparkling crystal frost shatter when Pip smashes an ice block or an icicle lands.",
+  },
+  {
+    id: "snow_gust",
+    method: "playSnowGust",
+    label: "Mountain Wind Gust",
+    category: "Movement",
+    description: "Swirling frosty alpine wind rush pushing snow across high peaks.",
+  },
+  {
+    id: "yeti_roar",
+    method: "playYetiRoar",
+    label: "Frosthorn Yeti / Glacier Roar",
+    category: "Combat",
+    description: "Deep echoing mountain bellow and frost stomp from the Snowy Peaks bosses.",
+  },
+  {
     id: "pickup",
     method: "playPickup",
     label: "Acorn / Chest Pickup",
@@ -403,6 +438,44 @@ export class QuestSfx {
     this._tone(480, 140, 0.11, "sawtooth", 0.11);
     this._tone(160, 58, 0.16, "square", 0.13, 0.05);
     this._tone(110, 46, 0.18, "triangle", 0.12, 0.07);
+  }
+
+  playIceSlide() {
+    // Crisp crystalline skate-glide whoosh across glacier ice
+    this._tone(1480, 920, 0.14, "sine", 0.07);
+    this._tone(2120, 1360, 0.12, "triangle", 0.05, 0.02);
+    this._tone(760, 1180, 0.1, "sine", 0.04, 0.05);
+  }
+
+  playIcicleCrack() {
+    // Sharp glassy creak & fracture snap right before an icicle drops!
+    this._tone(1820, 2480, 0.045, "triangle", 0.085);
+    this._tone(1340, 980, 0.055, "square", 0.065, 0.04);
+    this._tone(2640, 1980, 0.05, "sine", 0.07, 0.08);
+  }
+
+  playIceShatter() {
+    // Sparkling frozen crystal burst!
+    this._tone(1980, 620, 0.09, "triangle", 0.11);
+    this._tone(2860, 1120, 0.08, "sine", 0.09, 0.02);
+    this._tone(1440, 420, 0.12, "square", 0.08, 0.04);
+    this._tone(2420, 1680, 0.09, "sine", 0.07, 0.07);
+    this._tone(1760, 1240, 0.1, "triangle", 0.05, 0.11);
+  }
+
+  playSnowGust() {
+    // Swirling frosty alpine mountain breeze sweep
+    this._tone(340, 680, 0.24, "sine", 0.07);
+    this._tone(520, 310, 0.28, "triangle", 0.055, 0.14);
+    this._tone(960, 1420, 0.18, "sine", 0.04, 0.06);
+  }
+
+  playYetiRoar() {
+    // Deep echoing alpine bellow + icy ground stomp
+    this._tone(195, 72, 0.34, "sawtooth", 0.15);
+    this._tone(142, 54, 0.38, "triangle", 0.15, 0.04);
+    this._tone(260, 108, 0.26, "square", 0.08, 0.08);
+    this._tone(88, 38, 0.32, "sine", 0.14, 0.16);
   }
 
   playPickup() {

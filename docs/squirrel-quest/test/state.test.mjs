@@ -247,6 +247,7 @@ test("QuestMusic supports every theme in MUSIC_THEMES including title, grassland
   assert.ok(ids.includes("ocean"));
   assert.ok(ids.includes("volcano"));
   assert.ok(ids.includes("mine"));
+  assert.ok(ids.includes("snowy_peaks"));
   assert.ok(ids.includes("miniboss"));
   assert.ok(ids.includes("boss"));
   assert.ok(ids.includes("intermission"));
