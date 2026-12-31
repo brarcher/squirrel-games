@@ -1504,5 +1504,89 @@ test("Stage 6 Frosthorn Yeti shakes tunnel icicles loose and Borealis Frost Drag
   assert.equal(yeti.persistDefeated, true);
 });
 
+test("Stage 6 Slide Penguin slides down drop-off ledges toward Pip and bounces off upward ledges instead of climbing", () => {
+  const stage = {
+    theme: "snowy_peaks",
+    noSurfaceGround: true,
+    groundY: 160,
+    portal: { x: 800, y: 160 },
+    solids: [
+      { x: 0, y: 140, w: 120, h: 80, style: "snow_ground" },   // left high ledge
+      { x: 120, y: 162, w: 100, h: 60, style: "snow_ground" }, // lower valley terrace
+      { x: 220, y: 140, w: 120, h: 80, style: "snow_ground" }, // right raised wall/ledge
+    ],
+    breakableWalls: [],
+    floorGaps: [],
+    waterZones: [],
+    lavaZones: [],
+    enemies: [
+      {
+        id: "test_penguin",
+        type: "slide_penguin",
+        kind: "slide_penguin",
+        active: true,
+        defeated: false,
+        dying: false,
+        x: 108,
+        y: 140,
+        homeX: 90,
+        homeY: 140,
+        w: 14,
+        h: 14,
+        speed: 44,
+        facing: 1,
+        patrolDir: 1,
+        patrolRange: 26,
+        state: "waddle",
+        stateTimer: 1.0,
+        hurtTimer: 0,
+        vy: 0,
+      },
+    ],
+  };
+
+  const penguin = stage.enemies[0];
+  const sceneStub = {
+    stage,
+    time: 0,
+    projectiles: [],
+    hero: { x: 175, y: 162, w: 10, h: 17, invulnTimer: 0 },
+    sfx: { playIceSlide() {} },
+    _getSupportYForEnemy: GrasslandGameScene.prototype._getSupportYForEnemy,
+    _isBlockedForNormalMob: GrasslandGameScene.prototype._isBlockedForNormalMob,
+    _isOverFloorGap: () => false,
+    _isOverWater: () => false,
+    _isOverLava: () => false,
+    _damageHero() {},
+  };
+
+  // 1. Penguin spots Pip down on the lower terrace (y=162), starts sliding right, drops off edge x=120, and lands on y=162!
+  for (let i = 0; i < 20; i += 1) {
+    GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.04);
+  }
+  assert.equal(penguin.state, "slide");
+  assert.ok(penguin.x > 130, `Expected penguin to slide off ledge past x=120, got x=${penguin.x}`);
+  assert.equal(penguin.y, 162, `Expected penguin to drop smoothly to lower terrace y=162, got y=${penguin.y}`);
+
+  // 2. Keep sliding right into the raised ledge at x=220 (y=140): penguin MUST NOT ride up, and bounces left!
+  penguin.x = 212;
+  penguin.y = 162;
+  penguin.facing = 1;
+  penguin.state = "slide";
+  penguin.stateTimer = 0.2;
+  penguin.slideBounced = false;
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.04);
+  assert.equal(penguin.y, 162, "Penguin must not climb up onto the raised ledge");
+  assert.equal(penguin.facing, -1, "Penguin should bounce and slide the opposite direction off the wall");
+  assert.equal(penguin.slideBounced, true);
+
+  // 3. Second wall hit during the same slide stands the penguin cleanly back up into waddle!
+  penguin.x = 126;
+  penguin.facing = -1;
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.04);
+  assert.equal(penguin.state, "waddle");
+});
+
+
 
 

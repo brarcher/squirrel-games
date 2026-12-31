@@ -1968,24 +1968,108 @@ export class GrasslandGameScene {
         e.y = this._getSupportYForEnemy(e.x, e.y);
       } else if (e.kind === "slide_penguin") {
         e.stateTimer += dt;
-        const onSameLevel = Math.abs(h.y - e.y) < 26;
-        if (e.state !== "slide" && absDist < 95 && onSameLevel && e.stateTimer >= 0.9) {
+        const canSpotHero = h.y >= e.y - 24 && h.y <= e.y + 68;
+        if (e.state !== "slide" && absDist < 105 && canSpotHero && e.stateTimer >= 0.85) {
           e.state = "slide";
           e.stateTimer = 0;
+          e.slideBounced = false;
+          e.vy = 0;
           e.facing = distToHero < 0 ? -1 : 1;
           if (typeof this.sfx.playIceSlide === "function") this.sfx.playIceSlide();
         }
+
+        // Helper: find highest walkable floor at or below `yRef` at `px`
+        const findSnowFloorBelow = (px, yRef) => {
+          let best = !this.stage.noSurfaceGround && !this._isOverFloorGap(px) ? this.stage.groundY : null;
+          if (best != null && best < yRef - 2) best = null;
+          for (const s of this.stage.solids || []) {
+            if (
+              (s.style === "snow_ground" || s.style === "snow_vault_floor") &&
+              px >= s.x - 1 &&
+              px <= s.x + s.w + 1 &&
+              s.y >= yRef - 2
+            ) {
+              if (best == null || s.y < best) best = s.y;
+            }
+          }
+          return best;
+        };
+
+        // Helper: returns true if moving horizontally to `px` runs into an upward ledge, ice block, or arena wall
+        const hitsUpwardLedgeOrWall = (px, dir) => {
+          if (px < 18 || px > this.stage.portal.x - 36) return true;
+          const tz = this.stage.templeZone;
+          if (tz && px >= tz.x - 10 && px <= tz.x + tz.w + 10) return true;
+          const bz = this.stage.bossZone;
+          if (bz && Math.abs(e.y - (bz.y + bz.h)) < 56 && px >= bz.x - 10) return true;
+          const probeX = px + dir * Math.max(4, e.w * 0.42);
+          const eyTop = e.y - Math.max(6, e.h * 0.7);
+          const eyLow = e.y - 2;
+          for (const bw of this.stage.breakableWalls || []) {
+            if (!bw.broken && probeX >= bw.x && probeX <= bw.x + bw.w && eyLow > bw.y && eyTop < bw.y + bw.h) {
+              return true;
+            }
+          }
+          for (const s of this.stage.solids || []) {
+            // Upward step or solid wall higher than the penguin's feet!
+            if (probeX >= s.x && probeX <= s.x + s.w && s.y < e.y - 2 && eyTop < s.y + s.h) {
+              return true;
+            }
+          }
+          return false;
+        };
+
         if (e.state === "slide") {
-          const nx = e.x + e.facing * e.speed * 2.35 * dt;
-          if (
-            Math.abs(nx - e.homeX) > (e.patrolRange || 28) + 32 ||
-            this._isBlockedForNormalMob(nx, e) ||
-            e.stateTimer >= 1.15
-          ) {
+          const dir = e.facing || -1;
+          const nx = e.x + dir * e.speed * 2.35 * dt;
+          const floorAtNext = findSnowFloorBelow(nx, e.y);
+          const overDeepPit = floorAtNext == null || floorAtNext - e.y > 54;
+
+          if (hitsUpwardLedgeOrWall(nx, dir)) {
+            // Cannot ride UP a ledge: bounce back the opposite direction once, then stand back up!
+            if (!e.slideBounced && e.stateTimer < 1.05) {
+              e.slideBounced = true;
+              e.facing = -dir;
+              e.x += e.facing * 2;
+              if (typeof this.sfx.playIceSlide === "function") this.sfx.playIceSlide();
+            } else {
+              e.state = "waddle";
+              e.stateTimer = 0;
+              e.vy = 0;
+              e.homeX = e.x;
+              e.homeY = e.y;
+            }
+          } else if (overDeepPit) {
+            // Avoid sliding into bottomless pits or open vault holes
             e.state = "waddle";
             e.stateTimer = 0;
+            e.vy = 0;
+            e.homeX = e.x;
+            e.homeY = e.y;
           } else {
             e.x = nx;
+            if (floorAtNext > e.y + 0.5) {
+              // Drop smoothly off the ledge while continuing the belly-slide toward Pip!
+              e.vy = Math.min(240, (e.vy || 0) + 460 * dt);
+              e.y += e.vy * dt;
+              if (e.y >= floorAtNext) {
+                e.y = floorAtNext;
+                e.vy = 0;
+                e.homeX = e.x;
+                e.homeY = e.y;
+              }
+            } else {
+              e.y = floorAtNext;
+              e.vy = 0;
+            }
+
+            // Finish slide once duration expires and penguin is firmly on snow ground
+            if (e.stateTimer >= 1.35 && e.vy === 0) {
+              e.state = "waddle";
+              e.stateTimer = 0;
+              e.homeX = e.x;
+              e.homeY = e.y;
+            }
           }
         } else {
           if (!e.patrolDir) e.patrolDir = -1;
@@ -1996,8 +2080,8 @@ export class GrasslandGameScene {
             e.x = nx;
           }
           e.facing = e.patrolDir;
+          e.y = this._getSupportYForEnemy(e.x, e.y);
         }
-        e.y = this._getSupportYForEnemy(e.x, e.y);
       } else if (e.kind === "frost_wisp") {
         e.stateTimer += dt;
         e.facing = distToHero < 0 ? -1 : 1;
@@ -3934,17 +4018,21 @@ export class GrasslandGameScene {
         pctx.fillRect(rx, Math.round(16 - wave * 0.7), 6, 8);
       }
 
-      // Far parallax snow-capped mountain range
+      // Far parallax snow-capped mountain range (keyed by world peak index so heights stay fixed!)
       const peakStep = 64;
       const peakOff = Math.floor(camX * 0.16);
+      const basePeak = Math.floor(peakOff / peakStep);
+      const shiftX = ((peakOff % peakStep) + peakStep) % peakStep;
       for (let i = -1; i < Math.ceil(PW / peakStep) + 2; i += 1) {
-        const mx = i * peakStep - (peakOff % peakStep);
-        const peakTop = 26 + (((i * 11 + 100) % 3) * 11);
+        const worldPeakIdx = basePeak + i;
+        const mx = i * peakStep - shiftX;
+        const hIdx = (((worldPeakIdx * 11) % 3) + 3) % 3;
+        const peakTop = 26 + hIdx * 11;
         pctx.fillStyle = "#22466b";
         pctx.beginPath();
-        pctx.moveTo(mx, PH);
+        pctx.moveTo(mx, PH + 16);
         pctx.lineTo(mx + 32, peakTop);
-        pctx.lineTo(mx + 64, PH);
+        pctx.lineTo(mx + 64, PH + 16);
         pctx.closePath();
         pctx.fill();
         pctx.fillStyle = "#d9effa";
