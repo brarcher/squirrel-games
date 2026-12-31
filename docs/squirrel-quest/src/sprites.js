@@ -2377,9 +2377,26 @@ function drawSquirrelGod(ctx, enemy, sx, sy, time, flash, blooms) {
         ctx.stroke();
         ctx.restore();
       }
+    } else if (st === "leap_slam") {
+      // SPORE SLAM: plunges giant broadsword straight downward beneath him!
+      px(ctx, -6, by - 19, 10, 4, C.ink);
+      px(ctx, -5, by - 18, 8, 2, furHi);
+      // Crossguard + downward-pointed broadsword blade
+      px(ctx, -11, by - 15, 14, 3, C.ink);
+      px(ctx, -10, by - 14, 12, 2, C.gold);
+      px(ctx, -7, by - 12, 6, 20, C.ink);
+      px(ctx, -6, by - 11, 4, 18, "#dce9f7");
+      px(ctx, -6, by - 11, 2, 18, C.white);
+      px(ctx, -8, by - 4, 8, 4, sporeHi);
+      px(ctx, -6, by - 2, 4, 3, sporeGlow);
+      if (enemy.slamImpactTimer > 0) {
+        // Shockwave impact ring at ground contact
+        px(ctx, -26, by - 5, 52, 3, sporeHi);
+        px(ctx, -20, by - 7, 40, 2, sporeGlow);
+      }
     } else {
       // STALK / VOLLEY / DASH: Giant broadsword held cleanly below chin level, jutting boldly forward!
-      const thrust = st === "dash" || st === "volley" ? -6 : Math.round(Math.sin(time * 4) * 1.5);
+      const thrust = st === "dash" ? -10 : st === "volley" ? -6 : Math.round(Math.sin(time * 4) * 1.5);
       // Front arm anchored at torso (-5, by - 18), NEVER blocking face!
       px(ctx, -10 + thrust * 0.3, by - 18, 7, 4, C.ink);
       px(ctx, -9 + thrust * 0.3, by - 17, 5, 2, furHi);
@@ -2400,6 +2417,18 @@ function drawSquirrelGod(ctx, enemy, sx, sy, time, flash, blooms) {
       px(ctx, gx - 21, gy2 - 3, 2, 1, sporeGlow);
       px(ctx, gx - 12, gy2 + 2, 5, 3, spore);
       px(ctx, gx - 11, gy2 + 2, 2, 1, sporeGlow);
+      if (st === "volley") {
+        // Crackling spore-orb charge halo at sword tip!
+        const pulse = Math.floor(time * 14) % 2;
+        px(ctx, gx - 35 - pulse, gy2 - 4 - pulse, 8 + pulse * 2, 8 + pulse * 2, sporeHi);
+        px(ctx, gx - 33, gy2 - 2, 4, 4, sporeGlow);
+      } else if (st === "dash") {
+        // Blazing horizontal lance-charge wind streaks!
+        px(ctx, gx - 38, gy2 - 6, 14, 2, sporeGlow);
+        px(ctx, gx - 36, gy2 + 5, 16, 2, sporeHi);
+        px(ctx, 16, by - 26, 14, 2, sporeHi);
+        px(ctx, 18, by - 14, 12, 2, sporeGlow);
+      }
     }
   });
 }

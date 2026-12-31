@@ -254,9 +254,11 @@ export class GrasslandGameScene {
               ? "SPORE VOLLEY!"
               : boss.state === "dash"
                 ? "SHADOW LANCE!"
-                : boss.hp <= boss.maxHp * 0.4
-                  ? "INFECTED FURY"
-                  : "SQUIRREL GOD";
+                : boss.state === "leap_slam"
+                  ? "SPORE SLAM!"
+                  : boss.hp <= boss.maxHp * 0.45
+                    ? "INFECTED FURY"
+                    : "SQUIRREL GOD";
       } else if (boss.type === "big_rock") {
         bossTag =
           boss.state === "windup" || boss.state === "slam"
@@ -2347,18 +2349,24 @@ export class GrasslandGameScene {
   }
 
   /**
-   * Stage 5 Boss AI — The Squirrel God of Infection:
-   * - Spore Broadsword Cleave (overhead sword raise -> wide glowing downward cleave!)
-   * - Infection Spore Volley (fan of glowing spore orbs across the Boss Lair!)
-   * - Shadow Lance Dash (rapid broadsword-forward charge!)
+   * Stage 5 Boss AI — The Squirrel God of Infection (4 distinct, rotating attacks!):
+   * 1. Spore Broadsword Cleave (`cleave`): overhead raise -> wide glowing yellow arc that
+   *    deals damage continuously for the entire duration the yellow arc is on screen!
+   * 2. Infection Spore Volley (`volley`): charges blade tip and unleashes a multi-orb spore fan!
+   * 3. Shadow Lance Dash (`dash`): telegraphed high-speed broadsword charge across the Boss Lair,
+   *    dropping trailing spore sparks!
+   * 4. Fungal Leap Slam (`leap_slam`): leaps high over Pip, plunges broadsword into the cavern floor,
+   *    unleashing twin ground-skimming shockwaves + arcing infected spore bombs!
    */
   _updateSquirrelGod(boss, dt, distToHero, absDist, arenaFloorY) {
     boss.stateTimer += dt;
-    boss.y = arenaFloorY;
+    if (boss.slamImpactTimer > 0) {
+      boss.slamImpactTimer = Math.max(0, boss.slamImpactTimer - dt);
+    }
     const minX = boss.arenaMinX ?? boss.homeX - 96;
     const maxX = boss.arenaMaxX ?? boss.homeX + 96;
 
-    if (!boss.enraged && boss.hp > 0 && boss.hp <= boss.maxHp * 0.4) {
+    if (!boss.enraged && boss.hp > 0 && boss.hp <= boss.maxHp * 0.45) {
       boss.enraged = true;
       this.shakeTimer = 0.35;
       this._addPopup(boss.x, boss.y - 46, "INFECTED FURY!", "#ff9b24");
@@ -2369,68 +2377,89 @@ export class GrasslandGameScene {
       boss.state !== "stalk" &&
       boss.state !== "cleave" &&
       boss.state !== "volley" &&
-      boss.state !== "dash"
+      boss.state !== "dash" &&
+      boss.state !== "leap_slam"
     ) {
       boss.state = "stalk";
       boss.stateTimer = 0;
     }
 
     if (boss.state === "stalk") {
+      boss.y = arenaFloorY;
       boss.facing = distToHero < 0 ? -1 : 1;
       boss.x = Math.max(minX, Math.min(maxX, boss.x + boss.facing * boss.speed * pace * dt));
 
-      if (absDist < 54 && boss.stateTimer >= 0.65 / pace) {
-        boss.state = "cleave";
-        boss.cleaveDir = boss.facing;
-        boss.cleaveHitDone = false;
+      // Rotate cleanly through ALL 4 distinct attacks regardless of close vs far range!
+      const readyTime = absDist < 54 ? 0.65 / pace : 1.05 / pace;
+      if (boss.stateTimer >= readyTime) {
+        const order = ["cleave", "volley", "dash", "leap_slam"];
+        const idx = (boss.cycleIdx || 0) % order.length;
+        boss.cycleIdx = (idx + 1) % order.length;
+        const nextMove = order[idx];
+
+        boss.state = nextMove;
         boss.stateTimer = 0;
-      } else if (boss.stateTimer >= 1.45 / pace) {
-        boss.cycleIdx = ((boss.cycleIdx || 0) + 1) % 3;
-        if (boss.cycleIdx === 0) {
-          boss.state = "volley";
-          boss.volleyFired = false;
-          this._addPopup(boss.x, boss.y - 44, "SPORE VOLLEY!", "#ffe28a");
-        } else if (boss.cycleIdx === 1) {
-          boss.state = "dash";
-          boss.dashDir = boss.facing;
-          this._addPopup(boss.x, boss.y - 44, "SHADOW LANCE!", "#ff9b24");
-        } else {
-          boss.state = "cleave";
+        if (nextMove === "cleave") {
           boss.cleaveDir = boss.facing;
-          boss.cleaveHitDone = false;
+          boss.cleaveSfxDone = false;
+          this._addPopup(boss.x, boss.y - 44, "SPORE CLEAVE!", "#fff5b8");
+        } else if (nextMove === "volley") {
+          boss.volleyWavesFired = 0;
+          this._addPopup(boss.x, boss.y - 44, "SPORE VOLLEY!", "#ffe28a");
+        } else if (nextMove === "dash") {
+          boss.dashDir = boss.facing;
+          boss.dashDropTimer = 0;
+          this._addPopup(boss.x, boss.y - 44, "SHADOW LANCE!", "#ff9b24");
+        } else if (nextMove === "leap_slam") {
+          boss.vy = -195;
+          boss.slamTargetX = Math.max(minX + 12, Math.min(maxX - 12, this.hero.x));
+          boss.slamLanded = false;
+          boss.slamImpactTimer = 0;
+          this._addPopup(boss.x, boss.y - 44, "SPORE SLAM!", "#ff9b24");
         }
-        boss.stateTimer = 0;
       }
     } else if (boss.state === "cleave") {
-      // Overhead broadsword raise (0..0.42s) -> explosive forward broadsword cleave (0.42..0.85s)!
-      if (boss.stateTimer >= 0.42 && !boss.cleaveHitDone) {
-        boss.cleaveHitDone = true;
-        this.shakeTimer = 0.25;
-        this.sfx.playSword();
-        const dir = boss.cleaveDir || boss.facing;
+      boss.y = arenaFloorY;
+      const dir = boss.cleaveDir || boss.facing;
+      // Overhead broadsword raise (0..0.42s) -> active glowing yellow cleave arc (0.42..0.92s)!
+      if (boss.stateTimer >= 0.42) {
+        if (!boss.cleaveSfxDone) {
+          boss.cleaveSfxDone = true;
+          this.shakeTimer = 0.25;
+          this.sfx.playSword();
+          // Also sends a short ground spore burst wave on enraged cleaves!
+          if (boss.enraged) {
+            this.projectiles.push({
+              fromHero: false,
+              kind: "spore_orb",
+              x: boss.x + dir * 24,
+              y: arenaFloorY - 10,
+              vx: dir * 112,
+              vy: 0,
+              damage: boss.attack,
+              life: 1.8,
+            });
+          }
+        }
+        // CONTINUOUS hitbox for the ENTIRE time the yellow cleave arc is visible on screen!
+        // Matches the drawn arc (extends 48px in front of boss, from y - 48 down to y)!
         const h = this.hero;
-        // Wide broadsword cleave strike check right in front of the Squirrel God!
-        const reachMin = dir > 0 ? boss.x : boss.x - 46;
-        const reachMax = dir > 0 ? boss.x + 46 : boss.x;
-        if (h.x >= reachMin && h.x <= reachMax && Math.abs(h.y - boss.y) < 34) {
+        const heroHalfW = (h.w || 10) / 2;
+        const heroH = h.h || 17;
+        const arcMinX = dir > 0 ? boss.x - 4 : boss.x - 48;
+        const arcMaxX = dir > 0 ? boss.x + 48 : boss.x + 4;
+        const arcTopY = boss.y - 48;
+        const arcBotY = boss.y + 2;
+        if (
+          h.x + heroHalfW >= arcMinX &&
+          h.x - heroHalfW <= arcMaxX &&
+          h.y >= arcTopY &&
+          h.y - heroH <= arcBotY
+        ) {
           this._damageHero(boss.attack + 2, dir);
         }
-        // Also sends a short ground spore burst wave on enraged cleaves!
-        if (boss.enraged) {
-          this.projectiles.push({
-            fromHero: false,
-            kind: "spore_orb",
-            x: boss.x + dir * 24,
-            y: arenaFloorY - 10,
-            vx: dir * 112,
-            vy: 0,
-            damage: boss.attack,
-            life: 1.8,
-          });
-        }
       }
-      if (boss.stateTimer >= 0.42 && boss.stateTimer <= 0.65) {
-        const dir = boss.cleaveDir || boss.facing;
+      if (boss.stateTimer >= 0.42 && boss.stateTimer <= 0.68) {
         boss.x = Math.max(minX, Math.min(maxX, boss.x + dir * boss.speed * 1.45 * dt));
       }
       if (boss.stateTimer >= 0.92 / pace) {
@@ -2438,17 +2467,24 @@ export class GrasslandGameScene {
         boss.stateTimer = 0;
       }
     } else if (boss.state === "volley") {
-      if (!boss.volleyFired && boss.stateTimer >= 0.34) {
-        boss.volleyFired = true;
+      boss.y = arenaFloorY;
+      boss.facing = distToHero < 0 ? -1 : 1;
+      const fireTimes = boss.enraged ? [0.32, 0.68] : [0.34];
+      while (
+        (boss.volleyWavesFired || 0) < fireTimes.length &&
+        boss.stateTimer >= fireTimes[boss.volleyWavesFired || 0]
+      ) {
+        const wave = boss.volleyWavesFired || 0;
+        boss.volleyWavesFired = wave + 1;
         if (typeof this.sfx.playFireball === "function") this.sfx.playFireball();
-        const angles = boss.enraged ? [-0.38, -0.16, 0.04, 0.22] : [-0.3, -0.08, 0.14];
-        const spd = boss.enraged ? 108 : 92;
+        const angles = wave === 0 ? [-0.36, -0.14, 0.06, 0.24] : [-0.26, 0, 0.22];
+        const spd = boss.enraged ? 108 : 94;
         for (const a of angles) {
           this.projectiles.push({
             fromHero: false,
             kind: "spore_orb",
-            x: boss.x + boss.facing * 20,
-            y: boss.y - 20,
+            x: boss.x + boss.facing * 22,
+            y: boss.y - 18,
             vx: boss.facing * Math.cos(a) * spd,
             vy: Math.sin(a) * spd,
             damage: boss.attack,
@@ -2456,18 +2492,100 @@ export class GrasslandGameScene {
           });
         }
       }
-      if (boss.stateTimer >= 0.95 / pace) {
+      if (boss.stateTimer >= (boss.enraged ? 1.08 : 0.95) / pace) {
         boss.state = "stalk";
         boss.stateTimer = 0;
       }
     } else if (boss.state === "dash") {
-      if (boss.stateTimer >= 0.28 && boss.stateTimer <= 0.92) {
+      boss.y = arenaFloorY;
+      if (boss.stateTimer >= 0.28 && boss.stateTimer <= 0.95) {
         const dir = boss.dashDir || boss.facing;
-        boss.x = Math.max(minX, Math.min(maxX, boss.x + dir * boss.speed * 2.9 * pace * dt));
+        const nx = boss.x + dir * boss.speed * 3.1 * pace * dt;
+        if (nx <= minX) {
+          boss.x = minX;
+          boss.dashDir = 1;
+          boss.facing = 1;
+        } else if (nx >= maxX) {
+          boss.x = maxX;
+          boss.dashDir = -1;
+          boss.facing = -1;
+        } else {
+          boss.x = nx;
+          boss.facing = dir;
+        }
+        // Leave trailing glowing spore embers behind the Shadow Lance charge!
+        boss.dashDropTimer = (boss.dashDropTimer || 0) - dt;
+        if (boss.dashDropTimer <= 0) {
+          boss.dashDropTimer = 0.2;
+          this.projectiles.push({
+            fromHero: false,
+            kind: "spore_orb",
+            x: boss.x - dir * 10,
+            y: arenaFloorY - 12,
+            vx: -dir * 18,
+            vy: -56,
+            gravity: 165,
+            damage: boss.attack - 2,
+            life: 1.5,
+          });
+        }
       }
-      if (boss.stateTimer >= 1.1 / pace) {
+      if (boss.stateTimer >= 1.12 / pace) {
         boss.state = "stalk";
         boss.stateTimer = 0;
+      }
+    } else if (boss.state === "leap_slam") {
+      if (!boss.slamLanded) {
+        // Leap high above the Boss Lair while tracking horizontally over Pip!
+        const dxTarget = (boss.slamTargetX ?? this.hero.x) - boss.x;
+        boss.x = Math.max(minX, Math.min(maxX, boss.x + Math.sign(dxTarget) * Math.min(Math.abs(dxTarget), 120 * dt)));
+        boss.vy += 420 * dt;
+        boss.y += boss.vy * dt;
+        if (boss.y >= arenaFloorY) {
+          boss.y = arenaFloorY;
+          boss.vy = 0;
+          boss.slamLanded = true;
+          boss.slamImpactTimer = 0.35;
+          boss.stateTimer = 0;
+          this.shakeTimer = 0.4;
+          if (typeof this.sfx.playBossSlam === "function") this.sfx.playBossSlam();
+          else this.sfx.playSword();
+
+          // Twin ground-skimming shockwaves racing LEFT and RIGHT across the Boss Lair!
+          for (const dir of [-1, 1]) {
+            this.projectiles.push({
+              fromHero: false,
+              kind: "seismic_wave",
+              groundSkim: true,
+              x: boss.x + dir * 14,
+              y: arenaFloorY - 2,
+              vx: dir * (boss.enraged ? 114 : 96),
+              vy: 0,
+              damage: boss.attack,
+              life: 2.2,
+            });
+          }
+          // 3 arcing infected spore bombs bursting outward from impact!
+          for (const vx of [-58, 0, 58]) {
+            this.projectiles.push({
+              fromHero: false,
+              kind: "spore_orb",
+              x: boss.x,
+              y: arenaFloorY - 14,
+              vx,
+              vy: -118,
+              gravity: 210,
+              damage: boss.attack - 1,
+              life: 2.0,
+            });
+          }
+        }
+      } else {
+        boss.y = arenaFloorY;
+        if (boss.stateTimer >= 0.48 / pace) {
+          boss.state = "stalk";
+          boss.stateTimer = 0;
+        }
       }
     }
   }
@@ -2905,6 +3023,8 @@ export class GrasslandGameScene {
     for (const p of this.projectiles) {
       if (p.kind === "acid" || p.kind === "fireball" || p.kind === "lava_boulder") {
         p.vy += (p.kind === "lava_boulder" ? 210 : 170) * dt;
+      } else if (p.gravity) {
+        p.vy += p.gravity * dt;
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;

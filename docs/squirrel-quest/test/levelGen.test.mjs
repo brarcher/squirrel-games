@@ -1043,11 +1043,12 @@ test("Stage 5 Mine mechanics: C4 pickup & auto-plant blast, sword-breakable wall
   assert.ok(stage.unstableFloors.every((t) => t.state === "fallen"));
 });
 
-test("Stage 5 Wiggle Worm scales across 3 phases and Squirrel God of Infection uses Spore Cleave, Volley, and Shadow Dash", () => {
+test("Stage 5 Wiggle Worm scales across 3 phases and Squirrel God rotates 4 attacks with active yellow cleave arc damage", () => {
   const stage = generateMineStage(505);
   const worms = stage.enemies.filter((e) => e.type === "wiggle_worm").sort((a, b) => a.phase - b.phase);
   const boss = stage.enemies.find((e) => e.id === "stage_boss");
   const qs = createInitialQuestState(505);
+  let heroHits = 0;
   const sceneStub = {
     stage,
     questState: qs,
@@ -1055,11 +1056,13 @@ test("Stage 5 Wiggle Worm scales across 3 phases and Squirrel God of Infection u
     shakeTimer: 0,
     finished: false,
     projectiles: [],
-    hero: { x: boss.x - 24, y: boss.homeY, invulnTimer: 0 },
-    sfx: { playWormPunch() {}, playSword() {}, playFireball() {}, playBossFall() {}, playHeroHurt() {} },
+    hero: { x: boss.x - 32, y: boss.homeY, w: 10, h: 17, invulnTimer: 0 },
+    sfx: { playWormPunch() {}, playSword() {}, playFireball() {}, playBossSlam() {}, playBossFall() {}, playHeroHurt() {} },
     stageStats: { enemiesDefeated: 0, xpEarned: 0, acornsEarned: 0, potionsUsed: 0 },
     _addPopup() {},
-    _damageHero() {},
+    _damageHero() {
+      heroHits += 1;
+    },
   };
 
   // Phase 2 Wiggle Worm uppercut launches a ground-skimming seismic_wave!
@@ -1081,13 +1084,44 @@ test("Stage 5 Wiggle Worm scales across 3 phases and Squirrel God of Infection u
   GrasslandGameScene.prototype._updateWiggleWorm.call(sceneStub, w3, 0.25, -40, 40, w3.homeY);
   assert.ok(w3.x < w3StartX - 15);
 
-  // Squirrel God Spore Volley fires 3 spore_orbs!
-  sceneStub.projectiles = [];
+  // Squirrel God strictly rotates all 4 attacks even when Pip stays right next to him (absDist = 32)!
   boss.active = true;
+  const seenMoves = [];
+  for (let i = 0; i < 4; i += 1) {
+    boss.state = "stalk";
+    boss.stateTimer = 0.7;
+    GrasslandGameScene.prototype._updateSquirrelGod.call(sceneStub, boss, 0.05, -32, 32, boss.homeY);
+    seenMoves.push(boss.state);
+  }
+  assert.deepEqual(seenMoves, ["cleave", "volley", "dash", "leap_slam"]);
+
+  // Touching the yellow cleave arc MID-SLASH (after initial frame 0.42s) MUST damage Pip!
+  boss.state = "cleave";
+  boss.cleaveDir = -1;
+  boss.cleaveSfxDone = true;
+  boss.stateTimer = 0.65;
+  sceneStub.hero.x = boss.x - 36;
+  sceneStub.hero.y = boss.homeY - 22; // right inside the upper yellow cleave arc!
+  GrasslandGameScene.prototype._updateSquirrelGod.call(sceneStub, boss, 0.05, -36, 36, boss.homeY);
+  assert.equal(heroHits, 1, "Expected touching the yellow cleave arc mid-slash to damage Pip");
+
+  // Squirrel God Spore Volley fires 4 spore_orbs!
+  sceneStub.projectiles = [];
   boss.state = "volley";
   boss.stateTimer = 0.32;
-  boss.volleyFired = false;
+  boss.volleyWavesFired = 0;
   GrasslandGameScene.prototype._updateSquirrelGod.call(sceneStub, boss, 0.05, -60, 60, boss.homeY);
+  assert.equal(sceneStub.projectiles.filter((p) => p.kind === "spore_orb").length, 4);
+
+  // Squirrel God Spore Slam lands and unleashes 2 seismic_waves + 3 arcing spore_orbs!
+  sceneStub.projectiles = [];
+  boss.state = "leap_slam";
+  boss.slamLanded = false;
+  boss.y = boss.homeY - 4;
+  boss.vy = 180;
+  GrasslandGameScene.prototype._updateSquirrelGod.call(sceneStub, boss, 0.05, -20, 20, boss.homeY);
+  assert.equal(boss.slamLanded, true);
+  assert.equal(sceneStub.projectiles.filter((p) => p.kind === "seismic_wave").length, 2);
   assert.equal(sceneStub.projectiles.filter((p) => p.kind === "spore_orb").length, 3);
 
   GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, boss);
@@ -1135,6 +1169,7 @@ test("Every enemy sprite in ENEMY_SPECS and all Mine props render cleanly across
     "cleave",
     "volley",
     "dash",
+    "leap_slam",
     "defeated",
   ];
   for (const spec of Object.values(ENEMY_SPECS)) {
