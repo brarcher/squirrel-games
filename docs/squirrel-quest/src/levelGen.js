@@ -2305,8 +2305,8 @@ export function generateVolcanoStage(seed = 4) {
 
   floorGaps.push({ x: bossX, w: bossW + 64 });
   solids.push({ x: bossX - 4, y: bossFloorY, w: bossW + 4, h: 30, style: "boss_obsidian" });
-  platforms.push({ x: bossX + 36, y: bossFloorY - 34, w: 40, h: 6, style: "volcanic" });
-  platforms.push({ x: bossX + 162, y: bossFloorY - 34, w: 40, h: 6, style: "volcanic" });
+  platforms.push({ x: bossX + 36, y: bossFloorY - 26, w: 40, h: 6, style: "volcanic" });
+  platforms.push({ x: bossX + 162, y: bossFloorY - 26, w: 40, h: 6, style: "volcanic" });
 
   const bossZone = {
     x: bossX,

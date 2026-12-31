@@ -645,6 +645,19 @@ test("Stage 4 Volcano balances Start->Miniboss and Miniboss->Boss lengths, inclu
   assert.equal(boss.active, false);
   assert.equal(s1.portal.visible, false);
 
+  // Boss arena platforms must sit comfortably within Pip's jump reach (~31px max jump)
+  const bossPlatforms = s1.platforms.filter(
+    (p) => p.x >= s1.bossZone.x && p.x + p.w <= s1.bossZone.x + s1.bossZone.w,
+  );
+  assert.equal(bossPlatforms.length, 2, "Expected 2 platforms in Big Rock's arena");
+  for (const p of bossPlatforms) {
+    const heightAboveFloor = s1.groundY - p.y;
+    assert.ok(
+      heightAboveFloor >= 20 && heightAboveFloor <= 28,
+      `Expected Volcano boss platform height in 20..28px for comfortable jumping, got ${heightAboveFloor}px`,
+    );
+  }
+
   // Procedural variation across seeds
   const types1 = s1.enemies.map((e) => `${e.type}@${Math.round(e.x)}`).join(",");
   const types2 = s2.enemies.map((e) => `${e.type}@${Math.round(e.x)}`).join(",");
