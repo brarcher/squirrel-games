@@ -847,6 +847,15 @@ test("Stage 5 Mine generates a deterministic 3-floor single-path cavern with 3 e
   assert.equal(m1.tntPads.length, 2);
   assert.equal(m1.unstableFloors.length, 8);
   assert.ok(m1.lanterns.length >= 20, "Expected dark mine wall lanterns across all 3 floors");
+
+  // Regression check: enemy walking on Floor 2 (y=272) directly over Floor 1 divider wall (x=398..414, y=286)
+  // must stay firmly on top of Floor 2 (y=272) and never drop into the floor onto the lower wall!
+  const supportY = GrasslandGameScene.prototype._getSupportYForEnemy.call(
+    { stage: m1, _isOverFloorGap: () => false },
+    405,
+    272,
+  );
+  assert.equal(supportY, 272);
 });
 
 test("Stage 5 Mine mechanics: C4 pickup & auto-plant blast, sword-breakable walls, elevators, 5s TNT (50 HP), and 2s unstable earth collapse", () => {

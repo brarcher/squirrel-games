@@ -1421,7 +1421,9 @@ export class GrasslandGameScene {
 
   /** Finds supporting surface Y under a ground enemy at x. */
   _getSupportYForEnemy(x, currentY) {
-    let bestY = this.stage.noSurfaceGround || this._isOverFloorGap(x) ? currentY : this.stage.groundY;
+    const hasGround = !this.stage.noSurfaceGround && !this._isOverFloorGap(x);
+    let bestY = hasGround ? this.stage.groundY : currentY;
+    let found = hasGround;
     for (const s of this.stage.solids || []) {
       const walkable =
         s.style === "grass_hill" ||
@@ -1434,8 +1436,9 @@ export class GrasslandGameScene {
         s.style === "mine_rock" ||
         s.style === "mine_boss";
       if (walkable && x >= s.x + 2 && x <= s.x + s.w - 2) {
-        if (Math.abs(s.y - currentY) <= 16 && (this.stage.noSurfaceGround || s.y <= bestY)) {
+        if (Math.abs(s.y - currentY) <= 16 && (!found || s.y < bestY)) {
           bestY = s.y;
+          found = true;
         }
       }
     }
