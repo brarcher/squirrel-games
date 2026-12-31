@@ -1509,8 +1509,23 @@ test("Stage 6 Frosthorn Yeti shakes tunnel icicles loose and Borealis Frost Drag
 
   GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, boss);
   assert.equal(boss.persistDefeated, true);
+
+  // Defeating Frosthorn Yeti completes its defeat collapse and automatically opens the tunnel exit door!
+  const exitDoor = stage.doors.find((d) => d.id === "temple_exit");
+  assert.equal(exitDoor.unlockOnEnemyId, "temple_miniboss");
+  assert.equal(exitDoor.open, false);
+  sceneStub.sfx.playPortal = () => {};
+  sceneStub.sfx.playBossVictory = () => {};
+  sceneStub._isBlockedForNormalMob = () => false;
+  sceneStub._getSupportYForEnemy = (_x, y) => y;
   GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, yeti);
   assert.equal(yeti.persistDefeated, true);
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.9);
+  assert.equal(yeti.defeated, true);
+  GrasslandGameScene.prototype._updateDoors.call(sceneStub, 0.1);
+  assert.equal(exitDoor.open, true, "Expected Frozen Mountain Tunnel exit door to open when Frosthorn Yeti is defeated");
+  GrasslandGameScene.prototype._updateDoors.call(sceneStub, 1.0);
+  assert.equal(exitDoor.openProgress, 1);
 });
 
 test("Stage 6 Slide Penguin slides down drop-off ledges toward Pip and bounces off upward ledges instead of climbing", () => {

@@ -3346,6 +3346,7 @@ export function generateSnowyPeaksStage(seed = 6) {
     open: false,
     openProgress: 0,
     style: "ice_gate",
+    unlockOnEnemyId: "temple_miniboss",
   });
 
   const templeZone = {

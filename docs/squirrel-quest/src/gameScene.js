@@ -1874,7 +1874,8 @@ export class GrasslandGameScene {
           e.type === "king_acid_spitter" ||
           e.type === "zap_barnacle" ||
           e.type === "bigback_lava_worm" ||
-          e.type === "wiggle_worm"
+          e.type === "wiggle_worm" ||
+          e.type === "frosthorn_yeti"
         ) {
           e.y = e.homeY;
           e.fallProgress = Math.min(1, e.deathTimer / 0.72);
