@@ -14,8 +14,10 @@ import {
   getHeroSwordDamage,
 } from "./state.js";
 import {
+  drawBreakableWall,
   drawBubbleVent,
   drawChest,
+  drawElevator,
   drawEnemySprite,
   drawFallingLavaRock,
   drawGhostBlock,
@@ -33,6 +35,9 @@ import {
   drawStagePortal,
   drawTempleBackdrop,
   drawTempleDoor,
+  drawTntPad,
+  drawUnstableFloor,
+  drawWallLantern,
   drawWaterZone,
 } from "./sprites.js";
 
@@ -103,6 +108,7 @@ export class GrasslandGameScene {
       onGround: true,
       onLadder: false,
       ladderStepTimer: 0,
+      hasC4: false,
       coyoteTimer: 0,
       invulnTimer: 0,
       swordCooldown: 0,
@@ -128,11 +134,11 @@ export class GrasslandGameScene {
     this.hero.lastSafeX = this.hero.x;
     this.hero.lastSafeY = this.hero.y;
 
-    if (stageData.underwater) {
+    if (stageData.underwater || stageData.multiFloor) {
       const minCamY = stageData.worldMinY ?? WORLD_CONFIG.worldMinY;
       const maxCamY = (stageData.worldMaxY ?? WORLD_CONFIG.worldMaxY) - PH;
       this.cameraX = Math.max(0, Math.min(stageData.length - PW, this.hero.x - PW * 0.36));
-      this.cameraY = Math.max(minCamY, Math.min(maxCamY, this.hero.y - PH * 0.56));
+      this.cameraY = Math.max(minCamY, Math.min(maxCamY, this.hero.y - PH * 0.62));
     } else {
       this.cameraX = 0;
       this.cameraY = 0;
@@ -200,7 +206,7 @@ export class GrasslandGameScene {
     return false;
   }
 
-  /** Returns all currently solid rectangles (terrain + closed doors). */
+  /** Returns all currently solid rectangles (terrain + closed doors + breakable walls + unstable earth + elevators). */
   _getActiveSolids() {
     const list = [...(this.stage.solids || [])];
     for (const door of this.stage.doors || []) {
@@ -211,6 +217,19 @@ export class GrasslandGameScene {
         }
       }
     }
+    for (const bw of this.stage.breakableWalls || []) {
+      if (!bw.broken) {
+        list.push({ x: bw.x, y: bw.y, w: bw.w, h: bw.h });
+      }
+    }
+    for (const uf of this.stage.unstableFloors || []) {
+      if (uf.state !== "fallen") {
+        list.push({ x: uf.x, y: uf.y, w: uf.w, h: uf.h || 12 });
+      }
+    }
+    for (const el of this.stage.elevators || []) {
+      list.push({ x: el.x, y: el.y, w: el.w, h: el.h || 6, isElevator: true });
+    }
     return list;
   }
 
@@ -220,12 +239,25 @@ export class GrasslandGameScene {
       0,
       Math.min(1, this.hero.x / Math.max(1, this.stage.portal.x)),
     );
-    const miniboss = this.stage.enemies.find((e) => e.isMiniboss);
+    const minibosses = this.stage.enemies.filter((e) => e.isMiniboss);
+    const activeMiniboss = minibosses.find((e) => e.active && !e.defeated && !e.dying);
+    const allMinibossesDefeated = minibosses.length > 0 && minibosses.every((e) => e.defeated);
     const boss = this.stage.enemies.find((e) => e.isBoss);
     let activeBoss = null;
     if (boss && boss.active && !boss.defeated && !boss.dying) {
       let bossTag = "BOSS";
-      if (boss.type === "big_rock") {
+      if (boss.type === "squirrel_god") {
+        bossTag =
+          boss.state === "cleave"
+            ? "SPORE CLEAVE!"
+            : boss.state === "volley"
+              ? "SPORE VOLLEY!"
+              : boss.state === "dash"
+                ? "SHADOW LANCE!"
+                : boss.hp <= boss.maxHp * 0.4
+                  ? "INFECTED FURY"
+                  : "SQUIRREL GOD";
+      } else if (boss.type === "big_rock") {
         bossTag =
           boss.state === "windup" || boss.state === "slam"
             ? "QUAKE ERUPTION!"
@@ -266,32 +298,41 @@ export class GrasslandGameScene {
         maxHp: boss.maxHp,
         tag: bossTag,
       };
-    } else if (miniboss && miniboss.active && !miniboss.defeated && !miniboss.dying) {
+    } else if (activeMiniboss) {
       let miniTag = "MINIBOSS";
-      if (miniboss.type === "bigback_lava_worm") {
-        miniTag = miniboss.state === "charge" ? "MAGMA CHARGE!" : "LAVA WORM";
-      } else if (miniboss.type === "zap_barnacle") {
+      if (activeMiniboss.type === "wiggle_worm") {
         miniTag =
-          miniboss.state === "zap"
+          activeMiniboss.state === "whirlwind"
+            ? "WIGGLE WHIRLWIND!"
+            : activeMiniboss.state === "uppercut"
+              ? "SEISMIC UPPERCUT!"
+              : activeMiniboss.state === "jab"
+                ? "HAYMAKER JAB!"
+                : `PHASE ${activeMiniboss.phase || 1} OF 3`;
+      } else if (activeMiniboss.type === "bigback_lava_worm") {
+        miniTag = activeMiniboss.state === "charge" ? "MAGMA CHARGE!" : "LAVA WORM";
+      } else if (activeMiniboss.type === "zap_barnacle") {
+        miniTag =
+          activeMiniboss.state === "zap"
             ? "ZAP BEAM!"
-            : miniboss.state === "charge"
+            : activeMiniboss.state === "charge"
               ? "CHARGING!"
               : "MINIBOSS";
-      } else if (miniboss.type === "king_acid_spitter") {
+      } else if (activeMiniboss.type === "king_acid_spitter") {
         miniTag =
-          miniboss.state === "volley"
+          activeMiniboss.state === "volley"
             ? "ACID VOLLEY!"
-            : miniboss.state === "slam"
+            : activeMiniboss.state === "slam"
               ? "ROYAL LEAP!"
               : "MINIBOSS";
-      } else if (miniboss.state === "glitch") {
+      } else if (activeMiniboss.state === "glitch") {
         miniTag = "GLITCHING!";
       }
       activeBoss = {
         kind: "miniboss",
-        name: miniboss.name,
-        hp: miniboss.hp,
-        maxHp: miniboss.maxHp,
+        name: activeMiniboss.name,
+        hp: activeMiniboss.hp,
+        maxHp: activeMiniboss.maxHp,
         tag: miniTag,
       };
     }
@@ -301,7 +342,7 @@ export class GrasslandGameScene {
       underwater: Boolean(this.stage.underwater),
       minibossPos: this.stage.minibossMarkerX / this.stage.portal.x,
       bossPos: this.stage.bossMarkerX / this.stage.portal.x,
-      minibossDefeated: Boolean(miniboss && miniboss.defeated),
+      minibossDefeated: allMinibossesDefeated,
       bossDefeated: Boolean(boss && boss.defeated),
       bossCleared: Boolean(boss && (boss.dying || boss.defeated)),
       portalUnlocked: this.stage.portal.unlocked,
@@ -320,6 +361,7 @@ export class GrasslandGameScene {
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
 
     this._updateDoors(dt);
+    this._updateMineMechanics(dt);
     this._updateHero(dt);
     this._checkZoneTriggers();
     this._updateEnemies(dt);
@@ -328,7 +370,7 @@ export class GrasslandGameScene {
     this._updatePickupsAndChests();
     this._updatePopups(dt);
 
-    // Smooth 2D camera tracking (full 2D follow underwater; vertical pan for underground/sky towers on land!)
+    // Smooth 2D camera tracking (full 2D follow underwater & in 3-floor Mine; vertical pan on land!)
     const targetCamX = Math.max(
       0,
       Math.min(this.stage.length - PW, this.hero.x - PW * 0.36),
@@ -336,8 +378,8 @@ export class GrasslandGameScene {
     let targetCamY = 0;
     const minCamY = this.stage.worldMinY ?? WORLD_CONFIG.worldMinY;
     const maxCamY = (this.stage.worldMaxY ?? WORLD_CONFIG.worldMaxY) - PH;
-    if (this.stage.underwater) {
-      targetCamY = Math.max(minCamY, Math.min(maxCamY, this.hero.y - PH * 0.54));
+    if (this.stage.underwater || this.stage.multiFloor) {
+      targetCamY = Math.max(minCamY, Math.min(maxCamY, this.hero.y - PH * 0.58));
     } else if (this.hero.y > this.stage.groundY + 12) {
       // Smoothly pan down into the underground secret chamber!
       targetCamY = Math.min(maxCamY, this.hero.y - PH * 0.72);
@@ -453,6 +495,31 @@ export class GrasslandGameScene {
       }
     }
 
+    // 1b. Stage 5 Multi-Encounter Miniboss Arenas (3x Wiggle Worm encounters in strict order!)
+    for (const mz of this.stage.minibossZones || []) {
+      if (
+        !mz.entered &&
+        h.x > mz.x + 8 &&
+        h.x < mz.x + mz.w - 8 &&
+        h.y > mz.y + 6 &&
+        h.y <= mz.y + mz.h + 6
+      ) {
+        mz.entered = true;
+        const mb = this.stage.enemies.find((e) => e.id === mz.enemyId);
+        if (mb && !mb.defeated) {
+          mb.active = true;
+          this.shakeTimer = 0.25;
+          const banner =
+            mb.phase === 3
+              ? "WIGGLE WORM'S LAST STAND!"
+              : mb.phase === 2
+                ? "THE WIGGLE WORM IS BACK!"
+                : "WIGGLE WORM · PHASE 1!";
+          this._addPopup(mb.x, mb.y - 34, banner, "#ffbe4d");
+        }
+      }
+    }
+
     // 2. Boss Arena entry trigger -> Stage Boss spawns!
     const bz = this.stage.bossZone;
     if (
@@ -474,6 +541,192 @@ export class GrasslandGameScene {
         boss.active = true;
         this.shakeTimer = 0.3;
         this._addPopup(boss.x, boss.y - 34, `${boss.name.toUpperCase()}!`, "#ff9eb0");
+      }
+    }
+  }
+
+  _updateMineMechanics(dt) {
+    const h = this.hero;
+    const halfW = h.w / 2;
+
+    // 1. Breakable wall hurt flashes & C4 auto-plant + countdown blast!
+    for (const bw of this.stage.breakableWalls || []) {
+      if (bw.hurtTimer > 0) bw.hurtTimer = Math.max(0, bw.hurtTimer - dt);
+      if (bw.broken || bw.kind !== "c4") continue;
+
+      if (!bw.c4Planted) {
+        const outlineX = bw.outlineX ?? bw.x - 12;
+        const floorY = bw.y + bw.h;
+        if (
+          h.hasC4 &&
+          Math.abs(h.x - outlineX) <= 18 &&
+          Math.abs(h.y - floorY) <= 26
+        ) {
+          bw.c4Planted = true;
+          bw.c4Timer = WORLD_CONFIG.c4Delay || 2.2;
+          bw.lastBeepSec = Math.ceil(bw.c4Timer) + 1;
+          if (typeof this.sfx.playTntTick === "function") this.sfx.playTntTick();
+          this._addPopup(outlineX, floorY - 26, "C4 PLANTED! STEP BACK!", "#ffe28a");
+        }
+      } else {
+        bw.c4Timer = Math.max(0, bw.c4Timer - dt);
+        const sec = Math.ceil(bw.c4Timer);
+        if (sec > 0 && sec < bw.lastBeepSec) {
+          bw.lastBeepSec = sec;
+          if (typeof this.sfx.playTntTick === "function") this.sfx.playTntTick();
+          this._addPopup(bw.x, bw.y + bw.h - 24, `C4: ${sec}...`, "#ff9b24");
+        }
+        if (bw.c4Timer <= 0) {
+          bw.broken = true;
+          this.shakeTimer = 0.45;
+          if (typeof this.sfx.playExplosion === "function") this.sfx.playExplosion();
+          this._addPopup(bw.x + bw.w / 2, bw.y + bw.h - 28, "BOOM! PATH OPEN!", "#fff6b0");
+        }
+      }
+    }
+
+    // 2. Mine Elevators (activate on hero entry, ride smoothly up, pause at top, descend automatically!)
+    const elevSpd = WORLD_CONFIG.elevatorSpeed || 48;
+    for (const el of this.stage.elevators || []) {
+      const heroOnEl =
+        h.onGround &&
+        h.x + halfW > el.x + 1 &&
+        h.x - halfW < el.x + el.w - 1 &&
+        Math.abs(h.y - el.y) <= 4;
+
+      if (el.state === "idle_bottom" && heroOnEl) {
+        el.state = "rising";
+        if (typeof this.sfx.playElevator === "function") this.sfx.playElevator();
+      } else if (el.state === "rising") {
+        const prevY = el.y;
+        el.y = Math.max(el.yTop, el.y - elevSpd * dt);
+        const dy = el.y - prevY;
+        if (heroOnEl) {
+          h.y += dy;
+          h.vy = 0;
+        }
+        if (el.y <= el.yTop) {
+          el.y = el.yTop;
+          el.state = "paused_top";
+          el.pauseTimer = el.trap ? 0.5 : 1.7;
+        }
+      } else if (el.state === "paused_top") {
+        el.pauseTimer -= dt;
+        if (el.pauseTimer <= 0) {
+          el.state = "lowering";
+        }
+      } else if (el.state === "lowering") {
+        const prevY = el.y;
+        el.y = Math.min(el.yBottom, el.y + elevSpd * 0.85 * dt);
+        const dy = el.y - prevY;
+        if (heroOnEl) {
+          h.y += dy;
+        }
+        if (el.y >= el.yBottom) {
+          el.y = el.yBottom;
+          el.state = "idle_bottom";
+        }
+      }
+    }
+
+    // 3. TNT Surfaces (5-second fuse -> 50 HP damage if nearby, then resets cleanly!)
+    const tntDelay = WORLD_CONFIG.tntDelay || 5.0;
+    const tntDamage = WORLD_CONFIG.tntDamage || 50;
+    const tntRadius = WORLD_CONFIG.tntRadius || 34;
+    for (const pad of this.stage.tntPads || []) {
+      if (pad.state === "armed") {
+        const onPad =
+          h.x + halfW > pad.x + 1 &&
+          h.x - halfW < pad.x + pad.w - 1 &&
+          Math.abs(h.y - (pad.y + pad.h)) <= 8;
+        if (onPad) {
+          pad.state = "counting";
+          pad.timer = tntDelay;
+          pad.lastBeepSec = Math.ceil(tntDelay) + 1;
+          if (typeof this.sfx.playTntTick === "function") this.sfx.playTntTick();
+          this._addPopup(pad.x + pad.w / 2, pad.y - 14, "TNT! 5s!", "#ff6959");
+        }
+      } else if (pad.state === "counting") {
+        pad.timer = Math.max(0, pad.timer - dt);
+        const sec = Math.ceil(pad.timer);
+        if (sec > 0 && sec < pad.lastBeepSec) {
+          pad.lastBeepSec = sec;
+          if (typeof this.sfx.playTntTick === "function") this.sfx.playTntTick();
+          this._addPopup(pad.x + pad.w / 2, pad.y - 14, `TNT ${sec}...`, "#ffe28a");
+        }
+        if (pad.timer <= 0) {
+          pad.state = "cooldown";
+          pad.timer = 4.2;
+          this.shakeTimer = 0.45;
+          if (typeof this.sfx.playExplosion === "function") this.sfx.playExplosion();
+          const cx = pad.x + pad.w / 2;
+          const cy = pad.y;
+          this._addPopup(cx, cy - 20, "TNT BOOM!", "#ff6959");
+          if (
+            !this.finished &&
+            Math.hypot(h.x - cx, h.y - cy) <= tntRadius + pad.w * 0.45 &&
+            Math.abs(h.y - (pad.y + pad.h)) < 44
+          ) {
+            // Flat 50 HP TNT blast damage!
+            this.questState.hp = Math.max(0, this.questState.hp - tntDamage);
+            h.invulnTimer = WORLD_CONFIG.invulnDuration;
+            h.vy = -108;
+            h.knockbackVx = (h.x < cx ? -1 : 1) * 76;
+            h.knockbackTimer = 0.24;
+            this._addPopup(h.x, h.y - 26, `-${tntDamage} HP!`, "#ff5964");
+            if (this.questState.hp <= 0) {
+              this.finished = true;
+              this._emitHud();
+              if (this.onHeroDefeated) {
+                this.onHeroDefeated({ ...this.stageStats });
+              }
+            }
+          }
+        }
+      } else if (pad.state === "cooldown") {
+        pad.timer -= dt;
+        if (pad.timer <= 0) {
+          pad.state = "armed";
+          pad.timer = 0;
+        }
+      }
+    }
+
+    // 4. Unstable Crumbling Earth (shakes and falls away in 2.0s once stepped on!)
+    const crumbleDelay = WORLD_CONFIG.unstableEarthDelay || 2.0;
+    const unstableList = this.stage.unstableFloors || [];
+    for (let i = 0; i < unstableList.length; i += 1) {
+      const uf = unstableList[i];
+      if (uf.state === "solid") {
+        const standingOn =
+          h.onGround &&
+          h.x + halfW > uf.x + 1 &&
+          h.x - halfW < uf.x + uf.w - 1 &&
+          Math.abs(h.y - uf.y) <= 4;
+        if (standingOn) {
+          // Trigger the entire unstable bridge in a crisp 2-second collapse wave so Pip falls cleanly!
+          if (typeof this.sfx.playEarthCrumble === "function") this.sfx.playEarthCrumble();
+          this.shakeTimer = 0.22;
+          this._addPopup(uf.x + uf.w / 2, uf.y - 16, "FLOOR CRUMBLING!", "#ffbe4d");
+          for (let j = 0; j < unstableList.length; j += 1) {
+            const tile = unstableList[j];
+            if (tile.state === "solid") {
+              tile.state = "shaking";
+              tile.timer = Math.max(0.4, crumbleDelay - Math.abs(j - i) * 0.08);
+            }
+          }
+        }
+      } else if (uf.state === "shaking") {
+        uf.timer -= dt;
+        if (uf.timer <= 0) {
+          uf.state = "fallen";
+          uf.fallOffset = 0;
+          if (i === 0 && typeof this.sfx.playEarthCrumble === "function") {
+            this.sfx.playEarthCrumble();
+          }
+        }
+      } else if (uf.state === "fallen") {
+        uf.fallOffset = (uf.fallOffset || 0) + 150 * dt;
       }
     }
   }
@@ -505,14 +758,24 @@ export class GrasslandGameScene {
       h.facing = moveDir;
     }
 
-    // Climbable Iron Ladders (Stage 4: The Volcano!)
-    const overlapLadder = (this.stage.ladders || []).find(
-      (lad) =>
+    // Climbable Iron/Mine Ladders (skip if top of ladder is still sealed by an unbroken breakable floor!)
+    const overlapLadder = (this.stage.ladders || []).find((lad) => {
+      const inBounds =
         h.x >= lad.x - 4 &&
         h.x <= lad.x + (lad.w || 12) + 4 &&
         h.y >= lad.topY - 2 &&
-        h.y <= lad.bottomY + 4,
-    );
+        h.y <= lad.bottomY + 4;
+      if (!inBounds) return false;
+      const blockedByCap = (this.stage.breakableWalls || []).some(
+        (bw) =>
+          !bw.broken &&
+          lad.x + (lad.w || 12) / 2 >= bw.x &&
+          lad.x + (lad.w || 12) / 2 <= bw.x + bw.w &&
+          Math.abs(bw.y - lad.topY) <= 6 &&
+          h.y <= bw.y + 4,
+      );
+      return !blockedByCap;
+    });
     if (overlapLadder && (this.input.up || this.input.down)) {
       h.onLadder = true;
       h.onGround = false;
@@ -794,13 +1057,15 @@ export class GrasslandGameScene {
       }
     }
 
-    // Spikes Hazard: deals damage & bounces hero back (UNLESS translucent Ghost Spikes!)
+    // Spikes Hazard: deals damage & bounces hero back (OR respawns before Trap Elevator for ceiling trap spikes!)
     for (const sp of this.stage.spikes || []) {
+      const spTop = sp.ceiling ? sp.y : sp.y - sp.h;
+      const spBot = sp.ceiling ? sp.y + sp.h : sp.y;
       if (
         h.x + halfW > sp.x + 1 &&
         h.x - halfW < sp.x + sp.w - 1 &&
-        h.y > sp.y - sp.h &&
-        h.y - h.h < sp.y
+        h.y > spTop &&
+        h.y - h.h < spBot
       ) {
         if (sp.ghost) {
           if (!sp.revealed) {
@@ -808,6 +1073,38 @@ export class GrasslandGameScene {
             this._addPopup(sp.x + sp.w / 2, sp.y - 16, "GHOST SPIKES!", "#7cf5cb");
           }
           continue;
+        }
+        if (sp.trapRespawnX != null) {
+          // Trap Elevator ceiling spikes -> 5 damage + respawn right before entering the elevator!
+          h.x = sp.trapRespawnX;
+          h.y = sp.trapRespawnY ?? h.lastSafeY;
+          h.vx = 0;
+          h.vy = 0;
+          h.knockbackVx = 0;
+          h.knockbackTimer = 0;
+          h.onGround = true;
+          for (const el of this.stage.elevators || []) {
+            if (el.trap) {
+              el.y = el.yBottom;
+              el.state = "idle_bottom";
+            }
+          }
+          if (h.invulnTimer <= 0) {
+            const dmg = WORLD_CONFIG.spikeDamage || 5;
+            this.questState.hp = Math.max(0, this.questState.hp - dmg);
+            h.invulnTimer = WORLD_CONFIG.invulnDuration;
+            this.shakeTimer = 0.25;
+            this.sfx.playHeroHurt();
+            this._addPopup(h.x, h.y - 24, `TRAP! -${dmg}`, "#ff7b89");
+            if (this.questState.hp <= 0) {
+              this.finished = true;
+              this._emitHud();
+              if (this.onHeroDefeated) {
+                this.onHeroDefeated({ ...this.stageStats });
+              }
+            }
+          }
+          break;
         }
         const safeDir = sp.safeDir || -1;
         // Always bounce back toward safety so hero can NEVER damage-boost past boundary spikes!
@@ -925,6 +1222,29 @@ export class GrasslandGameScene {
     const hitY1 = h.y - 18;
     const hitY2 = h.y + 2;
 
+    // Sword-breakable Mineable Walls (checks both ahead AND directly underfoot for floor covers!)
+    const wallX1 = Math.min(hitX1, h.x - 10);
+    const wallX2 = Math.max(hitX2, h.x + 10);
+    const wallY2 = h.y + 10;
+    for (const bw of this.stage.breakableWalls || []) {
+      if (bw.broken || bw.kind !== "mineable" || h.swordHitIds.has(bw.id)) continue;
+      if (wallX1 <= bw.x + bw.w && wallX2 >= bw.x && hitY1 <= bw.y + bw.h && wallY2 >= bw.y) {
+        h.swordHitIds.add(bw.id);
+        bw.hp = Math.max(0, (bw.hp || 1) - 1);
+        bw.hurtTimer = 0.18;
+        if (bw.hp <= 0) {
+          bw.broken = true;
+          this.shakeTimer = 0.2;
+          if (typeof this.sfx.playWallBreak === "function") this.sfx.playWallBreak();
+          else this.sfx.playHit();
+          this._addPopup(bw.x + bw.w / 2, bw.y + 6, "SMASH!", "#ffbe4d");
+        } else {
+          this.sfx.playHit();
+          this._addPopup(bw.x + bw.w / 2, bw.y + 6, "CRACK!", "#ffe28a");
+        }
+      }
+    }
+
     for (const ch of this.stage.chests) {
       if (!ch.opened && ch.x >= hitX1 - 8 && ch.x <= hitX2 + 8 && Math.abs(ch.y - h.y) < 18) {
         this._openChest(ch);
@@ -1036,7 +1356,8 @@ export class GrasslandGameScene {
       if (
         enemy.type === "sausage_assassin" ||
         enemy.type === "gulper" ||
-        enemy.type === "big_rock"
+        enemy.type === "big_rock" ||
+        enemy.type === "squirrel_god"
       ) {
         enemy.persistDefeated = true;
       }
@@ -1046,7 +1367,8 @@ export class GrasslandGameScene {
     } else if (
       enemy.type === "king_acid_spitter" ||
       enemy.type === "zap_barnacle" ||
-      enemy.type === "bigback_lava_worm"
+      enemy.type === "bigback_lava_worm" ||
+      enemy.type === "wiggle_worm"
     ) {
       enemy.state = "defeated";
       enemy.fallProgress = 0;
@@ -1060,7 +1382,7 @@ export class GrasslandGameScene {
         enemy.x,
         enemy.y - 30,
         `+${enemy.xp} XP!`,
-        enemy.type === "bigback_lava_worm"
+        enemy.type === "wiggle_worm" || enemy.type === "bigback_lava_worm"
           ? "#ffca3a"
           : enemy.type === "zap_barnacle"
             ? "#7ceeff"
@@ -1108,7 +1430,9 @@ export class GrasslandGameScene {
         s.style === "coral_rock" ||
         s.style === "volcanic_rock" ||
         s.style === "lava_brick" ||
-        s.style === "boss_obsidian";
+        s.style === "boss_obsidian" ||
+        s.style === "mine_rock" ||
+        s.style === "mine_boss";
       if (walkable && x >= s.x + 2 && x <= s.x + s.w - 2) {
         if (Math.abs(s.y - currentY) <= 16 && (this.stage.noSurfaceGround || s.y <= bestY)) {
           bestY = s.y;
@@ -1138,12 +1462,17 @@ export class GrasslandGameScene {
     ) {
       return true;
     }
-    // Keep normal mobs out of the Stone Temple / Wooden Arena / Lava Dome and Boss Arena!
+    // Keep normal mobs out of the Stone Temple / Wooden Arena / Lava Dome / Mine Arenas and Boss Arena!
     // (Enemies are allowed to walk freely through spikes; only the hero takes spike damage.)
     const tz = this.stage.templeZone;
     if (tz && x >= tz.x - 10 && x <= tz.x + tz.w + 10) return true;
+    for (const mz of this.stage.minibossZones || []) {
+      if (enemy && Math.abs(enemy.y - (mz.y + mz.h)) < 40 && x >= mz.x - 10 && x <= mz.x + mz.w + 10) {
+        return true;
+      }
+    }
     const bz = this.stage.bossZone;
-    if (bz && x >= bz.x - 10) return true;
+    if (bz && (!enemy || Math.abs(enemy.y - (bz.y + bz.h)) < 50) && x >= bz.x - 10) return true;
     return false;
   }
 
@@ -1184,7 +1513,8 @@ export class GrasslandGameScene {
         } else if (
           e.type === "king_acid_spitter" ||
           e.type === "zap_barnacle" ||
-          e.type === "bigback_lava_worm"
+          e.type === "bigback_lava_worm" ||
+          e.type === "wiggle_worm"
         ) {
           e.y = e.homeY;
           e.fallProgress = Math.min(1, e.deathTimer / 0.72);
@@ -1202,10 +1532,19 @@ export class GrasslandGameScene {
       const distToHero = h.x - e.x;
       const absDist = Math.abs(distToHero);
 
-      if (!e.isBoss && !e.isMiniboss && !e.ambushGroup && absDist > 195) continue;
+      if (
+        !e.isBoss &&
+        !e.isMiniboss &&
+        !e.ambushGroup &&
+        (absDist > 195 || (this.stage.multiFloor && Math.abs(h.y - e.y) > 95))
+      ) {
+        continue;
+      }
 
       if (e.isMiniboss) {
-        if (e.type === "bigback_lava_worm") {
+        if (e.type === "wiggle_worm") {
+          this._updateWiggleWorm(e, dt, distToHero, absDist, e.homeY);
+        } else if (e.type === "bigback_lava_worm") {
           this._updateBigbackLavaWorm(e, dt, distToHero, absDist, e.homeY);
         } else if (e.type === "zap_barnacle") {
           this._updateZapBarnacle(e, dt, distToHero, absDist, e.homeY);
@@ -1215,7 +1554,9 @@ export class GrasslandGameScene {
           this._updateLostRobot(e, dt, distToHero, absDist, groundY);
         }
       } else if (e.isBoss) {
-        if (e.type === "big_rock") {
+        if (e.type === "squirrel_god") {
+          this._updateSquirrelGod(e, dt, distToHero, absDist, e.homeY);
+        } else if (e.type === "big_rock") {
           this._updateBigRock(e, dt, distToHero, absDist, e.homeY);
         } else if (e.type === "gulper") {
           this._updateGulper(e, dt, distToHero, absDist, e.homeY);
@@ -1223,6 +1564,52 @@ export class GrasslandGameScene {
           this._updateSausageAssassin(e, dt, distToHero, absDist, e.homeY);
         } else {
           this._updateGrasslandBoss(e, dt, distToHero, absDist, e.homeY);
+        }
+      } else if (e.kind === "mine_skitter" || e.kind === "mine_miner" || e.kind === "mine_beetle") {
+        e.stateTimer += dt;
+        const aggro = absDist < 68 && Math.abs(h.y - e.y) < 34;
+        e.state = aggro ? "attack" : "patrol";
+        if (aggro) {
+          e.facing = distToHero < 0 ? -1 : 1;
+          const mult = e.kind === "mine_skitter" ? 1.45 : e.kind === "mine_beetle" ? 1.3 : 1.2;
+          const nx = e.x + e.facing * e.speed * mult * dt;
+          if (!this._isBlockedForNormalMob(nx, e)) e.x = nx;
+        } else {
+          if (!e.patrolDir) e.patrolDir = -1;
+          const nx = e.x + e.patrolDir * e.speed * dt;
+          if (Math.abs(nx - e.homeX) > (e.patrolRange || 36) || this._isBlockedForNormalMob(nx, e)) {
+            e.patrolDir *= -1;
+          } else {
+            e.x = nx;
+          }
+          e.facing = e.patrolDir;
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
+      } else if (e.kind === "mine_floater") {
+        // Hovering cavern fungal jellyfish that gently bobs & puffs orange spore orbs!
+        e.stateTimer += dt;
+        e.facing = distToHero < 0 ? -1 : 1;
+        e.x = e.homeX + Math.sin(this.time * 1.4 + e.homeX * 0.1) * Math.min(28, e.patrolRange || 26);
+        e.y = e.homeY + Math.sin(this.time * 2.6 + e.homeX) * 8;
+        e.attackCooldown -= dt;
+        if (absDist < 120 && Math.abs(h.y - e.y) < 48 && e.attackCooldown <= 0) {
+          e.attackCooldown = 2.35;
+          e.state = "attack";
+          const dx = h.x - e.x;
+          const dy = h.y - 10 - (e.y - 8);
+          const len = Math.max(1, Math.hypot(dx, dy));
+          this.projectiles.push({
+            fromHero: false,
+            kind: "spore_orb",
+            x: e.x,
+            y: e.y - 8,
+            vx: (dx / len) * 62,
+            vy: (dy / len) * 62,
+            damage: e.attack,
+            life: 2.2,
+          });
+        } else if (e.attackCooldown < 1.9) {
+          e.state = "patrol";
         }
       } else if (e.kind === "lava_crawler") {
         e.stateTimer += dt;
@@ -1801,6 +2188,232 @@ export class GrasslandGameScene {
     }
   }
 
+  /**
+   * 3-Phase Recurring Miniboss AI for Wiggle Worm:
+   * - Phase 1: Stalk + Haymaker Jab
+   * - Phase 2 (+HP, +1 move): Adds True Boxing Uppercut launching a rising seismic wave
+   * - Phase 3 (+HP, +1 move): Adds Spinning Wiggle Whirlwind across the arena!
+   */
+  _updateWiggleWorm(worm, dt, distToHero, absDist, arenaFloorY) {
+    worm.stateTimer += dt;
+    worm.y = arenaFloorY;
+    const phase = worm.phase || 1;
+    const minX = worm.arenaMinX ?? worm.homeX - 70;
+    const maxX = worm.arenaMaxX ?? worm.homeX + 70;
+
+    if (
+      worm.state !== "stalk" &&
+      worm.state !== "jab" &&
+      worm.state !== "uppercut" &&
+      worm.state !== "whirlwind"
+    ) {
+      worm.state = "stalk";
+      worm.stateTimer = 0;
+    }
+
+    if (worm.state === "stalk") {
+      worm.facing = distToHero < 0 ? -1 : 1;
+      const moveSpd = worm.speed * (phase === 3 ? 1.25 : phase === 2 ? 1.12 : 1.0);
+      worm.x = Math.max(minX, Math.min(maxX, worm.x + worm.facing * moveSpd * dt));
+
+      const waitLimit = phase === 3 ? 0.95 : phase === 2 ? 1.15 : 1.3;
+      if ((absDist < 42 && worm.stateTimer >= 0.55) || worm.stateTimer >= waitLimit) {
+        worm.moveIdx = ((worm.moveIdx || 0) + 1) % phase;
+        if (phase >= 3 && worm.moveIdx === 2) {
+          worm.state = "whirlwind";
+          worm.spinDir = worm.facing;
+          this._addPopup(worm.x, worm.y - 34, "WIGGLE WHIRLWIND!", "#ff9b24");
+        } else if (phase >= 2 && worm.moveIdx === 1) {
+          worm.state = "uppercut";
+          worm.waveFired = false;
+          this._addPopup(worm.x, worm.y - 34, "SEISMIC UPPERCUT!", "#ffe28a");
+        } else {
+          worm.state = "jab";
+          worm.jabDir = worm.facing;
+          worm.punchSfxPlayed = false;
+        }
+        worm.stateTimer = 0;
+      }
+    } else if (worm.state === "jab") {
+      if (!worm.punchSfxPlayed && worm.stateTimer >= 0.14) {
+        worm.punchSfxPlayed = true;
+        if (typeof this.sfx.playWormPunch === "function") this.sfx.playWormPunch();
+      }
+      if (worm.stateTimer >= 0.12 && worm.stateTimer <= 0.42) {
+        const dir = worm.jabDir || worm.facing;
+        worm.x = Math.max(minX, Math.min(maxX, worm.x + dir * worm.speed * 2.1 * dt));
+      }
+      if (worm.stateTimer >= 0.62) {
+        worm.state = "stalk";
+        worm.stateTimer = 0;
+      }
+    } else if (worm.state === "uppercut") {
+      if (!worm.waveFired && worm.stateTimer >= 0.36) {
+        worm.waveFired = true;
+        this.shakeTimer = 0.22;
+        if (typeof this.sfx.playWormPunch === "function") this.sfx.playWormPunch();
+        this.projectiles.push({
+          fromHero: false,
+          kind: "seismic_wave",
+          groundSkim: true,
+          x: worm.x + worm.facing * 16,
+          y: arenaFloorY - 2,
+          vx: worm.facing * (phase >= 3 ? 116 : 98),
+          vy: 0,
+          damage: worm.attack,
+          life: 2.0,
+        });
+      }
+      if (worm.stateTimer >= 0.88) {
+        worm.state = "stalk";
+        worm.stateTimer = 0;
+      }
+    } else if (worm.state === "whirlwind") {
+      const spd = worm.speed * 2.55;
+      const nx = worm.x + (worm.spinDir || worm.facing) * spd * dt;
+      if (nx <= minX) {
+        worm.x = minX;
+        worm.spinDir = 1;
+      } else if (nx >= maxX) {
+        worm.x = maxX;
+        worm.spinDir = -1;
+      } else {
+        worm.x = nx;
+      }
+      worm.facing = worm.spinDir || worm.facing;
+      if (worm.stateTimer >= 1.55) {
+        worm.state = "stalk";
+        worm.stateTimer = 0;
+      }
+    }
+  }
+
+  /**
+   * Stage 5 Boss AI — The Squirrel God of Infection:
+   * - Spore Broadsword Cleave (overhead sword raise -> wide glowing downward cleave!)
+   * - Infection Spore Volley (fan of glowing spore orbs across the Boss Lair!)
+   * - Shadow Lance Dash (rapid broadsword-forward charge!)
+   */
+  _updateSquirrelGod(boss, dt, distToHero, absDist, arenaFloorY) {
+    boss.stateTimer += dt;
+    boss.y = arenaFloorY;
+    const minX = boss.arenaMinX ?? boss.homeX - 96;
+    const maxX = boss.arenaMaxX ?? boss.homeX + 96;
+
+    if (!boss.enraged && boss.hp > 0 && boss.hp <= boss.maxHp * 0.4) {
+      boss.enraged = true;
+      this.shakeTimer = 0.35;
+      this._addPopup(boss.x, boss.y - 46, "INFECTED FURY!", "#ff9b24");
+    }
+    const pace = boss.enraged ? 1.25 : 1.0;
+
+    if (
+      boss.state !== "stalk" &&
+      boss.state !== "cleave" &&
+      boss.state !== "volley" &&
+      boss.state !== "dash"
+    ) {
+      boss.state = "stalk";
+      boss.stateTimer = 0;
+    }
+
+    if (boss.state === "stalk") {
+      boss.facing = distToHero < 0 ? -1 : 1;
+      boss.x = Math.max(minX, Math.min(maxX, boss.x + boss.facing * boss.speed * pace * dt));
+
+      if (absDist < 54 && boss.stateTimer >= 0.65 / pace) {
+        boss.state = "cleave";
+        boss.cleaveDir = boss.facing;
+        boss.cleaveHitDone = false;
+        boss.stateTimer = 0;
+      } else if (boss.stateTimer >= 1.45 / pace) {
+        boss.cycleIdx = ((boss.cycleIdx || 0) + 1) % 3;
+        if (boss.cycleIdx === 0) {
+          boss.state = "volley";
+          boss.volleyFired = false;
+          this._addPopup(boss.x, boss.y - 44, "SPORE VOLLEY!", "#ffe28a");
+        } else if (boss.cycleIdx === 1) {
+          boss.state = "dash";
+          boss.dashDir = boss.facing;
+          this._addPopup(boss.x, boss.y - 44, "SHADOW LANCE!", "#ff9b24");
+        } else {
+          boss.state = "cleave";
+          boss.cleaveDir = boss.facing;
+          boss.cleaveHitDone = false;
+        }
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "cleave") {
+      // Overhead broadsword raise (0..0.42s) -> explosive forward broadsword cleave (0.42..0.85s)!
+      if (boss.stateTimer >= 0.42 && !boss.cleaveHitDone) {
+        boss.cleaveHitDone = true;
+        this.shakeTimer = 0.25;
+        this.sfx.playSword();
+        const dir = boss.cleaveDir || boss.facing;
+        const h = this.hero;
+        // Wide broadsword cleave strike check right in front of the Squirrel God!
+        const reachMin = dir > 0 ? boss.x : boss.x - 46;
+        const reachMax = dir > 0 ? boss.x + 46 : boss.x;
+        if (h.x >= reachMin && h.x <= reachMax && Math.abs(h.y - boss.y) < 34) {
+          this._damageHero(boss.attack + 2, dir);
+        }
+        // Also sends a short ground spore burst wave on enraged cleaves!
+        if (boss.enraged) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "spore_orb",
+            x: boss.x + dir * 24,
+            y: arenaFloorY - 10,
+            vx: dir * 112,
+            vy: 0,
+            damage: boss.attack,
+            life: 1.8,
+          });
+        }
+      }
+      if (boss.stateTimer >= 0.42 && boss.stateTimer <= 0.65) {
+        const dir = boss.cleaveDir || boss.facing;
+        boss.x = Math.max(minX, Math.min(maxX, boss.x + dir * boss.speed * 1.45 * dt));
+      }
+      if (boss.stateTimer >= 0.92 / pace) {
+        boss.state = "stalk";
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "volley") {
+      if (!boss.volleyFired && boss.stateTimer >= 0.34) {
+        boss.volleyFired = true;
+        if (typeof this.sfx.playFireball === "function") this.sfx.playFireball();
+        const angles = boss.enraged ? [-0.38, -0.16, 0.04, 0.22] : [-0.3, -0.08, 0.14];
+        const spd = boss.enraged ? 108 : 92;
+        for (const a of angles) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "spore_orb",
+            x: boss.x + boss.facing * 20,
+            y: boss.y - 20,
+            vx: boss.facing * Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            damage: boss.attack,
+            life: 2.3,
+          });
+        }
+      }
+      if (boss.stateTimer >= 0.95 / pace) {
+        boss.state = "stalk";
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "dash") {
+      if (boss.stateTimer >= 0.28 && boss.stateTimer <= 0.92) {
+        const dir = boss.dashDir || boss.facing;
+        boss.x = Math.max(minX, Math.min(maxX, boss.x + dir * boss.speed * 2.9 * pace * dt));
+      }
+      if (boss.stateTimer >= 1.1 / pace) {
+        boss.state = "stalk";
+        boss.stateTimer = 0;
+      }
+    }
+  }
+
   _updateSausageAssassin(boss, dt, distToHero, absDist, arenaFloorY) {
     boss.stateTimer += dt;
     boss.facing = distToHero < 0 ? -1 : 1;
@@ -2310,10 +2923,15 @@ export class GrasslandGameScene {
     const h = this.hero;
     for (const p of this.stage.pickups) {
       if (p.collected) continue;
-      if (Math.abs(h.x - p.x) < 10 && Math.abs(h.y - 8 - p.y) < 13) {
+      const rx = p.type === "c4" ? 24 : 10;
+      const ry = p.type === "c4" ? 42 : 13;
+      if (Math.abs(h.x - p.x) < rx && Math.abs(h.y - 8 - p.y) < ry) {
         p.collected = true;
         this.sfx.playPickup();
-        if (p.type === "potion") {
+        if (p.type === "c4") {
+          h.hasC4 = true;
+          this._addPopup(p.x, p.y - 14, "GOT C4!", "#ffe28a");
+        } else if (p.type === "potion") {
           this.questState.potions += 1;
           this._addPopup(p.x, p.y - 10, "+1 Potion", "#ffb3c1");
         } else {
@@ -2358,12 +2976,59 @@ export class GrasslandGameScene {
     const isForest = this.stage.theme === "forest";
     const isOcean = this.stage.theme === "ocean";
     const isVolcano = this.stage.theme === "volcano";
+    const isMine = this.stage.theme === "mine";
 
     pctx.clearRect(0, 0, PW, PH);
 
-    // 1. Sky / Underwater / Volcano Parallax Background
+    // 1. Sky / Underwater / Volcano / Dark Mine Cavern Parallax Background
     const skyShift = Math.round(-camY * 0.25);
-    if (isVolcano) {
+    if (isMine) {
+      // Deep dark subterranean cavern stone backdrop
+      pctx.fillStyle = "#0e0d15";
+      pctx.fillRect(0, 0, PW, PH);
+
+      // Subtle layered underground rock brick strata (parallax!)
+      pctx.fillStyle = "#161422";
+      const brickOffX = Math.floor(camX * 0.45) % 32;
+      const brickOffY = Math.floor(camY * 0.45) % 20;
+      for (let rx = -brickOffX; rx < PW + 32; rx += 32) {
+        for (let ry = -brickOffY; ry < PH + 20; ry += 20) {
+          pctx.fillRect(rx + ((Math.floor((ry + brickOffY) / 20) % 2) * 12), ry, 24, 9);
+        }
+      }
+
+      // Vertical mine timber support pillars receding in the dark cavern background
+      const beamSpacing = 66;
+      const beamOff = Math.floor(camX * 0.72) % beamSpacing;
+      for (let bx = -beamOff; bx < PW + beamSpacing; bx += beamSpacing) {
+        pctx.fillStyle = "#201715";
+        pctx.fillRect(bx, 0, 8, PH);
+        pctx.fillStyle = "#2f211c";
+        pctx.fillRect(bx + 2, 0, 3, PH);
+      }
+
+      // Warm glowing cavern wall lanterns lighting the dark tunnels!
+      for (const l of this.stage.lanterns || []) {
+        const lx = l.x - camX;
+        const ly = l.y - camY;
+        if (lx < -24 || lx > PW + 24 || ly < -24 || ly > PH + 24) continue;
+        drawWallLantern(pctx, lx, ly, this.time, blooms);
+      }
+
+      // Subtle drifting glowing orange infection spore motes in the mine air
+      for (let i = 0; i < 16; i += 1) {
+        const sx = Math.round(
+          (((i * 37 + Math.sin(this.time * 0.8 + i) * 9 - camX * 0.55) % (PW + 16)) + (PW + 16)) %
+            (PW + 16) -
+            8,
+        );
+        const sy = Math.round(
+          (((i * 23 + Math.cos(this.time * 0.7 + i * 1.4) * 6 - camY * 0.45) % PH) + PH) % PH,
+        );
+        pctx.fillStyle = i % 3 === 0 ? "#ffe28a" : "#e85d1a";
+        pctx.fillRect(sx, sy, 1, 1);
+      }
+    } else if (isVolcano) {
       // Deep ember-twilight caldera sky bands
       pctx.fillStyle = "#190c17";
       pctx.fillRect(0, 0, PW, PH);
@@ -2686,7 +3351,7 @@ export class GrasslandGameScene {
       drawSolidBlock(pctx, b, sx, sy);
     }
 
-    // 6. One-way walls, sliding Doors, shimmering Ghost Blocks, & Climbable Iron Ladders
+    // 6. One-way walls, sliding Doors, shimmering Ghost Blocks, Breakable Walls, Unstable Earth, Elevators, TNT & Ladders
     for (const wall of this.stage.oneWayWalls || []) {
       const sx = wall.x - camX;
       if (sx + wall.w < -4 || sx > PW + 4) continue;
@@ -2707,14 +3372,49 @@ export class GrasslandGameScene {
       if (sx + (lad.w || 12) < -4 || sx > PW + 4) continue;
       drawLadder(pctx, lad, sx, lad.topY - camY, lad.bottomY - camY);
     }
+    for (const bw of this.stage.breakableWalls || []) {
+      if (bw.broken) continue;
+      const sx = bw.x - camX;
+      const sy = bw.y - camY;
+      if (sx + bw.w < -24 || sx > PW + 24 || sy + bw.h < -12 || sy > PH + 12) continue;
+      drawBreakableWall(pctx, bw, sx, sy, this.time, blooms);
+    }
+    for (const uf of this.stage.unstableFloors || []) {
+      const sx = uf.x - camX;
+      const sy = uf.y - camY;
+      if (sx + uf.w < -8 || sx > PW + 8) continue;
+      drawUnstableFloor(pctx, uf, sx, sy, this.time);
+    }
+    for (const el of this.stage.elevators || []) {
+      const sx = el.x - camX;
+      if (sx + el.w < -8 || sx > PW + 8) continue;
+      drawElevator(pctx, el, sx, el.y - camY, this.time, blooms);
+    }
+    for (const pad of this.stage.tntPads || []) {
+      const sx = pad.x - camX;
+      const sy = pad.y - camY;
+      if (sx + pad.w < -8 || sx > PW + 8 || sy < -16 || sy > PH + 16) continue;
+      drawTntPad(pctx, pad, sx, sy, this.time, blooms);
+    }
 
-    // 7. Elevated jump-through platforms (mossy, forest, volcanic basalt, or secret return cap)
+    // 7. Elevated jump-through platforms (mossy, forest, volcanic basalt, mine timber, or secret return cap)
     for (const plat of this.stage.platforms) {
       const sx = Math.round(plat.x - camX);
       const sy = Math.round(plat.y - camY);
       if (sx + plat.w < -4 || sx > PW + 4 || sy < -10 || sy > PH + 10) continue;
       if (plat.style === "ghost_return") {
         drawGhostBlock(pctx, { x: plat.x, y: plat.y, w: plat.w, h: plat.h }, sx, sy, this.time, blooms);
+      } else if (plat.style === "mine_wood" || isMine) {
+        pctx.fillStyle = "#120f17";
+        pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
+        pctx.fillStyle = "#663c24";
+        pctx.fillRect(sx, sy, plat.w, plat.h);
+        pctx.fillStyle = "#a3683e";
+        pctx.fillRect(sx, sy, plat.w, 2);
+        pctx.fillStyle = "#8b98b0";
+        for (let rx = 4; rx < plat.w - 3; rx += 12) {
+          pctx.fillRect(sx + rx, sy + 1, 1, 2);
+        }
       } else if (plat.style === "volcanic" || isVolcano) {
         pctx.fillStyle = "#160d0c";
         pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
@@ -2842,8 +3542,8 @@ export class GrasslandGameScene {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(this.pixCanvas, 0, 0, PW, PH, shakeX, shakeY, W, H);
 
-    // Sunlit / Forest Canopy / Underwater Caustic HD god-rays!
-    const surfaceVis = isOcean ? 0.78 : Math.max(0, 1 - camY / 45);
+    // Sunlit / Forest Canopy / Underwater Caustic HD god-rays (disabled inside the dark underground Mine!)
+    const surfaceVis = isMine ? 0 : isOcean ? 0.78 : Math.max(0, 1 - camY / 45);
     ctx.globalCompositeOperation = "screen";
     if (surfaceVis > 0.05) {
       for (let i = 0; i < 3; i += 1) {
@@ -2885,11 +3585,11 @@ export class GrasslandGameScene {
     }
     ctx.restore();
 
-    // Subtle HD-2D atmospheric vignette
+    // Subtle HD-2D atmospheric vignette (deeper cozy lantern-lit subterranean darkness in Stage 5 Mine!)
     ctx.save();
-    const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.28, W / 2, H / 2, W * 0.65);
+    const vig = ctx.createRadialGradient(W / 2, H / 2, W * (isMine ? 0.22 : 0.28), W / 2, H / 2, W * 0.65);
     vig.addColorStop(0, "rgba(18, 22, 34, 0)");
-    vig.addColorStop(1, "rgba(18, 22, 34, 0.24)");
+    vig.addColorStop(1, isMine ? "rgba(8, 7, 16, 0.48)" : "rgba(18, 22, 34, 0.24)");
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
 

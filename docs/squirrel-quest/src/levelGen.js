@@ -2377,6 +2377,744 @@ export function generateVolcanoStage(seed = 4) {
   };
 }
 
+/**
+ * Generates Stage 5: The Mine — a dark, lantern-lit 3-floor underground cavern
+ * strictly matching Branden's stitched 3-floor blueprint with a guaranteed
+ * single-path progression through all 3 Wiggle Worm phases before the Boss Lair:
+ *
+ *   1. F1 Start -> mandatory C4 satchel -> optional sword-breakable 5-chest cavern
+ *      -> Elevator #1 up to F2 Lower
+ *   2. F2 Lower -> optional Ghost Wall (2 chests), breakable chest alcoves, 5s TNT Pit #1,
+ *      optional Skull-Sign Trap Elevator (ceiling spikes -> 5 DMG + respawn before lift)
+ *      -> Breakable floor block covering ladder down to F1 Mid
+ *   3. F1 Mid -> Mineable Wall -> One-Way Wall -> Wiggle Worm Phase 1 -> Boss Gate #1
+ *      -> Ladder straight up to F2 Upper Return Gallery (walled off from F2 Lower!)
+ *   4. F2 Upper Return Gallery (Right -> Left) -> Far-Left Ladder up to F3 Left
+ *   5. F3 Left -> One-Way Wall -> Wiggle Worm Phase 2 -> Boss Gate #2 -> C4 Ground
+ *      (dotted C4 outline -> auto-plant & blast!) -> Spike Pit -> Vertical Shaft
+ *      -> Grand Central Ladder down to F1 Right
+ *   6. F1 Right -> TNT Pit #2 + chest fork -> Elevator #3 up to F2 Upper -> Timber ramp to F3
+ *   7. F3 Mid-Right -> One-Way Wall -> 2s Unstable Earth Bridge (sealed Boss Barrier on right!)
+ *      -> Pip drops cleanly through the crumbling floor to F1 4-Chest Vault
+ *   8. F1 Far-Right -> 4 Chests -> One-Way Wall -> Wiggle Worm Phase 3 (Last Stand!)
+ *      -> Boss Gate #3 -> Soaring Boss Ladder up to F3 Far-Right Boss Lair
+ *   9. F3 Far-Right -> One-Way Wall -> The Squirrel God of Infection -> Portal!
+ */
+export function generateMineStage(seed = 1) {
+  const rng = createSeededRng(seed);
+  let uid = 0;
+  const nextUid = () => ++uid;
+
+  // 3 stacked underground cavern floors + Upper F2 Return Gallery
+  const F3_Y = 104;     // Floor 3 surface (ceiling at y = 12)
+  const F2_UP_Y = 176;  // Floor 2 Upper Return Gallery (ceiling at y = 118)
+  const F2_Y = 272;     // Floor 2 Lower Main Tunnel (ceiling at y = 188)
+  const F1_Y = 368;     // Floor 1 Bottom Floor (ceiling at y = 286)
+  const WORLD_W = 2070;
+  const WORLD_H = 388;
+
+  const solids = [];
+  const platforms = [];
+  const breakableWalls = []; // sword-breakable cracked mine walls & C4 ground
+  const ghostBlocks = [];
+  const elevators = [];
+  const ladders = [];
+  const tntPads = [];
+  const unstableFloors = [];
+  const oneWayWalls = [];
+  const doors = [];
+  const spikes = [];
+  const pickups = [];
+  const chests = [];
+  const enemies = [];
+  const scenery = [];
+  const lanterns = [];
+
+  const addSolid = (x, y, w, h, style = "mine_rock") => {
+    solids.push({ x, y, w, h, style });
+  };
+
+  // ==================== OUTER CAVERN BOUNDARIES ====================
+  addSolid(0, 0, WORLD_W, 12, "mine_rock");             // Top cavern ceiling
+  addSolid(0, F1_Y, WORLD_W, 24, "mine_rock");          // Floor 1 bedrock
+  addSolid(0, 0, 12, WORLD_H, "mine_rock");             // Left cavern boundary
+  addSolid(WORLD_W - 14, 0, 14, WORLD_H, "mine_rock");  // Right cavern boundary
+
+  // ==================== FLOOR 3 SLABS (y = 104..118) ====================
+  // Hatch at x = 14..42 for Far-Left F2-Upper -> F3 Ladder
+  addSolid(42, F3_Y, 890, 14, "mine_rock");             // F3 Left + Wiggle #2 + C4 + Spikes + Shaft
+  // Hatch at x = 932..962 for Grand Central Ladder (F3 -> F1)
+  addSolid(962, F3_Y, 276, 14, "mine_rock");            // F3 central divider slab
+  // Hatch at x = 1238..1278 for Elevator #3 ramp ascent onto F3!
+  addSolid(1278, F3_Y, 36, 14, "mine_rock");            // Pre-Unstable bridge ledge (1278..1314)
+  // NOTE: x = 1314..1474 is 2-second UNSTABLE EARTH BRIDGE (open chute underneath!)
+  addSolid(1474, F3_Y, 258, 14, "mine_rock");           // Between drop chute & Boss Ladder
+  // Hatch at x = 1732..1764 for Soaring Boss Ladder (F1 -> F3)
+  addSolid(1764, F3_Y, WORLD_W - 1764, 14, "mine_boss"); // Boss Lair Floor!
+
+  // ==================== FLOOR 2 UPPER RETURN GALLERY SLABS (y = 176..188) ====================
+  // Completely separates F2 Upper Return Gallery (East->West) from F2 Lower so Pip CANNOT sequence-break!
+  addSolid(12, F2_UP_Y, 894, 12, "mine_rock");          // x = 12..906 (far-left F3 ladder rests on this!)
+  // Hatch at x = 906..934 for Wiggle #1 Exit Ladder (F1 -> F2 Upper!)
+  // Shaft wall at x = 934 separates Wiggle #1 Exit Ladder from Grand Central Ladder!
+  addSolid(962, F2_UP_Y, 170, 12, "mine_rock");         // x = 962..1132
+  // Hatch at x = 1132..1168 for Elevator #3 (F1 -> F2 Upper!)
+  addSolid(1168, F2_UP_Y, 146, 12, "mine_rock");        // x = 1168..1314 (landing + timber ramp to F3)
+  // NOTE: x = 1314..1474 is OPEN DROP CHUTE from F3 Unstable Earth straight to F1!
+  addSolid(1474, F2_UP_Y, 258, 12, "mine_rock");        // x = 1474..1732
+  // Hatch at x = 1732..1764 for Soaring Boss Ladder
+  addSolid(1764, F2_UP_Y, WORLD_W - 1764, 12, "mine_rock");
+
+  // ==================== FLOOR 2 LOWER MAIN TUNNEL SLABS (y = 272..286) ====================
+  addSolid(12, F2_Y, 120, 14, "mine_rock");             // F2 Left ghost-wall 2-chest alcove
+  // Hatch at x = 132..166 for Elevator #1 (F1 -> F2 Lower!)
+  addSolid(166, F2_Y, 428, 14, "mine_rock");            // F2 Main Tunnel + TNT #1 + Trap Lift base
+  // Hatch at x = 594..626 covered by BREAKABLE FLOOR BLOCK (ladder underneath down to F1 Mid!)
+  addSolid(626, F2_Y, 280, 14, "mine_rock");            // Right of breakable floor hatch
+  // Hatch at x = 906..934 for Wiggle #1 Exit Ladder (walled shaft passing through F2 Lower!)
+  // Hatch at x = 934..962 for Grand Central Ladder (walled shaft passing through F2 Lower!)
+  addSolid(962, F2_Y, 170, 14, "mine_rock");
+  // Hatch at x = 1132..1168 for Elevator #3 shaft
+  addSolid(1168, F2_Y, 146, 14, "mine_rock");
+  // Open drop chute x = 1314..1474!
+  addSolid(1474, F2_Y, 258, 14, "mine_rock");
+  // Hatch at x = 1732..1764 for Soaring Boss Ladder
+  addSolid(1764, F2_Y, WORLD_W - 1764, 14, "mine_rock");
+
+  // ==================== VERTICAL CAVERN WALLS (ENFORCING STRICT SINGLE-PATH PROGRESSION!) ====================
+  // 1. F1 Start vs F1 Mid divider (blocks walking straight from Start 5-chest cavern to Wiggle #1!)
+  addSolid(398, F2_Y + 14, 16, F1_Y - (F2_Y + 14), "mine_rock");
+  // 2. F2 Lower right seal (blocks walking past the Breakable Floor Ladder into shafts!)
+  addSolid(638, F2_UP_Y + 12, 16, F2_Y - (F2_UP_Y + 12), "mine_rock");
+  // 3. Walled shafts for Wiggle #1 Exit Ladder (x=906..934) & Grand Central Ladder (x=934..962)
+  addSolid(894, F2_UP_Y + 12, 12, F2_Y - (F2_UP_Y + 12), "mine_rock"); // Left of Wiggle #1 ladder in F2 Lower
+  addSolid(930, F2_UP_Y + 12, 8, F1_Y - (F2_UP_Y + 12), "mine_rock");  // Divider between Wiggle #1 ladder & Central ladder!
+  addSolid(930, F3_Y + 14, 8, F2_UP_Y - (F3_Y + 14), "mine_rock");     // Seals F2 Upper right end from Central ladder!
+  addSolid(962, F3_Y + 14, 12, F2_Y - (F3_Y + 14), "mine_rock");       // Right wall of Grand Central Ladder shaft
+  // 4. F3 divider wall separating Central Shaft from Elevator #3 upper ramp (forces descent to F1 Right!)
+  addSolid(968, 12, 16, F3_Y - 12, "mine_rock");
+  // 5. F1 divider separating TNT #2 / Elevator #3 corridor from the 4-Chest Vault!
+  addSolid(1300, F2_Y + 14, 14, F1_Y - (F2_Y + 14), "mine_rock");
+  // 6. Drop Chute walls framing F2 (guides falling Pip cleanly from F3 Unstable Earth into F1 4-Chest Vault!)
+  addSolid(1300, F3_Y + 14, 14, F2_Y - (F3_Y + 14), "mine_rock");
+  addSolid(1474, F3_Y + 14, 14, F2_Y - (F3_Y + 14), "mine_rock");
+  // 7. SEALED BOSS BARRIER WALL right after F3 Unstable Earth (no way forward on F3 -> MUST fall!)
+  addSolid(1474, 12, 18, F3_Y - 12, "mine_sealed");
+  // 8. Soaring Boss Ladder shaft walls (x = 1732..1764) isolating the final climb to Boss Lair!
+  addSolid(1720, F3_Y + 14, 12, F2_Y - (F3_Y + 14), "mine_rock");
+  addSolid(1764, F3_Y + 14, 12, F1_Y - (F3_Y + 14), "mine_rock");
+  // 9. F1 right seal past Boss Ladder
+  addSolid(1764, F2_Y + 14, 16, F1_Y - (F2_Y + 14), "mine_rock");
+
+  // ==================== 1. FLOOR 1 START, MANDATORY C4 & SECRET 5-CHEST CAVERN ====================
+  const heroStartX = 34;
+  const heroStartY = F1_Y;
+
+  // Mandatory C4 Item right in front of Start (hard to miss on the way to Elevator #1!)
+  pickups.push({
+    id: "mine_c4_item",
+    type: "c4",
+    x: 84,
+    y: F1_Y - 12,
+    collected: false,
+  });
+
+  // Elevator #1 (F1 -> F2 Lower)
+  elevators.push({
+    id: "mine_elev_1",
+    x: 134,
+    w: 30,
+    h: 6,
+    y: F1_Y - 6,
+    yBottom: F1_Y - 6,
+    yTop: F2_Y,
+    state: "idle_bottom",
+    pauseTimer: 0,
+    trap: false,
+  });
+
+  // Sword-breakable Mineable Wall guarding the 5-Chest Secret Cavern!
+  breakableWalls.push({
+    id: "mine_wall_vault",
+    x: 178,
+    y: F2_Y + 14,
+    w: 16,
+    h: F1_Y - (F2_Y + 14),
+    hp: 3,
+    maxHp: 3,
+    kind: "mineable",
+    broken: false,
+    hurtTimer: 0,
+  });
+
+  // Secret 5-Chest Cavern shelves + spike & ladder spur
+  platforms.push({ x: 214, y: F1_Y - 26, w: 62, h: 6, style: "mine_wood" });
+  platforms.push({ x: 288, y: F1_Y - 46, w: 66, h: 6, style: "mine_wood" });
+  platforms.push({ x: 216, y: F1_Y - 52, w: 48, h: 6, style: "mine_wood" });
+  chests.push(
+    { id: `mch_${nextUid()}`, x: 228, y: F1_Y - 26, opened: false, reward: "acorn_cache", style: "wood" },
+    { id: `mch_${nextUid()}`, x: 256, y: F1_Y - 26, opened: false, reward: "potion", style: "wood" },
+    { id: `mch_${nextUid()}`, x: 304, y: F1_Y - 46, opened: false, reward: "acorn_cache", style: "wood" },
+    { id: `mch_${nextUid()}`, x: 336, y: F1_Y - 46, opened: false, reward: "potion", style: "wood" },
+    { id: `mch_${nextUid()}`, x: 238, y: F1_Y - 52, opened: false, reward: "acorn_cache", style: "wood" },
+  );
+  spikes.push({ x: 326, y: F1_Y, w: 30, h: 7, safeDir: -1 });
+  ladders.push({ id: `mlad_${nextUid()}`, x: 368, topY: F1_Y - 48, bottomY: F1_Y, w: 12 });
+  pickups.push({ id: `mac_${nextUid()}`, type: "acorn", x: 374, y: F1_Y - 56, collected: false });
+
+  // ==================== 2. FLOOR 2 LOWER (GHOST WALL, TNT #1, SKULL TRAP ELEVATOR & BREAKABLE FLOOR) ====================
+  // Shimmering Ghost Wall on F2 Left hiding 2-Chest Secret Room
+  ghostBlocks.push({
+    id: "mine_f2_ghost_wall",
+    x: 96,
+    y: F2_UP_Y + 12,
+    w: 12,
+    h: F2_Y - (F2_UP_Y + 12),
+  });
+  chests.push(
+    { id: `mch_${nextUid()}`, x: 40, y: F2_Y, opened: false, reward: "potion", style: "wood" },
+    { id: `mch_${nextUid()}`, x: 70, y: F2_Y, opened: false, reward: "acorn_cache", style: "wood" },
+  );
+
+  // Mineable Wall guarding a F2 side treasure shelf
+  platforms.push({ x: 200, y: F2_Y - 26, w: 54, h: 6, style: "mine_wood" });
+  breakableWalls.push({
+    id: "mine_wall_f2_chest",
+    x: 202,
+    y: F2_Y - 62,
+    w: 14,
+    h: 36,
+    hp: 2,
+    maxHp: 2,
+    kind: "mineable",
+    broken: false,
+    hurtTimer: 0,
+  });
+  chests.push({ id: `mch_${nextUid()}`, x: 234, y: F2_Y - 26, opened: false, reward: "acorn_cache", style: "wood" });
+
+  // TNT Pit #1 (5-second fuse -> 50 HP explosion!) with escape ladder
+  tntPads.push({
+    id: "mine_tnt_1",
+    x: 286,
+    y: F2_Y - 6,
+    w: 52,
+    h: 6,
+    state: "armed", // "armed" | "counting" | "exploded" | "cooldown"
+    timer: 0,
+    lastBeepSec: 6,
+  });
+  platforms.push({ x: 294, y: F2_Y - 38, w: 38, h: 6, style: "mine_wood" });
+  ladders.push({ id: `mlad_${nextUid()}`, x: 348, topY: F2_Y - 40, bottomY: F2_Y, w: 12 });
+  pickups.push({ id: `mac_${nextUid()}`, type: "acorn", x: 312, y: F2_Y - 48, collected: false });
+
+  // Skull-and-Crossbones Warning Sign right before the Trap Elevator!
+  scenery.push({ kind: "skull_sign", x: 458, y: F2_Y });
+  elevators.push({
+    id: "mine_elev_trap",
+    x: 486,
+    w: 30,
+    h: 6,
+    y: F2_Y - 6,
+    yBottom: F2_Y - 6,
+    yTop: F2_UP_Y + 26,
+    state: "idle_bottom",
+    pauseTimer: 0,
+    trap: true,
+    respawnX: 456,
+    respawnY: F2_Y,
+  });
+  // Ceiling Spikes at the top of the Trap Elevator shaft -> 5 DMG + respawn right before entering elevator!
+  spikes.push({
+    x: 482,
+    y: F2_UP_Y + 12,
+    w: 38,
+    h: 9,
+    ceiling: true,
+    trapRespawnX: 456,
+    trapRespawnY: F2_Y,
+  });
+
+  // Breakable Floor Block hiding the Ladder down to Floor 1 Mid!
+  breakableWalls.push({
+    id: "mine_wall_f2_ladder",
+    x: 594,
+    y: F2_Y,
+    w: 32,
+    h: 14,
+    hp: 2,
+    maxHp: 2,
+    kind: "mineable",
+    broken: false,
+    hurtTimer: 0,
+  });
+  ladders.push({ id: `mlad_f2_f1`, x: 604, topY: F2_Y, bottomY: F1_Y, w: 12 });
+
+  // Procedural F2 Lower enemies
+  const f2LowerPool = ["mine_blob", "mine_parasite", "infected_miner", "infected_beetle"];
+  enemies.push(
+    spawnEnemy(pick(rng, ["mine_blob", "mine_parasite"]), 234 + randInt(rng, -12, 12), F2_Y, {
+      uid: nextUid(),
+      arenaMinX: 170,
+      arenaMaxX: 280,
+    }),
+    spawnEnemy(pick(rng, f2LowerPool), 400 + randInt(rng, -14, 14), F2_Y, {
+      uid: nextUid(),
+      arenaMinX: 358,
+      arenaMaxX: 446,
+    }),
+    spawnEnemy(pick(rng, ["hunk_o_coal", "infected_miner"]), 552 + randInt(rng, -10, 10), F2_Y, {
+      uid: nextUid(),
+      arenaMinX: 522,
+      arenaMaxX: 588,
+    }),
+  );
+
+  // ==================== 3. FLOOR 1 MID — WIGGLE WORM PHASE 1 ARENA ====================
+  breakableWalls.push({
+    id: "mine_wall_pre_wiggle1",
+    x: 636,
+    y: F2_Y + 14,
+    w: 16,
+    h: F1_Y - (F2_Y + 14),
+    hp: 2,
+    maxHp: 2,
+    kind: "mineable",
+    broken: false,
+    hurtTimer: 0,
+  });
+
+  oneWayWalls.push({
+    id: "mine_wiggle1_entry",
+    x: 676,
+    y: F2_Y + 14,
+    w: 8,
+    h: F1_Y - (F2_Y + 14),
+    allowDir: 1,
+  });
+
+  // Arena #1 Exit Door -> opens when Wiggle Worm Phase 1 is defeated!
+  doors.push({
+    id: "mine_wiggle1_door",
+    x: 894,
+    y: F1_Y - 46,
+    w: 14,
+    h: 46,
+    style: "mine_iron",
+    open: false,
+    openProgress: 0,
+    unlockOnEnemyId: "mine_miniboss_1",
+  });
+  addSolid(894, F2_Y + 14, 14, F1_Y - 46 - (F2_Y + 14), "mine_rock");
+
+  // Wiggle Worm Phase 1 (Base HP + Jab & Haymaker Dash!)
+  enemies.push(
+    spawnEnemy("wiggle_worm", 812, F1_Y, {
+      id: "mine_miniboss_1",
+      name: "Wiggle Worm · Phase 1",
+      phase: 1,
+      hp: 165,
+      maxHp: 165,
+      attack: 14,
+      active: false,
+      state: "stalk",
+      patrolRange: 54,
+      arenaMinX: 696,
+      arenaMaxX: 882,
+    }),
+  );
+
+  // Tall Ladder climbing out of Wiggle Worm #1 straight up to Floor 2 Upper Return Gallery!
+  ladders.push({ id: "mlad_wiggle1_up", x: 912, topY: F2_UP_Y, bottomY: F1_Y, w: 12 });
+
+  // ==================== 4. FLOOR 2 UPPER RETURN GALLERY (EAST -> WEST) -> FAR-LEFT LADDER TO F3 ====================
+  // Bonus chest along the F2 Upper Return Gallery
+  chests.push({ id: `mch_${nextUid()}`, x: 740, y: F2_UP_Y, opened: false, reward: "potion", style: "wood" });
+  pickups.push(
+    { id: `mac_${nextUid()}`, type: "acorn", x: 520, y: F2_UP_Y - 12, collected: false },
+    { id: `mac_${nextUid()}`, type: "acorn", x: 240, y: F2_UP_Y - 12, collected: false },
+  );
+
+  // Procedural patrols along the dark Upper F2 Return Gallery (including Crystal Bat & Spore Floater!)
+  const f2UpperSlots = [
+    { x: 810, air: false, pool: ["infected_beetle", "mine_blob"] },
+    { x: 640, air: true, pool: ["crystal_bat", "spore_floater"] },
+    { x: 460, air: false, pool: ["infected_miner", "hunk_o_coal"] },
+    { x: 310, air: true, pool: ["spore_floater", "crystal_bat"] },
+    { x: 165, air: false, pool: ["mine_parasite", "infected_beetle"] },
+  ];
+  for (const sl of f2UpperSlots) {
+    const kind = pick(rng, sl.pool);
+    const sx = sl.x + randInt(rng, -16, 16);
+    enemies.push(
+      spawnEnemy(kind, sx, sl.air ? F2_UP_Y - 26 : F2_UP_Y, {
+        uid: nextUid(),
+        arenaMinX: 60,
+        arenaMaxX: 880,
+        patrolRange: 44,
+      }),
+    );
+  }
+
+  // Far-Left Ladder ascending from F2 Upper Return Gallery up to Floor 3 Left!
+  ladders.push({ id: "mlad_f2_f3", x: 22, topY: F3_Y, bottomY: F2_UP_Y, w: 12 });
+
+  // ==================== 5. FLOOR 3 LEFT — WIGGLE WORM PHASE 2 & C4 GROUND ====================
+  oneWayWalls.push({
+    id: "mine_wiggle2_entry",
+    x: 84,
+    y: 12,
+    w: 8,
+    h: F3_Y - 12,
+    allowDir: 1,
+  });
+
+  doors.push({
+    id: "mine_wiggle2_door",
+    x: 316,
+    y: F3_Y - 46,
+    w: 14,
+    h: 46,
+    style: "mine_iron",
+    open: false,
+    openProgress: 0,
+    unlockOnEnemyId: "mine_miniboss_2",
+  });
+  addSolid(316, 12, 14, F3_Y - 46 - 12, "mine_rock");
+
+  // Wiggle Worm Phase 2 ("The Wiggle Worm is Back!" — +HP & adds Seismic Uppercut!)
+  enemies.push(
+    spawnEnemy("wiggle_worm", 232, F3_Y, {
+      id: "mine_miniboss_2",
+      name: "Wiggle Worm · Phase 2",
+      phase: 2,
+      hp: 225,
+      maxHp: 225,
+      attack: 16,
+      active: false,
+      state: "stalk",
+      patrolRange: 60,
+      arenaMinX: 104,
+      arenaMaxX: 304,
+    }),
+  );
+
+  // C4 GROUND BLOCK right past Boss Gate #2 (dotted C4 outline -> auto-plant & countdown -> BOOM!)
+  breakableWalls.push({
+    id: "mine_c4_ground",
+    x: 356,
+    y: 12,
+    w: 24,
+    h: F3_Y - 12,
+    hp: 99,
+    maxHp: 99,
+    kind: "c4",
+    broken: false,
+    c4Planted: false,
+    c4Timer: 0,
+    lastBeepSec: 4,
+    outlineX: 344,
+    outlineY: F3_Y - 14,
+  });
+
+  // Floor 3 Spike Pit (stepping timber platforms + climb-out ladder)
+  spikes.push({ x: 404, y: F3_Y, w: 146, h: 7, safeDir: -1 });
+  platforms.push(
+    { x: 416, y: F3_Y - 22, w: 34, h: 6, style: "mine_wood" },
+    { x: 464, y: F3_Y - 32, w: 36, h: 6, style: "mine_wood" },
+    { x: 512, y: F3_Y - 22, w: 32, h: 6, style: "mine_wood" },
+  );
+  ladders.push({ id: `mlad_${nextUid()}`, x: 554, topY: F3_Y - 26, bottomY: F3_Y, w: 12 });
+  pickups.push({ id: `mac_${nextUid()}`, type: "acorn", x: 482, y: F3_Y - 42, collected: false });
+
+  // Floor 3 Mid Cavern & Vertical Stepping-Platform Shaft + Chest
+  platforms.push(
+    { x: 696, y: F3_Y - 22, w: 36, h: 6, style: "mine_wood" },
+    { x: 744, y: F3_Y - 44, w: 38, h: 6, style: "mine_wood" },
+    { x: 796, y: F3_Y - 24, w: 36, h: 6, style: "mine_wood" },
+  );
+  chests.push({ id: `mch_${nextUid()}`, x: 762, y: F3_Y - 44, opened: false, reward: "potion", style: "wood" });
+  chests.push({ id: `mch_${nextUid()}`, x: 726, y: F3_Y, opened: false, reward: "acorn_cache", style: "wood" });
+
+  // Procedural F3 enemies between Spike Pit and Grand Central Ladder
+  enemies.push(
+    spawnEnemy(pick(rng, ["hunk_o_coal", "infected_miner"]), 622 + randInt(rng, -12, 12), F3_Y, {
+      uid: nextUid(),
+      arenaMinX: 572,
+      arenaMaxX: 688,
+    }),
+    spawnEnemy(pick(rng, ["crystal_bat", "spore_floater"]), 758, F3_Y - 62, {
+      uid: nextUid(),
+      arenaMinX: 686,
+      arenaMaxX: 846,
+      patrolRange: 40,
+    }),
+    spawnEnemy(pick(rng, ["infected_beetle", "mine_parasite"]), 876 + randInt(rng, -10, 10), F3_Y, {
+      uid: nextUid(),
+      arenaMinX: 826,
+      arenaMaxX: 920,
+    }),
+  );
+
+  // Grand Central Ladder descending from Floor 3 straight down to Floor 1 Right!
+  ladders.push({ id: "mlad_central_down", x: 942, topY: F3_Y, bottomY: F1_Y, w: 12 });
+
+  // ==================== 6. FLOOR 1 RIGHT — TNT #2, CHEST FORK & ELEVATOR #3 BACK TO F3 ====================
+  tntPads.push({
+    id: "mine_tnt_2",
+    x: 988,
+    y: F1_Y - 6,
+    w: 54,
+    h: 6,
+    state: "armed",
+    timer: 0,
+    lastBeepSec: 6,
+  });
+  platforms.push({ x: 998, y: F1_Y - 36, w: 38, h: 6, style: "mine_wood" });
+  chests.push({ id: `mch_${nextUid()}`, x: 1084, y: F1_Y, opened: false, reward: "potion", style: "wood" });
+  enemies.push(
+    spawnEnemy(pick(rng, ["mine_blob", "infected_beetle"]), 1072, F1_Y, {
+      uid: nextUid(),
+      arenaMinX: 1046,
+      arenaMaxX: 1126,
+    }),
+    spawnEnemy(pick(rng, ["spore_floater", "crystal_bat"]), 1218, F1_Y - 36, {
+      uid: nextUid(),
+      arenaMinX: 1170,
+      arenaMaxX: 1290,
+    }),
+  );
+
+  // Elevator #3: rides up from F1 Right -> F2 Upper landing -> stepped timber ramp onto F3!
+  elevators.push({
+    id: "mine_elev_3",
+    x: 1136,
+    w: 30,
+    h: 6,
+    y: F1_Y - 6,
+    yBottom: F1_Y - 6,
+    yTop: F2_UP_Y,
+    state: "idle_bottom",
+    pauseTimer: 0,
+    trap: false,
+  });
+
+  // Stepped timber climb from F2 Upper (y = 176) up through F3 hatch (x = 1238..1278) onto F3 (y = 104)!
+  platforms.push(
+    { x: 1176, y: F2_UP_Y - 22, w: 34, h: 6, style: "mine_wood" },
+    { x: 1210, y: F2_UP_Y - 46, w: 34, h: 6, style: "mine_wood" },
+    { x: 1242, y: F3_Y + 6, w: 34, h: 6, style: "mine_wood" },
+  );
+  pickups.push({ id: `mac_${nextUid()}`, type: "acorn", x: 1226, y: F2_UP_Y - 56, collected: false });
+
+  // ==================== 7. FLOOR 3 MID-RIGHT — 2-SECOND UNSTABLE EARTH COLLAPSE TRAP! ====================
+  // One-way wall sits right at the edge of the collapsing bridge so there is no way back!
+  oneWayWalls.push({
+    id: "mine_unstable_entry",
+    x: 1306,
+    y: 12,
+    w: 8,
+    h: F3_Y - 12,
+    allowDir: 1,
+  });
+
+  // 8 crumbling Unstable Earth tiles across x = 1314..1474 (each crumbles in 2.0s once stepped on!)
+  const tileCount = 8;
+  const tileW = 20;
+  for (let i = 0; i < tileCount; i += 1) {
+    unstableFloors.push({
+      id: `mine_unstable_${i}`,
+      x: 1314 + i * tileW,
+      y: F3_Y,
+      w: tileW,
+      h: 12,
+      state: "solid", // "solid" | "shaking" | "fallen"
+      timer: 0,
+      fallOffset: 0,
+    });
+  }
+
+  // ==================== 8. FLOOR 1 4-CHEST VAULT & WIGGLE WORM PHASE 3 (LAST STAND!) ====================
+  platforms.push(
+    { x: 1326, y: F1_Y - 26, w: 54, h: 6, style: "mine_wood" },
+    { x: 1396, y: F1_Y - 34, w: 58, h: 6, style: "mine_wood" },
+  );
+  chests.push(
+    { id: `mch_${nextUid()}`, x: 1340, y: F1_Y - 26, opened: false, reward: "potion", style: "wood" },
+    { id: `mch_${nextUid()}`, x: 1366, y: F1_Y - 26, opened: false, reward: "acorn_cache", style: "wood" },
+    { id: `mch_${nextUid()}`, x: 1412, y: F1_Y - 34, opened: false, reward: "potion_bundle", style: "wood" },
+    { id: `mch_${nextUid()}`, x: 1440, y: F1_Y - 34, opened: false, reward: "acorn_cache", style: "wood" },
+  );
+
+  oneWayWalls.push({
+    id: "mine_wiggle3_entry",
+    x: 1488,
+    y: F2_Y + 14,
+    w: 8,
+    h: F1_Y - (F2_Y + 14),
+    allowDir: 1,
+  });
+
+  doors.push({
+    id: "mine_wiggle3_door",
+    x: 1718,
+    y: F1_Y - 46,
+    w: 14,
+    h: 46,
+    style: "mine_iron",
+    open: false,
+    openProgress: 0,
+    unlockOnEnemyId: "mine_miniboss_3",
+  });
+  addSolid(1718, F2_Y + 14, 14, F1_Y - 46 - (F2_Y + 14), "mine_rock");
+
+  // Wiggle Worm Phase 3 ("Wiggle Worm's Last Stand!" — Highest HP + adds Spinning Wiggle Whirlwind!)
+  enemies.push(
+    spawnEnemy("wiggle_worm", 1624, F1_Y, {
+      id: "mine_miniboss_3",
+      name: "Wiggle Worm · Last Stand",
+      phase: 3,
+      hp: 285,
+      maxHp: 285,
+      attack: 18,
+      active: false,
+      state: "stalk",
+      patrolRange: 66,
+      arenaMinX: 1508,
+      arenaMaxX: 1706,
+    }),
+  );
+
+  // Soaring Boss Ladder climbing straight up from Wiggle Worm #3 (F1) into F3 Boss Lair!
+  ladders.push({ id: "mlad_boss_climb", x: 1742, topY: F3_Y, bottomY: F1_Y, w: 12 });
+
+  // ==================== 9. FLOOR 3 FAR-RIGHT — THE SQUIRREL GOD OF INFECTION BOSS LAIR & PORTAL ====================
+  oneWayWalls.push({
+    id: "boss_arena_entry",
+    x: 1776,
+    y: 12,
+    w: 8,
+    h: F3_Y - 12,
+    allowDir: 1,
+  });
+
+  // Helpful elevated mine timbers inside Boss Arena for dodging Spore Cleaves & Spore Waves
+  platforms.push(
+    { x: 1814, y: F3_Y - 30, w: 40, h: 6, style: "mine_wood" },
+    { x: 1942, y: F3_Y - 30, w: 40, h: 6, style: "mine_wood" },
+  );
+
+  const bossZone = {
+    x: 1784,
+    y: 12,
+    w: 270,
+    h: F3_Y - 12,
+    entered: false,
+  };
+
+  const bossMarkerX = 1942;
+  enemies.push(
+    spawnEnemy("squirrel_god", bossMarkerX, F3_Y, {
+      id: "stage_boss",
+      active: false,
+      state: "stalk",
+      patrolRange: 72,
+      arenaMinX: 1806,
+      arenaMaxX: 2028,
+    }),
+  );
+
+  const portal = {
+    x: 2032,
+    y: F3_Y,
+    unlocked: false,
+    visible: false,
+  };
+
+  // ==================== 3 MINIBOSS ARENA TRIGGERS ====================
+  const minibossZones = [
+    {
+      id: "mine_arena_1",
+      enemyId: "mine_miniboss_1",
+      x: 684,
+      y: F2_Y + 14,
+      w: 212,
+      h: F1_Y - (F2_Y + 14),
+      entered: false,
+    },
+    {
+      id: "mine_arena_2",
+      enemyId: "mine_miniboss_2",
+      x: 92,
+      y: 12,
+      w: 226,
+      h: F3_Y - 12,
+      entered: false,
+    },
+    {
+      id: "mine_arena_3",
+      enemyId: "mine_miniboss_3",
+      x: 1496,
+      y: F2_Y + 14,
+      w: 224,
+      h: F1_Y - (F2_Y + 14),
+      entered: false,
+    },
+  ];
+
+  // ==================== WALL LANTERNS LIGHTING THE DARK MINE CAVERN ====================
+  for (let lx = 52; lx < WORLD_W - 24; lx += 84) {
+    lanterns.push({ x: lx, y: F1_Y - 42 });
+    if (lx < 1300 || lx > 1490) {
+      lanterns.push({ x: lx + 24, y: F2_Y - 44 });
+      lanterns.push({ x: lx + 10, y: F2_UP_Y - 34 });
+    }
+    lanterns.push({ x: lx + 18, y: F3_Y - 44 });
+  }
+
+  return {
+    stage: 5,
+    theme: "mine",
+    name: "The Mine",
+    noSurfaceGround: true,
+    multiFloor: true,
+    seed: seed >>> 0,
+    length: WORLD_W,
+    maxHeroX: WORLD_W - 22,
+    heroStartX,
+    heroStartY,
+    groundY: F1_Y,
+    worldMinY: 0,
+    worldMaxY: WORLD_H,
+    minibossMarkerX: 1624,
+    bossMarkerX,
+    templeZone: null,
+    minibossZones,
+    secretRoom: null,
+    bossZone,
+    platforms,
+    solids,
+    breakableWalls,
+    elevators,
+    tntPads,
+    unstableFloors,
+    lanterns,
+    floorGaps: [],
+    waterZones: [],
+    lavaZones: [],
+    ladders,
+    ghostBlocks,
+    oneWayWalls,
+    doors,
+    springs: [],
+    spikes,
+    pickups,
+    chests,
+    enemies,
+    scenery,
+    portal,
+  };
+}
+
 export function generateStage(stageNum = 1, seed = 1) {
   if (stageNum === 2) {
     return generateForestStage(seed);
@@ -2386,6 +3124,9 @@ export function generateStage(stageNum = 1, seed = 1) {
   }
   if (stageNum === 4) {
     return generateVolcanoStage(seed);
+  }
+  if (stageNum === 5) {
+    return generateMineStage(seed);
   }
   return generateGrasslandStage(seed);
 }

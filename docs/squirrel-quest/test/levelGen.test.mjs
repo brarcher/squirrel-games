@@ -11,12 +11,20 @@ import { ENEMY_SPECS } from "../src/constants.js";
 import {
   generateForestStage,
   generateGrasslandStage,
+  generateMineStage,
   generateOceanStage,
   generateStage,
   generateVolcanoStage,
 } from "../src/levelGen.js";
 import { GrasslandGameScene } from "../src/gameScene.js";
-import { drawEnemySprite } from "../src/sprites.js";
+import {
+  drawBreakableWall,
+  drawElevator,
+  drawEnemySprite,
+  drawTntPad,
+  drawUnstableFloor,
+  drawWallLantern,
+} from "../src/sprites.js";
 import { createInitialQuestState } from "../src/state.js";
 
 test("procedurally generates deterministic ~4x Grassland stages with distinct modular layouts across seeds", () => {
@@ -791,7 +799,220 @@ test("Stage 4 Boss Big Rock unleashes Quake Eruption shockwaves + magma fountain
   assert.equal(boss.persistDefeated, true, "Big Rock should remain as a smoking boulder pile on defeat");
 });
 
-test("Every enemy sprite in ENEMY_SPECS renders cleanly across all animation states without throwing", () => {
+test("Stage 5 Mine generates a deterministic 3-floor single-path cavern with 3 escalating Wiggle Worms, C4, TNT, Elevators, Unstable Earth, and Squirrel God Boss", () => {
+  const m1 = generateStage(5, 505);
+  const m2 = generateMineStage(505);
+  const mOther = generateMineStage(999);
+
+  assert.equal(m1.stage, 5);
+  assert.equal(m1.theme, "mine");
+  assert.equal(m1.name, "The Mine");
+  assert.equal(m1.multiFloor, true);
+  assert.equal(m1.noSurfaceGround, true);
+  assert.deepEqual(m1.solids, m2.solids);
+  assert.notEqual(
+    JSON.stringify(m1.enemies.map((e) => [e.type, e.x, e.y])),
+    JSON.stringify(mOther.enemies.map((e) => [e.type, e.x, e.y])),
+  );
+
+  // Mandatory C4 pickup right near Start + C4 ground block on Floor 3
+  const c4Pickup = m1.pickups.find((p) => p.type === "c4");
+  assert.ok(c4Pickup && c4Pickup.x > m1.heroStartX && c4Pickup.x < 120);
+  const c4Wall = m1.breakableWalls.find((bw) => bw.kind === "c4");
+  assert.ok(c4Wall && !c4Wall.broken && !c4Wall.c4Planted);
+
+  // 3 escalating Wiggle Worm encounters each gating a locked iron Boss Gate!
+  const worms = m1.enemies.filter((e) => e.type === "wiggle_worm").sort((a, b) => a.phase - b.phase);
+  assert.equal(worms.length, 3);
+  assert.deepEqual(worms.map((w) => w.phase), [1, 2, 3]);
+  assert.ok(worms[0].maxHp < worms[1].maxHp && worms[1].maxHp < worms[2].maxHp);
+  assert.equal(m1.minibossZones.length, 3);
+  for (const w of worms) {
+    assert.equal(w.active, false);
+    const gate = m1.doors.find((d) => d.unlockOnEnemyId === w.id);
+    assert.ok(gate && gate.open === false, `Expected locked Boss Gate for ${w.id}`);
+  }
+
+  // Stage 5 Boss (Squirrel God of Infection) + hidden Portal until defeated
+  const boss = m1.enemies.find((e) => e.id === "stage_boss");
+  assert.ok(boss && boss.type === "squirrel_god" && boss.active === false);
+  assert.equal(m1.portal.visible, false);
+  assert.equal(m1.portal.unlocked, false);
+
+  // Elevators (including 1 Skull-Sign Trap Elevator with ceiling spikes!), 2 TNT Pits, 8 Unstable Earth tiles, Wall Lanterns
+  assert.equal(m1.elevators.length, 3);
+  assert.equal(m1.elevators.filter((el) => el.trap).length, 1);
+  assert.ok(m1.spikes.some((sp) => sp.ceiling && sp.trapRespawnX != null));
+  assert.ok(m1.scenery.some((sc) => sc.kind === "skull_sign"));
+  assert.equal(m1.tntPads.length, 2);
+  assert.equal(m1.unstableFloors.length, 8);
+  assert.ok(m1.lanterns.length >= 20, "Expected dark mine wall lanterns across all 3 floors");
+});
+
+test("Stage 5 Mine mechanics: C4 pickup & auto-plant blast, sword-breakable walls, elevators, 5s TNT (50 HP), and 2s unstable earth collapse", () => {
+  const stage = generateMineStage(505);
+  const qs = createInitialQuestState(505);
+  qs.maxHp = 80;
+  qs.hp = 80;
+
+  let exploded = 0;
+  let brokenWallSfx = 0;
+  let elevatorSfx = 0;
+  let crumbleSfx = 0;
+
+  const sceneStub = {
+    stage,
+    questState: qs,
+    time: 0,
+    shakeTimer: 0,
+    finished: false,
+    stageStats: { enemiesDefeated: 0, xpEarned: 0, acornsEarned: 0, potionsUsed: 0 },
+    hero: {
+      x: 84,
+      y: stage.heroStartY,
+      w: 10,
+      h: 17,
+      facing: 1,
+      vx: 0,
+      vy: 0,
+      knockbackVx: 0,
+      knockbackTimer: 0,
+      onGround: true,
+      hasC4: false,
+      invulnTimer: 0,
+      swordHitIds: new Set(),
+    },
+    sfx: {
+      playPickup() {},
+      playHit() {},
+      playWallBreak() { brokenWallSfx += 1; },
+      playElevator() { elevatorSfx += 1; },
+      playTntTick() {},
+      playExplosion() { exploded += 1; },
+      playEarthCrumble() { crumbleSfx += 1; },
+      playHeroHurt() {},
+    },
+    _addPopup() {},
+    _emitHud() {},
+    _openChest() {},
+    _damageEnemy() {},
+    onHeroDefeated: null,
+  };
+
+  // 1. Pick up mandatory C4 right near Start
+  GrasslandGameScene.prototype._updatePickupsAndChests.call(sceneStub);
+  assert.equal(sceneStub.hero.hasC4, true);
+
+  // 2. Walk to C4 Ground dotted outline -> auto-plants C4 and blasts wall open after countdown!
+  const c4Wall = stage.breakableWalls.find((bw) => bw.kind === "c4");
+  sceneStub.hero.x = c4Wall.outlineX;
+  sceneStub.hero.y = c4Wall.y + c4Wall.h;
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 0.1);
+  assert.equal(c4Wall.c4Planted, true);
+  assert.equal(c4Wall.broken, false);
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 2.5);
+  assert.equal(c4Wall.broken, true);
+  assert.equal(exploded, 1);
+
+  // 3. Sword slashes shatter breakable Mineable Wall!
+  const mineWall = stage.breakableWalls.find((bw) => bw.id === "mine_wall_f2_ladder");
+  sceneStub.hero.x = mineWall.x + 8;
+  sceneStub.hero.y = mineWall.y;
+  for (let i = 0; i < mineWall.maxHp; i += 1) {
+    sceneStub.hero.swordHitIds.clear();
+    GrasslandGameScene.prototype._checkHeroSwordHits.call(sceneStub);
+  }
+  assert.equal(mineWall.broken, true);
+  assert.equal(brokenWallSfx, 1);
+
+  // 4. Elevator activates when Pip steps on it, rises to yTop, pauses, and lowers automatically!
+  const elev = stage.elevators[0];
+  sceneStub.hero.x = elev.x + 12;
+  sceneStub.hero.y = elev.y;
+  sceneStub.hero.onGround = true;
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 0.1);
+  assert.equal(elev.state, "rising");
+  assert.equal(elevatorSfx, 1);
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 3.0);
+  assert.equal(elev.y, elev.yTop);
+  assert.equal(elev.state, "paused_top");
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 2.0);
+  assert.equal(elev.state, "lowering");
+
+  // 5. TNT Surface counts down 5 seconds and deals 50 HP when Pip stays nearby!
+  const tnt = stage.tntPads[0];
+  sceneStub.hero.x = tnt.x + 20;
+  sceneStub.hero.y = tnt.y + tnt.h;
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 0.1);
+  assert.equal(tnt.state, "counting");
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 5.1);
+  assert.equal(qs.hp, 30, "Expected flat 50 HP TNT explosion damage (80 -> 30)");
+  assert.equal(exploded, 2);
+
+  // 6. Unstable Earth crumbles & falls away in 2 seconds once Pip walks onto it!
+  const uf = stage.unstableFloors[0];
+  sceneStub.hero.x = uf.x + 8;
+  sceneStub.hero.y = uf.y;
+  sceneStub.hero.onGround = true;
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 0.1);
+  assert.equal(uf.state, "shaking");
+  assert.ok(crumbleSfx >= 1);
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 2.2);
+  assert.ok(stage.unstableFloors.every((t) => t.state === "fallen"));
+});
+
+test("Stage 5 Wiggle Worm scales across 3 phases and Squirrel God of Infection uses Spore Cleave, Volley, and Shadow Dash", () => {
+  const stage = generateMineStage(505);
+  const worms = stage.enemies.filter((e) => e.type === "wiggle_worm").sort((a, b) => a.phase - b.phase);
+  const boss = stage.enemies.find((e) => e.id === "stage_boss");
+  const qs = createInitialQuestState(505);
+  const sceneStub = {
+    stage,
+    questState: qs,
+    time: 0,
+    shakeTimer: 0,
+    finished: false,
+    projectiles: [],
+    hero: { x: boss.x - 24, y: boss.homeY, invulnTimer: 0 },
+    sfx: { playWormPunch() {}, playSword() {}, playFireball() {}, playBossFall() {}, playHeroHurt() {} },
+    stageStats: { enemiesDefeated: 0, xpEarned: 0, acornsEarned: 0, potionsUsed: 0 },
+    _addPopup() {},
+    _damageHero() {},
+  };
+
+  // Phase 2 Wiggle Worm uppercut launches a ground-skimming seismic_wave!
+  const w2 = worms[1];
+  w2.active = true;
+  w2.state = "uppercut";
+  w2.stateTimer = 0.34;
+  w2.waveFired = false;
+  GrasslandGameScene.prototype._updateWiggleWorm.call(sceneStub, w2, 0.05, -40, 40, w2.homeY);
+  assert.equal(sceneStub.projectiles.filter((p) => p.kind === "seismic_wave").length, 1);
+
+  // Phase 3 Wiggle Worm whirlwind moves across arena!
+  const w3 = worms[2];
+  w3.active = true;
+  w3.state = "whirlwind";
+  w3.spinDir = -1;
+  w3.stateTimer = 0;
+  const w3StartX = w3.x;
+  GrasslandGameScene.prototype._updateWiggleWorm.call(sceneStub, w3, 0.25, -40, 40, w3.homeY);
+  assert.ok(w3.x < w3StartX - 15);
+
+  // Squirrel God Spore Volley fires 3 spore_orbs!
+  sceneStub.projectiles = [];
+  boss.active = true;
+  boss.state = "volley";
+  boss.stateTimer = 0.32;
+  boss.volleyFired = false;
+  GrasslandGameScene.prototype._updateSquirrelGod.call(sceneStub, boss, 0.05, -60, 60, boss.homeY);
+  assert.equal(sceneStub.projectiles.filter((p) => p.kind === "spore_orb").length, 3);
+
+  GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, boss);
+  assert.equal(boss.persistDefeated, true);
+});
+
+test("Every enemy sprite in ENEMY_SPECS and all Mine props render cleanly across all animation states without throwing", () => {
   const noop = () => {};
   const ctx = {
     fillStyle: "",
@@ -800,6 +1021,7 @@ test("Every enemy sprite in ENEMY_SPECS renders cleanly across all animation sta
     globalAlpha: 1,
     fillRect: noop,
     strokeRect: noop,
+    setLineDash: noop,
     beginPath: noop,
     moveTo: noop,
     lineTo: noop,
@@ -813,7 +1035,26 @@ test("Every enemy sprite in ENEMY_SPECS renders cleanly across all animation sta
     scale: noop,
     rotate: noop,
   };
-  const states = ["patrol", "attack", "spin", "puffed", "slither", "charge", "normal", "windup", "slam", "toss", "defeated"];
+  const states = [
+    "patrol",
+    "attack",
+    "spin",
+    "puffed",
+    "slither",
+    "charge",
+    "normal",
+    "windup",
+    "slam",
+    "toss",
+    "stalk",
+    "jab",
+    "uppercut",
+    "whirlwind",
+    "cleave",
+    "volley",
+    "dash",
+    "defeated",
+  ];
   for (const spec of Object.values(ENEMY_SPECS)) {
     for (const st of states) {
       const blooms = [];
@@ -824,7 +1065,9 @@ test("Every enemy sprite in ENEMY_SPECS renders cleanly across all animation sta
           type: spec.id,
           homeX: 50,
           facing: -1,
+          phase: 3,
           state: st,
+          stateTimer: 0.45,
           hurtTimer: 0.1,
           dying: st === "defeated",
           defeated: st === "defeated",
@@ -841,6 +1084,17 @@ test("Every enemy sprite in ENEMY_SPECS renders cleanly across all animation sta
       }
     }
   }
+
+  // Verify Stage 5 Mine prop renderers cleanly too
+  const blooms = [];
+  drawBreakableWall(ctx, { x: 10, y: 10, w: 16, h: 48, hp: 2, maxHp: 3, kind: "mineable", broken: false }, 10, 10, 1.0, blooms);
+  drawBreakableWall(ctx, { x: 40, y: 10, w: 24, h: 64, kind: "c4", broken: false, c4Planted: false }, 40, 10, 1.0, blooms);
+  drawBreakableWall(ctx, { x: 40, y: 10, w: 24, h: 64, kind: "c4", broken: false, c4Planted: true, c4Timer: 1.2 }, 40, 10, 1.0, blooms);
+  drawElevator(ctx, { x: 20, y: 80, w: 30, h: 6, yTop: 20, yBottom: 80, state: "idle_bottom", trap: true }, 20, 80, 1.0, blooms);
+  drawTntPad(ctx, { x: 30, y: 80, w: 50, h: 6, state: "counting", timer: 2.0 }, 30, 80, 1.0, blooms);
+  drawUnstableFloor(ctx, { x: 30, y: 80, w: 20, h: 12, state: "shaking", fallOffset: 0 }, 30, 80, 1.0);
+  drawWallLantern(ctx, 50, 50, 1.0, blooms);
+  assert.ok(blooms.length > 0);
 });
 
 

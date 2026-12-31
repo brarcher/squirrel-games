@@ -395,13 +395,15 @@ class SquirrelQuestApp {
     this.questState.location = stageData.name;
     this.music.setSilent(false);
     const exploreTheme =
-      stageData.theme === "volcano"
-        ? "volcano"
-        : stageData.theme === "ocean"
-          ? "ocean"
-          : stageData.theme === "forest"
-            ? "forest"
-            : "grassland";
+      stageData.theme === "mine"
+        ? "mine"
+        : stageData.theme === "volcano"
+          ? "volcano"
+          : stageData.theme === "ocean"
+            ? "ocean"
+            : stageData.theme === "forest"
+              ? "forest"
+              : "grassland";
     this.music.setTheme(exploreTheme);
     this.gameScene.loadStage(this.questState, stageData);
     this._syncAudioUi();
@@ -510,13 +512,15 @@ class SquirrelQuestApp {
         this.music.setSilent(false);
         const curTheme = this.gameScene.stage?.theme;
         const exploreTheme =
-          curTheme === "volcano"
-            ? "volcano"
-            : curTheme === "ocean"
-              ? "ocean"
-              : curTheme === "forest"
-                ? "forest"
-                : "grassland";
+          curTheme === "mine"
+            ? "mine"
+            : curTheme === "volcano"
+              ? "volcano"
+              : curTheme === "ocean"
+                ? "ocean"
+                : curTheme === "forest"
+                  ? "forest"
+                  : "grassland";
         const targetTheme =
           info.activeBoss && info.activeBoss.kind === "boss"
             ? "boss"

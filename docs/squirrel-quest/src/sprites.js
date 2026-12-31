@@ -1790,11 +1790,615 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
       break;
     }
 
+    // ==================== STAGE 5: THE MINE ====================
+    case "mine_blob": {
+      const sq = Math.sin(time * 5 + enemy.homeX) > 0.25 ? 1 : 0;
+      const gy = Math.round(sy);
+      // Rounded pale cavern slime dome with staring eyes, dot nostrils & wide checkerboard toothy grin
+      px(ctx, sx - 8, gy - 11 + sq, 16, 11 - sq, C.ink);
+      px(ctx, sx - 7, gy - 10 + sq, 14, 9 - sq, flash ? C.white : "#cbd4ce");
+      px(ctx, sx - 5, gy - 10 + sq, 10, 3, flash ? C.white : "#edf5ef");
+      px(ctx, sx - 7, gy - 3, 14, 2, "#8f9c96");
+      // Wide staring eyes + tiny dot nostrils
+      px(ctx, sx - 5, gy - 8 + sq, 3, 3, C.ink);
+      px(ctx, sx - 4, gy - 8 + sq, 1, 1, C.white);
+      px(ctx, sx + 2, gy - 8 + sq, 3, 3, C.ink);
+      px(ctx, sx + 3, gy - 8 + sq, 1, 1, C.white);
+      px(ctx, sx - 1, gy - 6 + sq, 1, 1, "#5c6662");
+      px(ctx, sx + 1, gy - 6 + sq, 1, 1, "#5c6662");
+      // Huge square-tooth checkerboard grin
+      px(ctx, sx - 5, gy - 4 + sq, 10, 3, C.ink);
+      px(ctx, sx - 4, gy - 4 + sq, 2, 1, C.white);
+      px(ctx, sx, gy - 4 + sq, 2, 1, C.white);
+      px(ctx, sx + 3, gy - 4 + sq, 1, 1, C.white);
+      px(ctx, sx - 2, gy - 2 + sq, 2, 1, C.white);
+      px(ctx, sx + 2, gy - 2 + sq, 2, 1, C.white);
+      break;
+    }
+
+    case "mine_parasite": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const gy = Math.round(sy);
+        const legShift = Math.floor(time * 12) % 2;
+        // Flat elongated floor-skittering crawler with 7 sideways eyes & spiky dorsal bristles
+        px(ctx, -10, gy - 6, 20, 6, C.ink);
+        px(ctx, -9, gy - 5, 18, 4, flash ? C.white : "#5d4c6b");
+        px(ctx, -8, gy - 5, 16, 2, flash ? C.white : "#887299");
+        // Tall spiky bristles along the back
+        for (let bx = -8; bx <= 7; bx += 3) {
+          px(ctx, bx, gy - 9, 2, 3, C.ink);
+          px(ctx, bx, gy - 8, 1, 2, "#dcd0eb");
+        }
+        // 7 glowing sideways eyes along flank
+        for (let ex = -7; ex <= 5; ex += 2) {
+          px(ctx, ex, gy - 4, 1, 2, "#ffe28a");
+        }
+        // Skittering tiny legs
+        for (let lx = -8; lx <= 7; lx += 3) {
+          px(ctx, lx + legShift, gy - 1, 1, 2, C.ink);
+        }
+      });
+      break;
+    }
+
+    case "hunk_o_coal": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const gy = Math.round(sy);
+        const stomp = Math.floor(time * 4 + enemy.homeX) % 2;
+        // 2 stacked chunky coal-block legs (4 coal blocks total)
+        px(ctx, -8, gy - 8 + stomp, 6, 8 - stomp, C.ink);
+        px(ctx, -7, gy - 7 + stomp, 4, 3, flash ? C.white : "#2c2e3b");
+        px(ctx, -7, gy - 3 + stomp, 4, 2, flash ? C.white : "#1e1f29");
+        px(ctx, 2, gy - 8 + (1 - stomp), 6, 8 - (1 - stomp), C.ink);
+        px(ctx, 3, gy - 7 + (1 - stomp), 4, 3, flash ? C.white : "#2c2e3b");
+        px(ctx, 3, gy - 3 + (1 - stomp), 4, 2, flash ? C.white : "#1e1f29");
+        // Hulking dark jagged charcoal boulder torso with glowing ember cracks
+        px(ctx, -10, gy - 21, 20, 14, C.ink);
+        px(ctx, -8, gy - 23, 16, 4, C.ink);
+        px(ctx, -9, gy - 20, 18, 12, flash ? C.white : "#292b38");
+        px(ctx, -7, gy - 22, 14, 4, flash ? C.white : "#46495e");
+        px(ctx, -6, gy - 19, 8, 4, "#5d617a");
+        // Glowing ember glints + eyes
+        px(ctx, -5, gy - 14, 3, 2, "#ff8b24");
+        px(ctx, -4, gy - 14, 1, 1, "#fff2a6");
+        px(ctx, 2, gy - 14, 3, 2, "#ff8b24");
+        px(ctx, 3, gy - 14, 1, 1, "#fff2a6");
+        px(ctx, -2, gy - 11, 5, 1, "#e84a1a");
+      });
+      blooms.push({
+        x: sx,
+        y: sy - 14,
+        r: 12,
+        inner: "rgba(255, 130, 35, 0.34)",
+        outer: "rgba(255, 70, 15, 0)",
+      });
+      break;
+    }
+
+    case "infected_miner": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const gy = Math.round(sy);
+        const walk = Math.floor(time * 6 + enemy.homeX) % 2;
+        const swing = enemy.state === "attack" ? -5 : Math.round(Math.sin(time * 5) * 1.5);
+        // Glowing bulbous orange infection cysts growing on the back!
+        px(ctx, 4, gy - 16, 6, 8, C.ink);
+        px(ctx, 5, gy - 15, 4, 6, "#e85d1a");
+        px(ctx, 6, gy - 14, 2, 3, "#ffe28a");
+        px(ctx, 7, gy - 10, 4, 4, "#ff9b24");
+        // Legs & miner overalls
+        px(ctx, -4, gy - 4 + walk, 3, 4 - walk, C.ink);
+        px(ctx, 1, gy - 4 + (1 - walk), 3, 4 - (1 - walk), C.ink);
+        px(ctx, -5, gy - 13, 10, 10, C.ink);
+        px(ctx, -4, gy - 12, 8, 8, flash ? C.white : "#465978");
+        px(ctx, -3, gy - 12, 6, 3, "#627ba3");
+        // Face & yellow hard hat + glowing headlamp
+        px(ctx, -4, gy - 18, 8, 5, "#f0cfa6");
+        px(ctx, -3, gy - 16, 2, 2, "#ff9b24");
+        px(ctx, -6, gy - 21, 12, 4, C.ink);
+        px(ctx, -5, gy - 20, 10, 3, flash ? C.white : "#f5c438");
+        px(ctx, -6, gy - 19, 3, 2, "#fff7c7"); // glowing headlamp lens
+        // Headlamp beam cone in front
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 240, 175, 0.16)";
+        ctx.beginPath();
+        ctx.moveTo(-6, gy - 18);
+        ctx.lineTo(-26, gy - 24);
+        ctx.lineTo(-26, gy - 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        // Attached arm holding mine pickaxe
+        px(ctx, -7, gy - 11 + swing, 4, 3, "#465978");
+        px(ctx, -9, gy - 15 + swing, 2, 10, "#945b36");
+        px(ctx, -13, gy - 16 + swing, 9, 2, C.ink);
+        px(ctx, -12, gy - 15 + swing, 7, 2, "#aebbd1");
+      });
+      blooms.push({
+        x: sx + enemy.facing * 6,
+        y: sy - 18,
+        r: 15,
+        inner: "rgba(255, 232, 150, 0.4)",
+        outer: "rgba(255, 190, 70, 0)",
+      });
+      break;
+    }
+
+    case "infected_beetle": {
+      drawFlipped(ctx, sx, -enemy.facing, () => {
+        const gy = Math.round(sy);
+        const step = Math.floor(time * 7 + enemy.homeX) % 2;
+        const pulse = Math.round(Math.sin(time * 6 + enemy.homeX) * 0.8);
+        // 2 oversized glowing orange bulbous spore sacs on back
+        px(ctx, -7, gy - 15 - pulse, 7, 7, C.ink);
+        px(ctx, -6, gy - 14 - pulse, 5, 5, "#e85d1a");
+        px(ctx, -5, gy - 13 - pulse, 3, 2, "#ffe28a");
+        px(ctx, 1, gy - 14 + pulse, 7, 6, C.ink);
+        px(ctx, 2, gy - 13 + pulse, 5, 4, "#e85d1a");
+        px(ctx, 3, gy - 12 + pulse, 3, 2, "#ff9b24");
+        // Striped oval beetle body
+        px(ctx, -10, gy - 9, 20, 7, C.ink);
+        px(ctx, -9, gy - 8, 18, 5, flash ? C.white : "#364369");
+        px(ctx, -6, gy - 8, 2, 5, "#677db0");
+        px(ctx, -1, gy - 8, 2, 5, "#677db0");
+        px(ctx, 4, gy - 8, 2, 5, "#677db0");
+        px(ctx, -9, gy - 6, 2, 2, "#ffe28a"); // glowing eye
+        // 6 animated beetle legs
+        for (let lx = -7; lx <= 6; lx += 3) {
+          px(ctx, lx + step, gy - 2, 2, 2, C.ink);
+        }
+      });
+      blooms.push({
+        x: sx,
+        y: sy - 12,
+        r: 14,
+        inner: "rgba(255, 145, 40, 0.36)",
+        outer: "rgba(255, 90, 20, 0)",
+      });
+      break;
+    }
+
+    case "crystal_bat": {
+      const oy = Math.round(sy) - 7;
+      const flap = Math.round(Math.sin(time * 11 + enemy.homeX) * 4);
+      const innerY = oy - 2 - Math.round(flap * 0.35);
+      const outerY = oy - 3 - flap;
+      // Hinged 2-segment wings firmly anchored into bat torso!
+      for (const dir of [-1, 1]) {
+        const ix = dir < 0 ? sx - 8 : sx + 3;
+        px(ctx, ix, innerY, 5, 5, C.ink);
+        px(ctx, ix + (dir < 0 ? 1 : 0), innerY + 1, 4, 3, flash ? C.white : "#563175");
+        const ox = dir < 0 ? sx - 13 : sx + 7;
+        px(ctx, ox, outerY, 6, 5, C.ink);
+        px(ctx, ox + 1, outerY + 1, 4, 3, flash ? C.white : "#3d2154");
+      }
+      // Bat body + glowing amethyst head crystal
+      px(ctx, sx - 4, oy - 4, 8, 8, C.ink);
+      px(ctx, sx - 3, oy - 3, 6, 6, flash ? C.white : "#38224a");
+      px(ctx, sx - 1, oy - 8, 2, 5, "#d896ff");
+      px(ctx, sx - 1, oy - 7, 1, 2, C.white);
+      px(ctx, sx - 2, oy - 1, 1, 2, "#ffe28a");
+      px(ctx, sx + 1, oy - 1, 1, 2, "#ffe28a");
+      blooms.push({
+        x: sx,
+        y: oy - 5,
+        r: 13,
+        inner: "rgba(216, 150, 255, 0.42)",
+        outer: "rgba(180, 90, 255, 0)",
+      });
+      break;
+    }
+
+    case "spore_floater": {
+      const bob = Math.round(Math.sin(time * 3.8 + enemy.homeX) * 2.5);
+      const oy = Math.round(sy) - 9 + bob;
+      // Glowing pulsing fungal dome
+      px(ctx, sx - 7, oy - 6, 14, 9, C.ink);
+      px(ctx, sx - 6, oy - 5, 12, 7, flash ? C.white : "#d94e16");
+      px(ctx, sx - 4, oy - 5, 8, 4, flash ? C.white : "#ff9b24");
+      px(ctx, sx - 2, oy - 4, 4, 2, "#ffe89e");
+      // Eyes
+      px(ctx, sx - 3, oy - 1, 2, 2, C.ink);
+      px(ctx, sx + 1, oy - 1, 2, 2, C.ink);
+      // Swaying glowing spore tendrils
+      const sw = Math.round(Math.sin(time * 6 + enemy.homeX));
+      px(ctx, sx - 4 + sw, oy + 3, 2, 6, "#ff9b24");
+      px(ctx, sx - 1 - sw, oy + 3, 2, 7, "#ffe28a");
+      px(ctx, sx + 3 + sw, oy + 3, 2, 6, "#ff9b24");
+      blooms.push({
+        x: sx,
+        y: oy,
+        r: 18,
+        inner: "rgba(255, 165, 50, 0.48)",
+        outer: "rgba(255, 95, 20, 0)",
+      });
+      break;
+    }
+
+    case "wiggle_worm": {
+      drawWiggleWorm(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
+    case "squirrel_god": {
+      drawSquirrelGod(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
     default:
       break;
   }
 
   ctx.restore();
+}
+
+/**
+ * Draws Wiggle Worm (3-phase recurring boxing Miniboss) with ALL arms smoothly and
+ * continuously connected to the shoulders across Jab, Uppercut, and Spinning Whirlwind!
+ */
+function drawWiggleWorm(ctx, enemy, sx, sy, time, flash, blooms) {
+  const gy = Math.round(sy);
+  const phase = enemy.phase || 1;
+  const wormA = flash ? C.white : "#c98b5b";
+  const wormB = flash ? C.white : "#6e4028";
+  const wormHi = flash ? C.white : "#f0b98b";
+  const glove = flash ? C.white : phase === 3 ? "#e83024" : "#d93030";
+  const gloveHi = flash ? C.white : "#ff8578";
+
+  if (enemy.defeated || enemy.dying || enemy.state === "defeated") {
+    // Dizzy flattened worm resting cleanly on the arena floor so Pip walks past safely!
+    px(ctx, sx - 18, gy - 6, 36, 6, C.ink);
+    px(ctx, sx - 17, gy - 5, 34, 4, wormA);
+    for (let ox = -14; ox <= 12; ox += 6) {
+      px(ctx, sx + ox, gy - 5, 3, 4, wormB);
+    }
+    // Spinning dizzy stars above head
+    for (let i = 0; i < 3; i += 1) {
+      const ang = time * 4 + i * 2.1;
+      px(ctx, Math.round(sx + Math.cos(ang) * 9), Math.round(gy - 11 + Math.sin(ang) * 2), 2, 2, C.gold);
+    }
+    return;
+  }
+
+  const drawConnectedArm = (shX, shY, fistX, fistY) => {
+    // Continuously draws segmented striped worm arm from shoulder (shX, shY) to boxing glove (fistX, fistY)
+    // so the arm NEVER detaches at any point during Jab, Uppercut, or Whirlwind!
+    const dx = fistX - shX;
+    const dy = fistY - shY;
+    const steps = Math.max(4, Math.ceil(Math.hypot(dx, dy) / 2.5));
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const ax = Math.round(shX + dx * t);
+      const ay = Math.round(shY + dy * t);
+      px(ctx, ax - 3, ay - 3, 6, 6, C.ink);
+      px(ctx, ax - 2, ay - 2, 4, 4, i % 2 === 0 ? wormA : wormB);
+      px(ctx, ax - 2, ay - 2, 2, 1, wormHi);
+    }
+    // Big boxing glove anchored directly onto the wrist end!
+    const fx = Math.round(fistX);
+    const fy = Math.round(fistY);
+    px(ctx, fx - 5, fy - 5, 10, 10, C.ink);
+    px(ctx, fx - 4, fy - 4, 8, 8, glove);
+    px(ctx, fx - 3, fy - 3, 4, 2, gloveHi);
+    px(ctx, fx - 4, fy + 2, 8, 2, "#8c1b1b");
+  };
+
+  // Phase 3 enraged boxing aura
+  if (phase >= 3) {
+    blooms.push({
+      x: sx,
+      y: gy - 16,
+      r: 28,
+      inner: "rgba(255, 130, 40, 0.36)",
+      outer: "rgba(255, 65, 20, 0)",
+    });
+  }
+
+  // Draw facing LEFT by default inside drawFlipped(ctx, sx, -enemy.facing)
+  drawFlipped(ctx, sx, -enemy.facing, () => {
+    const st = enemy.state || "stalk";
+    const stT = enemy.stateTimer || 0;
+
+    if (st === "whirlwind") {
+      // PHASE 3 SPINNING WIGGLE WHIRLWIND — BOTH striped arms solidly attached to shoulders!
+      const spin = Math.floor(time * 24) % 4;
+      const bob = Math.round(Math.sin(time * 18) * 1.5);
+      const wy = gy + bob;
+
+      // Striped legs planted in spin
+      px(ctx, -8, wy - 9, 6, 9, C.ink);
+      px(ctx, -7, wy - 8, 4, 7, spin % 2 === 0 ? wormA : wormB);
+      px(ctx, 2, wy - 9, 6, 9, C.ink);
+      px(ctx, 3, wy - 8, 4, 7, spin % 2 === 0 ? wormB : wormA);
+
+      // Spinning striped worm torso
+      px(ctx, -10, wy - 26, 20, 18, C.ink);
+      px(ctx, -9, wy - 25, 18, 16, wormA);
+      for (let sy2 = wy - 24; sy2 < wy - 10; sy2 += 4) {
+        const shift = (spin * 2) % 4;
+        px(ctx, -9, sy2 + (shift >= 2 ? 1 : 0), 18, 2, wormB);
+      }
+
+      // BOTH arms continuously connected from shoulders (-9, +9) out to spinning boxing gloves!
+      const reach = 18 + (spin % 2 === 0 ? 2 : 0);
+      const leftY = wy - 18 + (spin < 2 ? -2 : 2);
+      const rightY = wy - 18 + (spin < 2 ? 2 : -2);
+      drawConnectedArm(-8, wy - 19, -reach, leftY);
+      drawConnectedArm(8, wy - 19, reach, rightY);
+
+      // Swirling wind-ring streaks around the spinning torso
+      px(ctx, -20 + spin * 2, wy - 14, 10, 1, "#fff6cc");
+      px(ctx, 10 - spin * 2, wy - 22, 10, 1, "#7ceeff");
+      return;
+    }
+
+    const crouch = st === "uppercut" && stT < 0.34 ? 3 : 0;
+    const leap = st === "uppercut" && stT >= 0.34 && stT < 0.78 ? -5 : 0;
+    const bounce = st === "stalk" ? Math.round(Math.abs(Math.sin(time * 5.5)) * -2) : 0;
+    const wy = gy + bounce + crouch + leap;
+
+    // Back arm (connected at rear shoulder +8, wy - 19)
+    const backFistX = st === "jab" ? 13 : 12;
+    const backFistY = wy - 17;
+    drawConnectedArm(8, wy - 19, backFistX, backFistY);
+
+    // Muscular striped worm legs
+    const step = st === "stalk" ? Math.floor(time * 6) % 2 : 0;
+    px(ctx, -9, wy - 9 + step, 6, 9 - step, C.ink);
+    px(ctx, -8, wy - 8 + step, 4, 7 - step, wormA);
+    px(ctx, -8, wy - 5 + step, 4, 2, wormB);
+    px(ctx, 3, wy - 9 + (1 - step), 6, 9 - (1 - step), C.ink);
+    px(ctx, 4, wy - 8 + (1 - step), 4, 7 - (1 - step), wormA);
+    px(ctx, 4, wy - 5 + (1 - step), 4, 2, wormB);
+
+    // Buff striped boxing worm torso + rounded shoulders
+    px(ctx, -11, wy - 27, 22, 19, C.ink);
+    px(ctx, -10, wy - 26, 20, 17, wormA);
+    px(ctx, -9, wy - 26, 18, 2, wormHi);
+    for (let sy2 = wy - 23; sy2 < wy - 10; sy2 += 4) {
+      px(ctx, -10, sy2, 20, 2, wormB);
+    }
+    // Angry V-eyebrows, determined eyes & confident smirk
+    px(ctx, -7, wy - 23, 5, 2, C.ink);
+    px(ctx, 1, wy - 23, 5, 2, C.ink);
+    px(ctx, -6, wy - 21, 3, 2, C.white);
+    px(ctx, -6, wy - 21, 1, 2, C.ink);
+    px(ctx, 2, wy - 21, 3, 2, C.white);
+    px(ctx, 2, wy - 21, 1, 2, C.ink);
+    px(ctx, -5, wy - 17, 8, 2, C.ink);
+    px(ctx, -4, wy - 17, 5, 1, C.white);
+
+    // Lead boxing arm — ALWAYS anchored directly at shoulder (-9, wy - 19)!
+    if (st === "jab" || st === "attack") {
+      // Smooth sine-eased horizontal boxing jab (arm stays 100% attached!)
+      const p = Math.min(1, stT / 0.55);
+      const ext = Math.sin(p * Math.PI);
+      const fistX = -12 - ext * 13;
+      const fistY = wy - 18;
+      drawConnectedArm(-8, wy - 19, fistX, fistY);
+      if (ext > 0.55) {
+        // Crisp boxing punch impact lines right in front of glove
+        px(ctx, Math.round(fistX) - 9, fistY - 3, 4, 1, "#fff6cc");
+        px(ctx, Math.round(fistX) - 10, fistY, 5, 1, "#ff9b24");
+        px(ctx, Math.round(fistX) - 9, fistY + 3, 4, 1, "#fff6cc");
+      }
+    } else if (st === "uppercut") {
+      // TRUE BOXING UPPERCUT: crouch low -> punch STEEPLY UPWARD in front with connected arm!
+      if (stT < 0.34) {
+        // Coiled low uppercut wind-up (fist tucked low at hip/waist, arm bent cleanly!)
+        const elbowX = -11;
+        const elbowY = wy - 13;
+        drawConnectedArm(-8, wy - 19, elbowX, elbowY);
+        drawConnectedArm(elbowX, elbowY, -13, wy - 10);
+      } else {
+        // Explosive upward boxing uppercut in front of Wiggle Worm!
+        const upP = Math.min(1, (stT - 0.34) / 0.28);
+        const fistX = -14 - Math.sin(upP * Math.PI) * 3;
+        const fistY = wy - 12 - upP * 22; // punches HIGH upward in front!
+        const elbowX = -13;
+        const elbowY = Math.round((wy - 19 + fistY) * 0.5) + 3;
+        // Upper arm shoulder -> elbow -> forearm -> rising boxing glove (100% attached!)
+        const dx1 = elbowX - -8;
+        const dy1 = elbowY - (wy - 19);
+        for (let i = 0; i <= 4; i += 1) {
+          const ax = Math.round(-8 + (dx1 * i) / 4);
+          const ay = Math.round(wy - 19 + (dy1 * i) / 4);
+          px(ctx, ax - 3, ay - 3, 6, 6, C.ink);
+          px(ctx, ax - 2, ay - 2, 4, 4, i % 2 === 0 ? wormA : wormB);
+        }
+        drawConnectedArm(elbowX, elbowY, fistX, fistY);
+        // Rising curved uppercut golden-cyan motion arc right in front!
+        px(ctx, Math.round(fistX) - 6, Math.round(fistY) - 2, 3, 12, "#ffe28a");
+        px(ctx, Math.round(fistX) - 8, Math.round(fistY) + 2, 2, 10, "#7ceeff");
+        px(ctx, Math.round(fistX) - 5, Math.round(fistY) - 5, 4, 3, C.white);
+      }
+    } else {
+      // Boxing guard stance — smooth rhythmic bobbing with connected striped arm
+      const guardBob = Math.round(Math.sin(time * 8) * 1.5);
+      drawConnectedArm(-8, wy - 19, -14, wy - 18 + guardBob);
+    }
+  });
+}
+
+/**
+ * Draws The Squirrel God of Infection (Stage 5 Boss):
+ * - Unmistakably a corrupted evil squirrel (pointed ears, clear squirrel snout/cheeks,
+ *   unobstructed face, glowing eyes, upright squirrel torso with lighter belly, and a giant
+ *   curved bushy squirrel tail studded with glowing orange fungal bulbs!).
+ * - Clearly wields a massive gleaming spore-encrusted broadsword (never blocking his face!),
+ *   raising it high overhead and slashing downward in a bright glowing arc on Spore Cleave!
+ */
+function drawSquirrelGod(ctx, enemy, sx, sy, time, flash, blooms) {
+  const gy = Math.round(sy);
+  const fur = flash ? C.white : "#4a3352";
+  const furDark = flash ? C.white : "#281a30";
+  const furHi = flash ? C.white : "#755482";
+  const belly = flash ? C.white : "#b8a0c2";
+  const spore = flash ? C.white : "#e85d1a";
+  const sporeHi = flash ? C.white : "#ff9b24";
+  const sporeGlow = flash ? C.white : "#ffe28a";
+
+  if (enemy.defeated || enemy.dying || enemy.state === "defeated") {
+    const fp = Math.min(1, enemy.fallProgress || 1);
+    ctx.save();
+    ctx.translate(Math.round(sx), gy - 2);
+    ctx.rotate(fp * 1.48);
+    // Fallen corrupted squirrel silhouette + planted broadsword
+    px(ctx, -10, -34, 20, 32, C.ink);
+    px(ctx, -9, -33, 18, 30, fur);
+    px(ctx, -6, -26, 10, 16, belly);
+    px(ctx, 8, -32, 11, 22, furDark);
+    px(ctx, 11, -28, 5, 5, spore);
+    ctx.restore();
+    // Giant broadsword resting planted upright beside the defeated boss!
+    px(ctx, sx - 20, gy - 24, 4, 24, C.ink);
+    px(ctx, sx - 19, gy - 23, 2, 22, "#c8d7e8");
+    px(ctx, sx - 23, gy - 22, 10, 3, C.gold);
+    px(ctx, sx - 19, gy - 27, 2, 5, "#6b3c1f");
+    return;
+  }
+
+  blooms.push({
+    x: sx,
+    y: gy - 22,
+    r: 36,
+    inner: "rgba(255, 130, 35, 0.34)",
+    outer: "rgba(180, 45, 15, 0)",
+  });
+
+  // Draw facing LEFT by default inside drawFlipped(ctx, sx, -enemy.facing)
+  drawFlipped(ctx, sx, -enemy.facing, () => {
+    const st = enemy.state || "stalk";
+    const stT = enemy.stateTimer || 0;
+    const hover = Math.round(Math.sin(time * 3.2) * 1.5);
+    const by = gy + hover;
+
+    // 1. GIANT ICONIC S-CURVED BUSHY SQUIRREL TAIL behind his back (studded with glowing fungal bulbs!)
+    const tailWag = Math.round(Math.sin(time * 4) * 1.5);
+    px(ctx, 7, by - 20, 10, 12, C.ink);
+    px(ctx, 10, by - 34 + tailWag, 12, 20, C.ink);
+    px(ctx, 6, by - 40 + tailWag, 14, 10, C.ink);
+    px(ctx, 8, by - 19, 8, 10, furDark);
+    px(ctx, 11, by - 33 + tailWag, 10, 18, fur);
+    px(ctx, 7, by - 39 + tailWag, 12, 8, furHi);
+    // Glowing orange infection bulbs nested in the fluffy squirrel tail
+    px(ctx, 14, by - 31 + tailWag, 5, 5, spore);
+    px(ctx, 15, by - 30 + tailWag, 3, 2, sporeGlow);
+    px(ctx, 16, by - 21 + tailWag, 5, 5, sporeHi);
+    px(ctx, 17, by - 20 + tailWag, 2, 2, sporeGlow);
+    px(ctx, 9, by - 37 + tailWag, 4, 4, spore);
+    px(ctx, 10, by - 36 + tailWag, 2, 2, sporeGlow);
+
+    // 2. SQUIRREL HIND LEGS & PAWS
+    const step = st === "stalk" || st === "dash" ? Math.floor(time * 7) % 2 : 0;
+    px(ctx, -7, by - 7 + step, 6, 7 - step, C.ink);
+    px(ctx, -6, by - 6 + step, 4, 5 - step, furDark);
+    px(ctx, 2, by - 7 + (1 - step), 6, 7 - (1 - step), C.ink);
+    px(ctx, 3, by - 6 + (1 - step), 4, 5 - (1 - step), furDark);
+
+    // 3. UPRIGHT SQUIRREL TORSO + LIGHTER SQUIRREL BELLY PATCH (facing left!)
+    px(ctx, -9, by - 25, 18, 19, C.ink);
+    px(ctx, -8, by - 24, 16, 17, fur);
+    px(ctx, -8, by - 22, 9, 13, belly); // clear front squirrel belly!
+    // Spore growth crown on back shoulder
+    px(ctx, 5, by - 26, 6, 6, C.ink);
+    px(ctx, 6, by - 25, 4, 4, sporeHi);
+    px(ctx, 7, by - 24, 2, 2, sporeGlow);
+
+    // 4. CLEAR, UNOBSTRUCTED CORRUPTED SQUIRREL HEAD, EARS, CHEEKS & SNOUT!
+    // Pointed squirrel ears with glowing spore tips
+    px(ctx, -5, by - 42, 5, 8, C.ink);
+    px(ctx, -4, by - 41, 3, 6, fur);
+    px(ctx, -4, by - 41, 2, 2, sporeHi);
+    px(ctx, 2, by - 43, 5, 9, C.ink);
+    px(ctx, 3, by - 42, 3, 7, furHi);
+    px(ctx, 3, by - 42, 2, 2, sporeGlow);
+    // Head dome + protruding left-facing squirrel muzzle & rounded cheek!
+    px(ctx, -10, by - 35, 18, 11, C.ink);
+    px(ctx, -14, by - 31, 6, 6, C.ink); // unmistakable squirrel snout!
+    px(ctx, -9, by - 34, 16, 9, fur);
+    px(ctx, -13, by - 30, 6, 4, furHi); // squirrel snout fur
+    px(ctx, -9, by - 28, 7, 3, belly);  // lighter squirrel cheek/jaw
+    px(ctx, -14, by - 30, 2, 2, C.ink); // cute/sinister dark squirrel nose tip!
+    // Glowing fierce squirrel eye (100% visible, NEVER blocked by arm or weapon!)
+    px(ctx, -9, by - 33, 5, 1, C.ink);  // furrowed brow
+    px(ctx, -8, by - 32, 3, 3, C.ink);
+    px(ctx, -7, by - 31, 2, 2, sporeGlow);
+    px(ctx, -7, by - 31, 1, 1, C.white);
+    // Tiny squirrel bucktooth glint under snout
+    px(ctx, -11, by - 26, 2, 2, C.white);
+
+    // 5. FRONT PAW & MASSIVE GLEAMING SPORE-ENCRUSTED BROADSWORD (clear silhouette & cleave arc!)
+    if (st === "cleave") {
+      if (stT < 0.42) {
+        // WIND-UP: raises the giant broadsword HIGH OVERHEAD behind/above head — crystal clear sword!
+        // Connected shoulder arm raising hilt upward
+        px(ctx, -4, by - 23, 5, 5, C.ink);
+        px(ctx, -3, by - 22, 3, 3, furHi);
+        px(ctx, -6, by - 28, 5, 6, C.ink);
+        px(ctx, -5, by - 27, 3, 4, fur);
+        // Hilt & golden crossguard held above
+        px(ctx, -7, by - 33, 4, 6, "#6b3c1f");
+        px(ctx, -11, by - 35, 12, 3, C.ink);
+        px(ctx, -10, by - 34, 10, 2, C.gold);
+        // Towering broadsword blade angled slightly back-up overhead!
+        px(ctx, -9, by - 58, 7, 24, C.ink);
+        px(ctx, -8, by - 57, 5, 22, "#d8e6f5");
+        px(ctx, -8, by - 57, 2, 22, C.white);
+        px(ctx, -6, by - 50, 4, 5, sporeHi);
+        px(ctx, -9, by - 43, 4, 4, sporeGlow);
+      } else {
+        // DOWNWARD SPORE CLEAVE SLASH: swings the giant broadsword cleanly forward/down in a glowing arc!
+        px(ctx, -11, by - 19, 7, 5, C.ink);
+        px(ctx, -10, by - 18, 5, 3, furHi);
+        // Hilt & golden crossguard clearly in front paw
+        px(ctx, -15, by - 18, 5, 3, "#6b3c1f");
+        px(ctx, -17, by - 23, 4, 13, C.ink);
+        px(ctx, -16, by - 22, 2, 11, C.gold);
+        // Massive broadsword blade slashing forward horizontally!
+        px(ctx, -45, by - 20, 29, 7, C.ink);
+        px(ctx, -44, by - 19, 27, 5, "#dce9f7");
+        px(ctx, -44, by - 19, 27, 2, C.white);
+        px(ctx, -38, by - 21, 5, 3, sporeHi);
+        px(ctx, -28, by - 16, 5, 3, sporeGlow);
+        // Huge glowing orange-gold overhead-to-forward SWORD CLEAVE ARC!
+        ctx.save();
+        ctx.strokeStyle = "#ff9b24";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(-14, by - 18, 30, -Math.PI * 0.65, -Math.PI * 1.12, true);
+        ctx.stroke();
+        ctx.strokeStyle = "#fff5b8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(-14, by - 18, 30, -Math.PI * 0.68, -Math.PI * 1.08, true);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      // STALK / VOLLEY / DASH: Giant broadsword held cleanly below chin level, jutting boldly forward!
+      const thrust = st === "dash" || st === "volley" ? -6 : Math.round(Math.sin(time * 4) * 1.5);
+      // Front arm anchored at torso (-5, by - 18), NEVER blocking face!
+      px(ctx, -10 + thrust * 0.3, by - 18, 7, 4, C.ink);
+      px(ctx, -9 + thrust * 0.3, by - 17, 5, 2, furHi);
+      // Hilt & gleaming golden crossguard
+      const gx = Math.round(-13 + thrust);
+      const gy2 = by - 16;
+      px(ctx, gx + 1, gy2 - 1, 5, 3, "#6b3c1f");
+      px(ctx, gx - 1, gy2 - 6, 4, 13, C.ink);
+      px(ctx, gx, gy2 - 5, 2, 11, C.gold);
+      // Massive broadsword blade extending boldly forward in front of the squirrel!
+      px(ctx, gx - 28, gy2 - 3, 28, 7, C.ink);
+      px(ctx, gx - 31, gy2 - 2, 4, 5, C.ink);
+      px(ctx, gx - 27, gy2 - 2, 26, 5, "#cddceb");
+      px(ctx, gx - 30, gy2 - 1, 4, 3, C.white);
+      px(ctx, gx - 27, gy2 - 2, 26, 2, C.white);
+      // Glowing fungal crystals crusted along the broadsword!
+      px(ctx, gx - 22, gy2 - 4, 5, 3, sporeHi);
+      px(ctx, gx - 21, gy2 - 3, 2, 1, sporeGlow);
+      px(ctx, gx - 12, gy2 + 2, 5, 3, spore);
+      px(ctx, gx - 11, gy2 + 2, 2, 1, sporeGlow);
+    }
+  });
 }
 
 function drawCrackedVolcanoBoulder(ctx, x, y, rx, ry, flash, bright) {
@@ -2987,6 +3591,22 @@ export function drawBubbleVent(ctx, sx, sy, time, blooms, height = 74) {
 export function drawPickup(ctx, p, sx, sy, time, blooms) {
   const bob = Math.round(Math.sin(time * 4.5 + p.x) * 1.5);
   const y = Math.round(sy) + bob;
+  if (p.type === "c4") {
+    const blink = Math.floor(time * 5) % 2 === 0;
+    px(ctx, sx - 6, y - 8, 12, 9, C.ink);
+    px(ctx, sx - 5, y - 7, 10, 7, "#5e754a");
+    px(ctx, sx - 4, y - 6, 8, 2, "#a2c27a");
+    px(ctx, sx - 5, y - 3, 10, 1, "#2a3322");
+    px(ctx, sx - 1, y - 5, 2, 2, blink ? "#ff4438" : "#ffbe4d");
+    blooms.push({
+      x: sx,
+      y: y - 4,
+      r: 18,
+      inner: blink ? "rgba(255, 110, 75, 0.56)" : "rgba(255, 210, 95, 0.48)",
+      outer: "rgba(255, 150, 50, 0)",
+    });
+    return;
+  }
   if (p.type === "potion") {
     px(ctx, sx - 3, y - 6, 6, 7, C.ink);
     px(ctx, sx - 1, y - 8, 2, 2, C.cork);
@@ -3066,6 +3686,30 @@ export function drawProjectile(ctx, proj, sx, sy, blooms) {
       r: 12,
       inner: "rgba(180, 255, 120, 0.55)",
       outer: "rgba(180, 255, 120, 0)",
+    });
+  } else if (proj.kind === "spore_orb") {
+    px(ctx, x - 3, y - 3, 6, 6, C.ink);
+    px(ctx, x - 2, y - 2, 4, 4, "#e85d1a");
+    px(ctx, x - 1, y - 1, 2, 2, "#ffe28a");
+    blooms.push({
+      x,
+      y,
+      r: 16,
+      inner: "rgba(255, 165, 50, 0.65)",
+      outer: "rgba(255, 90, 20, 0)",
+    });
+  } else if (proj.kind === "seismic_wave") {
+    // Rising golden-cyan uppercut shockwave from Wiggle Worm Phase 2+!
+    px(ctx, x - 5, y - 9, 10, 9, C.ink);
+    px(ctx, x - 4, y - 8, 8, 7, "#ff9b24");
+    px(ctx, x - 3, y - 7, 6, 5, "#ffe28a");
+    px(ctx, x - 2, y - 10, 4, 3, "#7ceeff");
+    blooms.push({
+      x,
+      y: y - 5,
+      r: 18,
+      inner: "rgba(255, 220, 110, 0.68)",
+      outer: "rgba(110, 232, 255, 0)",
     });
   } else if (proj.kind === "plasma") {
     px(ctx, x - 3, y - 2, 6, 4, C.ink);
@@ -3169,6 +3813,26 @@ export function drawProjectile(ctx, proj, sx, sy, blooms) {
 
 export function drawSceneryProp(ctx, prop, sx, sy) {
   const y = Math.round(sy);
+  if (prop.kind === "skull_sign") {
+    // Skull & crossbones trap warning sign next to the Trap Elevator!
+    px(ctx, sx - 1, y - 14, 3, 14, C.ink);
+    px(ctx, sx, y - 14, 1, 14, "#8c5734");
+    px(ctx, sx - 9, y - 28, 18, 16, C.ink);
+    px(ctx, sx - 8, y - 27, 16, 14, "#4a2c1b");
+    px(ctx, sx - 7, y - 26, 14, 12, "#6b3f24");
+    // Crossbones
+    px(ctx, sx - 5, y - 17, 10, 1, C.white);
+    px(ctx, sx - 4, y - 19, 2, 5, C.white);
+    px(ctx, sx + 2, y - 19, 2, 5, C.white);
+    // Crisp pixel skull
+    px(ctx, sx - 4, y - 24, 8, 6, C.white);
+    px(ctx, sx - 3, y - 22, 2, 2, C.ink);
+    px(ctx, sx + 1, y - 22, 2, 2, C.ink);
+    // Red warning arrow pointing right toward Trap Elevator
+    px(ctx, sx + 10, y - 21, 5, 2, "#ff5c5c");
+    px(ctx, sx + 13, y - 23, 2, 6, "#ff5c5c");
+    return;
+  }
   if (prop.kind === "volcano_rock") {
     px(ctx, sx - 7, y - 9, 14, 9, C.ink);
     px(ctx, sx - 6, y - 8, 12, 8, C.volcStoneDark);
@@ -3395,6 +4059,36 @@ export function drawSolidBlock(ctx, block, sx, sy) {
   const y = Math.round(sy);
   const w = Math.round(block.w);
   const h = Math.round(block.h);
+
+  if (block.style === "mine_rock" || block.style === "mine_boss" || block.style === "mine_sealed") {
+    const isBoss = block.style === "mine_boss";
+    const isSealed = block.style === "mine_sealed";
+    px(ctx, x, y, w, h, isSealed ? "#2b1624" : "#1d1b26");
+    px(ctx, x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2), isSealed ? "#3f2033" : isBoss ? "#2e2438" : "#2c293a");
+    px(ctx, x, y, w, Math.min(3, h), isBoss ? "#705380" : isSealed ? "#7a3b52" : "#554f6b");
+    px(ctx, x, y, w, 1, isBoss ? "#a47eb8" : "#767091");
+    // Subtle dark mine brick seams & occasional glowing ore / fungal veins
+    ctx.fillStyle = "#16141f";
+    for (let row = 8; row < h - 2; row += 10) {
+      ctx.fillRect(x + 1, y + row, Math.max(0, w - 2), 1);
+    }
+    for (let col = 12; col < w - 4; col += 24) {
+      if (h > 8) {
+        px(ctx, x + col, y + 5, 4, 2, isBoss || col % 48 === 12 ? "#e85d1a" : "#ffbe4d");
+      }
+    }
+    if (isSealed && h > 16) {
+      // Heavy iron-riveted boss barrier bands so it clearly reads as unbreakable sealed stone
+      for (let ry = 8; ry < h - 6; ry += 16) {
+        px(ctx, x + 1, y + ry, Math.max(0, w - 2), 3, "#1a1721");
+        px(ctx, x + 3, y + ry + 1, 2, 1, "#ff9b24");
+      }
+    }
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    return;
+  }
 
   if (block.style === "lava_brick") {
     px(ctx, x, y, w, h, "#451919");
@@ -3660,14 +4354,19 @@ export function drawTempleDoor(ctx, door, sx, sy, time, blooms) {
   const isWood = door.style === "wood";
   const isCoral = door.style === "coral";
   const isLavaBrick = door.style === "lava_brick";
-  const outer = isLavaBrick ? "#361212" : isCoral ? "#153d54" : isWood ? "#472916" : "#4f4a45";
-  const mid = isLavaBrick ? "#702822" : isCoral ? "#286e8c" : isWood ? "#7d4a28" : "#7a6f64";
-  const inner = isLavaBrick ? "#4f1b19" : isCoral ? "#1b506b" : isWood ? "#5c341b" : "#595048";
+  const isMineIron = door.style === "mine_iron";
+  const outer = isMineIron ? "#1c1f29" : isLavaBrick ? "#361212" : isCoral ? "#153d54" : isWood ? "#472916" : "#4f4a45";
+  const mid = isMineIron ? "#434b5e" : isLavaBrick ? "#702822" : isCoral ? "#286e8c" : isWood ? "#7d4a28" : "#7a6f64";
+  const inner = isMineIron ? "#2b3140" : isLavaBrick ? "#4f1b19" : isCoral ? "#1b506b" : isWood ? "#5c341b" : "#595048";
 
   px(ctx, x, y, door.w, drawH, outer);
   px(ctx, x + 1, y + 1, door.w - 2, Math.max(0, drawH - 2), mid);
   px(ctx, x + 3, y + 2, door.w - 6, Math.max(0, drawH - 4), inner);
-  if (isCoral && drawH > 8) {
+  if (isMineIron && drawH > 8) {
+    for (let by = y + 4; by < y + drawH - 3; by += 6) {
+      px(ctx, x + 2, by, door.w - 4, 1, "#ff9b24");
+    }
+  } else if (isCoral && drawH > 8) {
     // Sea-iron horizontal lock bars
     for (let by = y + 4; by < y + drawH - 3; by += 6) {
       px(ctx, x + 2, by, door.w - 4, 1, "#62d4e8");
@@ -3688,14 +4387,14 @@ export function drawTempleDoor(ctx, door, sx, sy, time, blooms) {
       cy + 1,
       Math.max(2, Math.min(4, door.w - 4)),
       3,
-      isLavaBrick ? C.lavaGold : isCoral ? C.zapArc : C.gold,
+      isMineIron ? "#ffe28a" : isLavaBrick ? C.lavaGold : isCoral ? C.zapArc : C.gold,
     );
     if (blooms) {
       blooms.push({
         x: x + door.w / 2,
         y: cy + 2,
         r: 14,
-        inner: isLavaBrick
+        inner: isMineIron || isLavaBrick
           ? "rgba(255, 165, 50, 0.52)"
           : isCoral
             ? "rgba(110, 240, 255, 0.5)"
@@ -3809,6 +4508,20 @@ export function drawSpikes(ctx, sp, sx, sy, time = 0, blooms = null) {
   const count = Math.max(1, Math.floor(sp.w / toothW));
   const isGhost = Boolean(sp.ghost);
 
+  if (sp.ceiling) {
+    // Downward-pointing ceiling spikes (used at the top of the Trap Elevator shaft!)
+    for (let i = 0; i < count; i += 1) {
+      const tx = x + i * toothW;
+      px(ctx, tx, y, 6, 3, C.ink);
+      px(ctx, tx + 1, y + 3, 4, 3, C.ink);
+      px(ctx, tx + 2, y + 6, 2, 3, C.ink);
+      px(ctx, tx + 1, y, 4, 3, "#d94545");
+      px(ctx, tx + 2, y + 3, 2, 3, "#ff8f8f");
+      px(ctx, tx + 2, y + 6, 1, 2, C.white);
+    }
+    return;
+  }
+
   if (isGhost) {
     // Translucent shimmering cyan-mint Ghost Spikes (harmless illusion matching sketch!)
     ctx.save();
@@ -3842,6 +4555,222 @@ export function drawSpikes(ctx, sp, sx, sy, time = 0, blooms = null) {
     px(ctx, tx + 1, y - 2, 4, 2, "#8f9dad");
     px(ctx, tx + 2, y - 4, 2, 2, "#dcebf5");
     px(ctx, tx + 2, y - 5, 1, 1, C.white);
+  }
+}
+
+/**
+ * Draws Stage 5 Breakable Mineable Walls (with FULL-WALL cracks spanning top-to-bottom
+ * and left-to-right!) AND C4 Ground (with the pulsing dotted-line C4 placement outline!).
+ */
+export function drawBreakableWall(ctx, wall, sx, sy, time, blooms) {
+  if (wall.broken) return;
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(wall.w);
+  const h = Math.round(wall.h);
+  const hurtFlash = wall.hurtTimer > 0 && Math.floor(time * 28) % 2 === 0;
+
+  if (wall.kind === "c4") {
+    // Reinforced blast-rock C4 Ground barrier!
+    px(ctx, x, y, w, h, C.ink);
+    px(ctx, x + 1, y + 1, w - 2, h - 2, "#353d30");
+    px(ctx, x + 2, y + 2, w - 4, h - 4, "#4b5742");
+    // Diagonal yellow-orange hazard stripes + deep rock seams across entire barrier
+    for (let ry = 4; ry < h - 4; ry += 10) {
+      px(ctx, x + 2, y + ry, w - 4, 2, "#e88a24");
+      px(ctx, x + 3, y + ry + 4, w - 6, 1, C.ink);
+    }
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+
+    // Dotted-line C4 placement outline right beside the C4 ground (or planted blinking C4!)
+    const ox = Math.round(x - 14);
+    const oy = Math.round(y + h - 13);
+    if (wall.c4Planted) {
+      const blink = Math.floor(time * (wall.c4Timer < 1 ? 14 : 6)) % 2 === 0;
+      px(ctx, ox - 5, oy - 4, 11, 9, C.ink);
+      px(ctx, ox - 4, oy - 3, 9, 7, "#5e754a");
+      px(ctx, ox - 3, oy - 2, 7, 2, "#a2c27a");
+      px(ctx, ox - 1, oy - 1, 3, 3, blink ? "#ff382e" : "#ffe28a");
+      if (blooms) {
+        blooms.push({
+          x: ox,
+          y: oy,
+          r: blink ? 22 : 14,
+          inner: blink ? "rgba(255, 70, 50, 0.72)" : "rgba(255, 200, 75, 0.45)",
+          outer: "rgba(255, 65, 25, 0)",
+        });
+      }
+    } else {
+      // Pulsing dotted outline inviting Pip to step up and place the C4!
+      const pulse = 0.55 + Math.sin(time * 5.5) * 0.35;
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.strokeStyle = "#ffe28a";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 2]);
+      ctx.strokeRect(ox - 5.5, oy - 4.5, 11, 9);
+      ctx.setLineDash([]);
+      ctx.restore();
+      if (blooms) {
+        blooms.push({
+          x: ox,
+          y: oy,
+          r: 14,
+          inner: "rgba(255, 226, 138, 0.38)",
+          outer: "rgba(255, 190, 70, 0)",
+        });
+      }
+    }
+    return;
+  }
+
+  // Sword-breakable Mineable Wall — FULL-WALL cracks spanning every single tile!
+  const dmgRatio = 1 - (wall.hp || 1) / Math.max(1, wall.maxHp || 2);
+  px(ctx, x, y, w, h, C.ink);
+  px(ctx, x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2), hurtFlash ? C.white : "#6b4328");
+  px(ctx, x + 2, y + 2, Math.max(0, w - 4), Math.max(0, h - 4), hurtFlash ? C.white : "#875736");
+
+  // Full-wall cracked stone/timber grid & jagged fracture veins from top to bottom and left to right!
+  const stepY = Math.min(10, Math.max(6, Math.floor(h / 2)));
+  for (let ry = 2; ry < h - 2; ry += stepY) {
+    // Horizontal jagged mortar crack all the way across the wall
+    px(ctx, x + 1, y + ry, Math.max(2, w - 2), 1, C.ink);
+    if (!hurtFlash) {
+      px(ctx, x + 2, y + ry + 1, Math.max(1, w - 4), 1, "#b88254");
+    }
+    // Diagonal/vertical branching cracks inside every single band!
+    const segW = Math.min(10, Math.max(6, Math.floor(w / 2)));
+    for (let rx = 2; rx < w - 2; rx += segW) {
+      const zig = ((ry + rx) % 4 === 0) ? 1 : -1;
+      px(ctx, x + rx + 2, y + ry, 1, Math.min(stepY, h - ry - 1), C.ink);
+      px(ctx, x + rx + 2 + zig, y + ry + Math.floor(stepY * 0.45), 2, 1, C.ink);
+      if (dmgRatio > 0.25 || (rx + ry) % 8 === 0) {
+        px(ctx, x + rx + 1, y + ry + 2, 2, 2, "#ffbe4d"); // gleaming ore cracks!
+      }
+    }
+  }
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+}
+
+export function drawElevator(ctx, el, sx, sy, time, blooms) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(el.w);
+  const h = Math.round(el.h || 6);
+  const topSy = Math.round(sy - (el.y - el.yTop));
+  const botSy = Math.round(sy + (el.yBottom - el.y));
+
+  // Guide cables spanning the full elevator shaft
+  px(ctx, x + 3, topSy - 8, 1, Math.max(8, botSy - topSy + 14), "#5b667d");
+  px(ctx, x + w - 4, topSy - 8, 1, Math.max(8, botSy - topSy + 14), "#5b667d");
+
+  // Riveted iron mine lift platform
+  px(ctx, x, y, w, h, C.ink);
+  px(ctx, x + 1, y + 1, w - 2, h - 2, el.trap ? "#d9352b" : "#3aa3d6");
+  px(ctx, x + 2, y + 1, w - 4, 2, el.trap ? "#ff887d" : "#9cf0ff");
+  px(ctx, x + 2, y + h - 2, w - 4, 1, "#202736");
+  // Subtle pulsing chevron indicator when idle at bottom
+  if (el.state === "idle_bottom") {
+    const bob = Math.floor(time * 4) % 2;
+    px(ctx, x + Math.floor(w / 2) - 2, y - 4 - bob, 4, 1, el.trap ? "#ff887d" : "#fff6cc");
+    px(ctx, x + Math.floor(w / 2) - 1, y - 5 - bob, 2, 1, el.trap ? "#ff887d" : "#fff6cc");
+  }
+  if (blooms) {
+    blooms.push({
+      x: x + w / 2,
+      y: y + 2,
+      r: 14,
+      inner: el.trap ? "rgba(255, 95, 85, 0.36)" : "rgba(110, 232, 255, 0.36)",
+      outer: "rgba(110, 232, 255, 0)",
+    });
+  }
+}
+
+export function drawTntPad(ctx, pad, sx, sy, time, blooms) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(pad.w);
+  const h = Math.round(pad.h || 6);
+
+  if (pad.state === "cooldown") {
+    // Scorched crater resetting after blast
+    px(ctx, x, y + 2, w, h - 2, "#1c171a");
+    px(ctx, x + 2, y + 3, w - 4, 1, "#4a3330");
+    return;
+  }
+
+  const counting = pad.state === "counting";
+  const fastFlash = counting && Math.floor(time * (pad.timer < 1.5 ? 16 : 7)) % 2 === 0;
+  px(ctx, x, y, w, h, C.ink);
+  px(ctx, x + 1, y + 1, w - 2, h - 2, fastFlash ? "#fff6b0" : "#d92b24");
+  px(ctx, x + 2, y + 2, w - 4, 2, fastFlash ? "#ff6959" : C.white);
+
+  if (counting) {
+    // Sizzling sparks flying off TNT fuse!
+    const spX = x + Math.floor(w / 2) + Math.round(Math.sin(time * 24) * 8);
+    px(ctx, spX, y - 3, 2, 2, "#ffe28a");
+    px(ctx, spX + 2, y - 5, 1, 2, "#ff6959");
+    if (blooms) {
+      blooms.push({
+        x: x + w / 2,
+        y: y + 2,
+        r: fastFlash ? 26 : 18,
+        inner: "rgba(255, 110, 50, 0.65)",
+        outer: "rgba(255, 40, 20, 0)",
+      });
+    }
+  }
+}
+
+export function drawUnstableFloor(ctx, uf, sx, sy, time) {
+  if (uf.state === "fallen" && (uf.fallOffset || 0) > 120) return;
+  const shakeX = uf.state === "shaking" ? Math.round(Math.sin(time * 52 + uf.x) * 1.4) : 0;
+  const x = Math.round(sx + shakeX);
+  const y = Math.round(sy + (uf.fallOffset || 0));
+  const w = Math.round(uf.w);
+  const h = Math.round(uf.h || 12);
+
+  ctx.save();
+  if (uf.state === "fallen") {
+    ctx.globalAlpha = Math.max(0, 1 - (uf.fallOffset || 0) / 110);
+  }
+  px(ctx, x, y, w, h, C.ink);
+  px(ctx, x + 1, y + 1, w - 2, h - 2, "#5e331e");
+  px(ctx, x + 1, y + 1, w - 2, 3, "#c96e3c");
+  // Prominent fracture cracks showing it is fragile crumbly earth!
+  px(ctx, x + 4, y + 2, 1, h - 4, C.ink);
+  px(ctx, x + Math.floor(w * 0.62), y + 4, 1, h - 5, C.ink);
+  px(ctx, x + 3, y + 6, w - 6, 1, C.ink);
+  if (uf.state === "shaking") {
+    // Falling pebbles underneath as countdown ticks toward collapse!
+    const pebY = Math.round((time * 36 + uf.x) % 14);
+    px(ctx, x + 5, y + h + pebY, 2, 2, "#c96e3c");
+    px(ctx, x + w - 7, y + h + ((pebY + 6) % 14), 2, 2, "#8f4e2a");
+  }
+  ctx.restore();
+}
+
+export function drawWallLantern(ctx, lx, ly, time, blooms) {
+  const x = Math.round(lx);
+  const y = Math.round(ly);
+  const flick = Math.sin(time * 7 + lx * 0.15) * 0.08;
+  // Wrought-iron sconce bracket + warm glowing amber glass cage
+  px(ctx, x - 1, y - 6, 2, 4, "#4b556b");
+  px(ctx, x - 3, y - 2, 6, 7, C.ink);
+  px(ctx, x - 2, y - 1, 4, 5, "#ffbe4d");
+  px(ctx, x - 1, y, 2, 3, "#fff7c7");
+  if (blooms) {
+    blooms.push({
+      x,
+      y: y + 1,
+      r: 36,
+      inner: `rgba(255, 205, 105, ${(0.44 + flick).toFixed(2)})`,
+      outer: "rgba(242, 138, 46, 0)",
+    });
   }
 }
 
