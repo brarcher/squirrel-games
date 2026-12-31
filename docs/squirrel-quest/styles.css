@@ -748,8 +748,8 @@ body {
 }
 
 .clear-hero-canvas {
-  width: 112px;
-  height: 84px;
+  width: 126px;
+  height: 119px;
   flex-shrink: 0;
   border-radius: 5px;
   border: 2px solid rgba(245, 194, 66, 0.55);

@@ -751,14 +751,17 @@ class SquirrelQuestApp {
   }
 
   _spawnLevelUpSparkles(anim) {
+    const canvas = this.dom.clearHeroCanvas;
+    const cx = canvas ? Math.floor(canvas.width / 8) : 18;
+    const cy = canvas ? Math.floor(canvas.height / 4) - 13 : 21;
     for (let i = 0; i < 16; i += 1) {
       const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.3;
       const spd = 16 + Math.random() * 22;
       anim.particles.push({
-        x: 16 + (Math.random() - 0.5) * 6,
-        y: 15 + (Math.random() - 0.5) * 6,
+        x: cx + (Math.random() - 0.5) * 6,
+        y: cy + (Math.random() - 0.5) * 6,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 14,
+        vy: Math.sin(ang) * spd - 12,
         life: 0.65 + Math.random() * 0.35,
         maxLife: 1.0,
         color: i % 2 === 0 ? "#ffe680" : "#7be6b4",
