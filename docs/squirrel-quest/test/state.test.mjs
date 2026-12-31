@@ -8,12 +8,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  KONAMI_CODE_SEQUENCE,
   SAVE_KEY,
   advanceToNextStage,
   applyRoguelikePerk,
   awardEnemyRewards,
   calculateDamage,
   createInitialQuestState,
+  createKonamiTracker,
+  createQuestStateForStage,
   drinkHealingPotion,
   formatSaveSummary,
   getHeroBowDamage,
@@ -288,3 +291,116 @@ test("SFX_CATALOG registers and labels every QuestSfx play method for the soundb
   }
   assert.equal(sfx.playById("does_not_exist"), false);
 });
+
+test("Konami code tracker matches Up Up Down Down Left Right Left Right B A Enter cleanly", () => {
+  assert.deepEqual(KONAMI_CODE_SEQUENCE, [
+    "ArrowUp",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowLeft",
+    "ArrowRight",
+    "b",
+    "a",
+    "Enter",
+  ]);
+
+  const tracker = createKonamiTracker();
+  const fullSequence = [
+    { code: "ArrowUp", key: "ArrowUp" },
+    { code: "ArrowUp", key: "ArrowUp" },
+    { code: "ArrowDown", key: "ArrowDown" },
+    { code: "ArrowDown", key: "ArrowDown" },
+    { code: "ArrowLeft", key: "ArrowLeft" },
+    { code: "ArrowRight", key: "ArrowRight" },
+    { code: "ArrowLeft", key: "ArrowLeft" },
+    { code: "ArrowRight", key: "ArrowRight" },
+    { code: "KeyB", key: "b" },
+    { code: "KeyA", key: "a" },
+    { code: "Enter", key: "Enter" },
+  ];
+
+  // Trigger only on the final Enter
+  for (let i = 0; i < fullSequence.length - 1; i += 1) {
+    assert.equal(tracker.push(fullSequence[i]), false);
+  }
+  assert.equal(tracker.push(fullSequence[fullSequence.length - 1]), true);
+
+  // Immediately pressing Enter again should not re-trigger
+  assert.equal(tracker.push({ code: "Enter", key: "Enter" }), false);
+
+  // Extra leading ArrowUp, Shift modifier, uppercase B/A, key repeats, and NumpadEnter all work!
+  assert.equal(tracker.push({ code: "ArrowUp", key: "ArrowUp" }), false);
+  assert.equal(tracker.push({ code: "ArrowUp", key: "ArrowUp", repeat: true }), false);
+  assert.equal(tracker.push({ code: "ShiftLeft", key: "Shift" }), false);
+  const altSequence = [
+    { key: "ArrowUp" },
+    { key: "ArrowUp" },
+    { key: "ArrowDown" },
+    { key: "ArrowDown" },
+    { key: "ArrowLeft" },
+    { key: "ArrowRight" },
+    { key: "ArrowLeft" },
+    { key: "ArrowRight" },
+    { key: "B" },
+    { key: "A" },
+    { code: "NumpadEnter", key: "Enter" },
+  ];
+  for (let i = 0; i < altSequence.length - 1; i += 1) {
+    assert.equal(tracker.push(altSequence[i]), false);
+  }
+  assert.equal(tracker.push(altSequence[altSequence.length - 1]), true);
+
+  // Wrong key mid-sequence prevents matching
+  assert.equal(tracker.push({ code: "ArrowUp" }), false);
+  assert.equal(tracker.push({ code: "ArrowUp" }), false);
+  assert.equal(tracker.push({ code: "KeyX", key: "x" }), false);
+  assert.equal(tracker.push({ code: "ArrowDown" }), false);
+  assert.equal(tracker.push({ code: "ArrowDown" }), false);
+  assert.equal(tracker.push({ code: "ArrowLeft" }), false);
+  assert.equal(tracker.push({ code: "ArrowRight" }), false);
+  assert.equal(tracker.push({ code: "ArrowLeft" }), false);
+  assert.equal(tracker.push({ code: "ArrowRight" }), false);
+  assert.equal(tracker.push({ code: "KeyB" }), false);
+  assert.equal(tracker.push({ code: "KeyA" }), false);
+  assert.equal(tracker.push({ code: "Enter" }), false);
+});
+
+test("createQuestStateForStage scales Pip for later stages and continues naturally to next stage", () => {
+  const s1 = createQuestStateForStage(1, 42);
+  const init = createInitialQuestState(42);
+  assert.equal(s1.stage, 1);
+  assert.equal(s1.location, "The Grassland");
+  assert.equal(s1.level, init.level);
+  assert.equal(s1.maxHp, init.maxHp);
+  assert.equal(s1.attack, init.attack);
+  assert.equal(s1.defense, init.defense);
+  assert.equal(s1.potions, init.potions);
+
+  const s3 = createQuestStateForStage(3, 77);
+  assert.equal(s3.stage, 3);
+  assert.equal(s3.location, "The Ocean");
+  assert.equal(s3.stagesCleared, 2);
+  assert.equal(s3.hp, s3.maxHp);
+  assert.ok(s3.level > s1.level);
+  assert.ok(s3.maxHp > s1.maxHp);
+  assert.ok(s3.attack > s1.attack);
+  assert.ok(s3.defense > s1.defense);
+
+  const s5 = createQuestStateForStage(5, 99);
+  assert.equal(s5.stage, 5);
+  assert.equal(s5.location, "The Mine");
+  assert.equal(s5.stagesCleared, 4);
+  assert.equal(s5.hp, s5.maxHp);
+  assert.ok(s5.level > s3.level);
+  assert.ok(s5.maxHp > s3.maxHp);
+
+  // Journey continues naturally from the jumped stage!
+  const nextFrom3 = advanceToNextStage(s3);
+  assert.equal(nextFrom3.stage, 4);
+  assert.equal(nextFrom3.location, "The Volcano");
+  assert.equal(nextFrom3.implemented, true);
+});
+

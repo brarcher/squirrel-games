@@ -64,6 +64,24 @@
           </div>
         </div>
       </div>
+
+      <!-- Secret Stage Select Modal (unlocked via Konami Code on Title Screen) -->
+      <div id="stage-select-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="stage-select-title">
+        <div class="modal-card modal-card--wide">
+          <div class="stage-select-badge">🕹️ Secret Stage Select</div>
+          <h2 id="stage-select-title">Choose a Stage</h2>
+          <p class="stage-select-subtitle">
+            Jump straight into any stage — Pip's stats scale to fit and your adventure continues from there!
+          </p>
+          <div id="stage-select-grid" class="stage-select-grid"></div>
+          <p id="stage-select-note" class="stage-select-note hidden"></p>
+          <div class="modal-actions">
+            <button id="btn-stage-select-cancel" class="cartoon-btn cartoon-btn--neutral" type="button">
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- MAIN GAMEPLAY SCREEN (OPTION 1: CLASSIC 16-BIT RPG HUD + TOP PROGRESS TRAIL) -->

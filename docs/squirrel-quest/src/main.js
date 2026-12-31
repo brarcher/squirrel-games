@@ -5,6 +5,7 @@
  */
 
 import { QuestSfx } from "./audio.js";
+import { STAGE_THEMES } from "./constants.js";
 import { GrasslandGameScene } from "./gameScene.js";
 import { generateStage } from "./levelGen.js";
 import { QuestMusic } from "./music.js";
@@ -15,6 +16,8 @@ import {
   advanceToNextStage,
   applyRoguelikePerk,
   createInitialQuestState,
+  createKonamiTracker,
+  createQuestStateForStage,
   formatSaveSummary,
   isStageImplemented,
   pickRoguelikePerks,
@@ -23,6 +26,14 @@ import {
 } from "./state.js";
 import { clearSavedQuest, hasSavedQuest, loadSavedQuest, saveQuest } from "./storage.js";
 import { TitleScene } from "./titleScene.js";
+
+const STAGE_ICONS = {
+  1: "🌿",
+  2: "🌲",
+  3: "🌊",
+  4: "🌋",
+  5: "⛏️",
+};
 
 class SquirrelQuestApp {
   constructor() {
@@ -34,6 +45,7 @@ class SquirrelQuestApp {
     this.stagePerks = [];
     this.perkChosen = false;
     this.clearAnim = null;
+    this.konamiTracker = createKonamiTracker();
 
     this.music = new QuestMusic();
     this.sfx = new QuestSfx();
@@ -68,6 +80,10 @@ class SquirrelQuestApp {
       confirmModal: document.getElementById("confirm-modal"),
       btnConfirmReset: document.getElementById("btn-confirm-reset"),
       btnCancelReset: document.getElementById("btn-cancel-reset"),
+      stageSelectModal: document.getElementById("stage-select-modal"),
+      stageSelectGrid: document.getElementById("stage-select-grid"),
+      stageSelectNote: document.getElementById("stage-select-note"),
+      btnStageSelectCancel: document.getElementById("btn-stage-select-cancel"),
 
       // Option 1 HUD
       hudHeroTitle: document.getElementById("hud-hero-title"),
@@ -186,6 +202,15 @@ class SquirrelQuestApp {
       this.dom.confirmModal.classList.add("hidden");
     });
 
+    this.dom.btnStageSelectCancel.addEventListener("click", () => {
+      this._closeStageSelectModal();
+    });
+    this.dom.stageSelectModal.addEventListener("click", (ev) => {
+      if (ev.target === this.dom.stageSelectModal) {
+        this._closeStageSelectModal();
+      }
+    });
+
     // Stage Clear & Defeat buttons
     this.dom.btnStageContinue.addEventListener("click", () => {
       this.dom.stageClearModal.classList.add("hidden");
@@ -248,6 +273,29 @@ class SquirrelQuestApp {
 
     // Keyboard controls
     window.addEventListener("keydown", (ev) => {
+      if (this.mode === "title") {
+        const stageSelectOpen = !this.dom.stageSelectModal.classList.contains("hidden");
+        if (stageSelectOpen) {
+          if (ev.code === "Escape") {
+            ev.preventDefault();
+            this._closeStageSelectModal();
+          }
+          return;
+        }
+        const confirmOpen = !this.dom.confirmModal.classList.contains("hidden");
+        if (confirmOpen) {
+          if (ev.code === "Escape") {
+            ev.preventDefault();
+            this.dom.confirmModal.classList.add("hidden");
+          }
+          return;
+        }
+        if (this.konamiTracker.push(ev)) {
+          ev.preventDefault();
+          this._openStageSelectModal();
+        }
+        return;
+      }
       if (this.mode !== "playing") return;
       const code = ev.code;
       if (code === "Escape") {
@@ -366,6 +414,75 @@ class SquirrelQuestApp {
     this._syncAudioUi();
   }
 
+  _openStageSelectModal() {
+    this.sfx.playLevelUp();
+    this.dom.stageSelectGrid.textContent = "";
+
+    for (const theme of STAGE_THEMES) {
+      const preset = createQuestStateForStage(theme.stage, 1);
+      const icon = STAGE_ICONS[theme.stage] || "🗺️";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "stage-select-card";
+
+      const top = document.createElement("div");
+      top.className = "stage-select-card__top";
+
+      const num = document.createElement("span");
+      num.className = "stage-select-card__num";
+      num.textContent = `${icon} Stage ${theme.stage}`;
+
+      const lv = document.createElement("span");
+      lv.className = "stage-select-card__lv";
+      lv.textContent = `Lv.${preset.level}`;
+      top.append(num, lv);
+
+      const name = document.createElement("span");
+      name.className = "stage-select-card__name";
+      name.textContent = theme.name;
+
+      const sub = document.createElement("span");
+      sub.className = "stage-select-card__sub";
+      sub.textContent = theme.subtitle;
+
+      const stats = document.createElement("span");
+      stats.className = "stage-select-card__stats";
+      stats.textContent = `❤️${preset.maxHp} · ⚔️${preset.attack} · 🛡️${preset.defense} · 🧪×${preset.potions}`;
+
+      btn.append(top, name, sub, stats);
+      btn.addEventListener("click", () => this._jumpToStage(theme.stage));
+      this.dom.stageSelectGrid.appendChild(btn);
+    }
+
+    if (MAX_PLAYABLE_STAGE < TOTAL_QUEST_STAGES) {
+      this.dom.stageSelectNote.textContent =
+        `Stages ${MAX_PLAYABLE_STAGE + 1}–${TOTAL_QUEST_STAGES}: Coming Soon`;
+      this.dom.stageSelectNote.classList.remove("hidden");
+    } else {
+      this.dom.stageSelectNote.classList.add("hidden");
+    }
+
+    this.dom.stageSelectModal.classList.remove("hidden");
+    const firstBtn = this.dom.stageSelectGrid.querySelector("button");
+    if (firstBtn) firstBtn.focus();
+  }
+
+  _closeStageSelectModal() {
+    this.dom.stageSelectModal.classList.add("hidden");
+    this.konamiTracker.reset();
+  }
+
+  _jumpToStage(stageNum) {
+    this._closeStageSelectModal();
+    const freshSeed = ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+    this.questState = createQuestStateForStage(stageNum, freshSeed);
+    this.questState.musicEnabled = this.musicEnabled;
+    this.questState.sfxEnabled = this.sfxEnabled;
+    saveQuest(this.questState);
+    this._startStagePlay();
+  }
+
   _startFreshRun() {
     clearSavedQuest();
     const freshSeed = ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
@@ -378,6 +495,8 @@ class SquirrelQuestApp {
 
   _startStagePlay() {
     this._stopClearAnimation();
+    this.konamiTracker.reset();
+    this.dom.stageSelectModal.classList.add("hidden");
     if (!isStageImplemented(this.questState.stage)) {
       this._showComingSoonScreen();
       return;
@@ -446,6 +565,7 @@ class SquirrelQuestApp {
 
   _returnToTitleScreen() {
     this._stopClearAnimation();
+    this.konamiTracker.reset();
     this.mode = "title";
     this.music.setSilent(false);
     this.music.setTheme("title");
@@ -455,6 +575,7 @@ class SquirrelQuestApp {
     this.dom.stageClearModal.classList.add("hidden");
     this.dom.defeatModal.classList.add("hidden");
     this.dom.comingSoonModal.classList.add("hidden");
+    this.dom.stageSelectModal.classList.add("hidden");
     this.dom.gameScreen.classList.remove("screen--active");
     this.dom.titleScreen.classList.add("screen--active");
     this._refreshTitleScreen();

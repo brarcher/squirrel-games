@@ -20,6 +20,70 @@ export function xpForLevel(level) {
   return 70 + Math.max(0, level - 1) * 45;
 }
 
+export const KONAMI_CODE_SEQUENCE = Object.freeze([
+  "ArrowUp",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowLeft",
+  "ArrowRight",
+  "b",
+  "a",
+  "Enter",
+]);
+
+const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta"]);
+
+/**
+ * Normalizes a KeyboardEvent (or event-like object) into a token for the Konami code tracker.
+ * Returns null for key repeats and modifier-only presses so they don't disrupt the sequence.
+ */
+export function normalizeKonamiKey(ev) {
+  if (!ev || ev.repeat) return null;
+  const key = typeof ev.key === "string" ? ev.key : "";
+  const code = typeof ev.code === "string" ? ev.code : "";
+  if (MODIFIER_KEYS.has(key)) return null;
+
+  if (code === "ArrowUp" || key === "ArrowUp") return "ArrowUp";
+  if (code === "ArrowDown" || key === "ArrowDown") return "ArrowDown";
+  if (code === "ArrowLeft" || key === "ArrowLeft") return "ArrowLeft";
+  if (code === "ArrowRight" || key === "ArrowRight") return "ArrowRight";
+  if (code === "KeyB" || key.toLowerCase() === "b") return "b";
+  if (code === "KeyA" || key.toLowerCase() === "a") return "a";
+  if (code === "Enter" || code === "NumpadEnter" || key === "Enter") return "Enter";
+
+  return code || key || "unknown";
+}
+
+/**
+ * Creates a rolling-buffer key sequence tracker for the title-screen Konami code.
+ */
+export function createKonamiTracker(sequence = KONAMI_CODE_SEQUENCE) {
+  const target = Array.from(sequence);
+  let buffer = [];
+
+  return {
+    push(ev) {
+      const token = normalizeKonamiKey(ev);
+      if (token === null) return false;
+      buffer.push(token);
+      if (buffer.length > target.length) {
+        buffer.shift();
+      }
+      if (buffer.length === target.length && target.every((step, i) => buffer[i] === step)) {
+        buffer = [];
+        return true;
+      }
+      return false;
+    },
+    reset() {
+      buffer = [];
+    },
+  };
+}
+
 export function createInitialQuestState(seed = Date.now() & 0x7fffffff) {
   return {
     version: SAVE_VERSION,
@@ -48,6 +112,37 @@ export function createInitialQuestState(seed = Date.now() & 0x7fffffff) {
     startedAt: new Date().toISOString(),
     lastSavedAt: null,
   };
+}
+
+/**
+ * Creates a ready-to-play quest state starting directly at `stageNum` (1..TOTAL_QUEST_STAGES),
+ * scaling Pip's level, stats, and potions appropriately so the journey can continue naturally.
+ */
+export function createQuestStateForStage(stageNum, seed = Date.now() & 0x7fffffff) {
+  const clampedStage = Math.min(
+    TOTAL_QUEST_STAGES,
+    Math.max(1, Number.isInteger(stageNum) ? stageNum : 1)
+  );
+  const state = createInitialQuestState(seed);
+  if (clampedStage === 1) {
+    return state;
+  }
+
+  const priorStages = clampedStage - 1;
+  const theme = STAGE_THEMES[clampedStage - 1];
+  state.stage = clampedStage;
+  state.location = theme ? theme.name : "Coming Soon";
+  state.stagesCleared = priorStages;
+  state.level = 1 + priorStages * 2;
+  state.xp = 0;
+  state.xpToNext = xpForLevel(state.level);
+  state.maxHp = 30 + priorStages * 18;
+  state.hp = state.maxHp;
+  state.attack = 6 + priorStages * 5;
+  state.defense = 2 + priorStages * 3;
+  state.potions = 2 + priorStages;
+  state.potionBonus = priorStages * 3;
+  return state;
 }
 
 export function sanitizeQuestState(raw) {
