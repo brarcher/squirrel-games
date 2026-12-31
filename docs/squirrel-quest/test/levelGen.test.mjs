@@ -985,17 +985,25 @@ test("Stage 5 Mine mechanics: C4 pickup & auto-plant blast, sword-breakable wall
   GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 10.0);
   assert.equal(tnt.state, "spent");
 
-  // 7. Jumping ~1/2 jump upward (or standing on a platform above TNT) takes ZERO blast damage!
+  // 7. Jumping ~1/2 jump upward (or standing on a platform above TNT) takes ZERO blast damage,
+  // while a baddie walking on the TNT pad sets it off AND takes 50 HP explosion damage!
   const tnt2 = stage.tntPads[1];
+  const tntMob = stage.enemies.find((e) => !e.isBoss && !e.isMiniboss);
+  tntMob.active = true;
+  tntMob.hp = 60;
+  tntMob.maxHp = 60;
+  tntMob.x = tnt2.x + 22;
+  tntMob.y = tnt2.y + tnt2.h;
+  // Pip is safely away while the baddie steps onto TNT #2 and triggers the fuse!
   sceneStub.hero.x = tnt2.x + 20;
-  sceneStub.hero.y = tnt2.y + tnt2.h;
-  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 0.1);
-  assert.equal(tnt2.state, "counting");
-  // Pip jumps ~1/2 jump up (16px above floor) before detonation!
   sceneStub.hero.y = tnt2.y + tnt2.h - 16;
+  sceneStub._defeatEnemy = () => {};
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 0.1);
+  assert.equal(tnt2.state, "counting", "Expected baddie stepping on TNT pad to start countdown");
   GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 5.1);
   assert.equal(tnt2.state, "spent");
   assert.equal(qs.hp, 30, "Jumping ~1/2 jump upward above TNT should take zero blast damage");
+  assert.equal(tntMob.hp, 10, "Expected baddie on TNT to take 50 HP explosion damage (60 -> 10)");
 
   // 8. Unstable Earth crumbles & falls away in 2 seconds once Pip walks onto it!
   const uf = stage.unstableFloors[0];

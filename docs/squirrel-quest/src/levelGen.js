@@ -2649,17 +2649,17 @@ export function generateMineStage(seed = 1) {
   });
   ladders.push({ id: `mlad_f2_f1`, x: 604, topY: F2_Y, bottomY: F1_Y, w: 12 });
 
-  // Procedural F2 Lower enemies (free to walk onto stopped elevators!)
+  // Procedural F2 Lower enemies (free to walk onto stopped elevators AND across TNT Pit #1!)
   const f2LowerPool = ["mine_blob", "mine_parasite", "infected_miner", "infected_beetle"];
   enemies.push(
     spawnEnemy(pick(rng, ["mine_blob", "mine_parasite"]), 224 + randInt(rng, -12, 12), F2_Y, {
       uid: nextUid(),
       arenaMinX: 114,
-      arenaMaxX: 280,
+      arenaMaxX: 356,
     }),
     spawnEnemy(pick(rng, f2LowerPool), 430 + randInt(rng, -12, 12), F2_Y, {
       uid: nextUid(),
-      arenaMinX: 358,
+      arenaMinX: 260,
       arenaMaxX: 568,
     }),
     spawnEnemy(pick(rng, ["hunk_o_coal", "infected_miner"]), 536 + randInt(rng, -8, 8), F2_Y, {
@@ -2874,7 +2874,7 @@ export function generateMineStage(seed = 1) {
   enemies.push(
     spawnEnemy(pick(rng, ["mine_blob", "infected_beetle"]), 1072, F1_Y, {
       uid: nextUid(),
-      arenaMinX: 1046,
+      arenaMinX: 970,
       arenaMaxX: 1200,
     }),
     spawnEnemy(pick(rng, ["spore_floater", "crystal_bat"]), 1218, F1_Y - 36, {

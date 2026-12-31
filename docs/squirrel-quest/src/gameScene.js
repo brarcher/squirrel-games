@@ -629,16 +629,26 @@ export class GrasslandGameScene {
       }
     }
 
-    // 3. TNT Surfaces (one-time 5-second fuse -> 50 HP blast on ground level; safe >= 1/2 jump upward or on platforms above!)
+    // 3. TNT Surfaces (one-time 5-second fuse triggered by Pip OR baddies -> 50 HP blast to Pip & baddies!)
     const tntDelay = WORLD_CONFIG.tntDelay || 5.0;
     const tntDamage = WORLD_CONFIG.tntDamage || 50;
     for (const pad of this.stage.tntPads || []) {
+      const floorY = pad.y + pad.h;
       if (pad.state === "armed") {
-        const onPad =
+        const heroOnPad =
           h.x + halfW > pad.x + 1 &&
           h.x - halfW < pad.x + pad.w - 1 &&
-          Math.abs(h.y - (pad.y + pad.h)) <= 8;
-        if (onPad) {
+          Math.abs(h.y - floorY) <= 8;
+        const enemyOnPad = (this.stage.enemies || []).some(
+          (e) =>
+            e.active &&
+            !e.defeated &&
+            !e.dying &&
+            e.x + (e.w || 14) * 0.45 > pad.x + 1 &&
+            e.x - (e.w || 14) * 0.45 < pad.x + pad.w - 1 &&
+            Math.abs(e.y - floorY) <= 8,
+        );
+        if (heroOnPad || enemyOnPad) {
           pad.state = "counting";
           pad.timer = tntDelay;
           pad.lastBeepSec = Math.ceil(tntDelay) + 1;
@@ -660,9 +670,24 @@ export class GrasslandGameScene {
           this.shakeTimer = 0.45;
           if (typeof this.sfx.playExplosion === "function") this.sfx.playExplosion();
           const cx = pad.x + pad.w / 2;
-          const floorY = pad.y + pad.h;
           const heightAboveFloor = floorY - h.y;
           this._addPopup(cx, pad.y - 20, "TNT BOOM!", "#ff6959");
+
+          // Damage nearby baddies in the TNT blast zone!
+          for (const e of this.stage.enemies || []) {
+            if (!e.active || e.defeated || e.dying) continue;
+            const eHoriz = e.x >= pad.x - 18 && e.x <= pad.x + pad.w + 18;
+            const eHeight = floorY - e.y;
+            if (eHoriz && eHeight <= 24 && eHeight >= -10) {
+              e.hp = Math.max(0, e.hp - tntDamage);
+              e.hurtTimer = 0.25;
+              this._addPopup(e.x, e.y - (e.h || 14) - 6, `-${tntDamage}`, "#ff9b24");
+              if (e.hp <= 0) {
+                this._defeatEnemy(e);
+              }
+            }
+          }
+
           // Safe if Pip is on a platform above, jumped ~1/2 jump upward (> 14px), or moved away horizontally!
           const inHorizBlast = h.x >= pad.x - 16 && h.x <= pad.x + pad.w + 16;
           const inVertBlast = heightAboveFloor <= 14 && heightAboveFloor >= -10;

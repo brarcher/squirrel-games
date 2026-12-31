@@ -2032,26 +2032,30 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
 }
 
 /**
- * Draws Wiggle Worm (3-phase recurring boxing Miniboss) with ALL arms smoothly and
- * continuously connected to the shoulders across Jab, Uppercut, and Spinning Whirlwind!
+ * Draws Wiggle Worm (3-phase recurring boxing Miniboss):
+ * Unmistakable Earthworm-Jim-style curvy segmented pink-peach earthworm body with a
+ * rounded worm head/neck arching above narrow shoulders, ringed worm segments, coiled
+ * worm lower body, and smoothly attached arms across Jab, Uppercut, and Whirlwind!
  */
 function drawWiggleWorm(ctx, enemy, sx, sy, time, flash, blooms) {
   const gy = Math.round(sy);
   const phase = enemy.phase || 1;
-  const wormA = flash ? C.white : "#c98b5b";
-  const wormB = flash ? C.white : "#6e4028";
-  const wormHi = flash ? C.white : "#f0b98b";
+  const wormLight = flash ? C.white : "#ffd3c7";
+  const wormMain = flash ? C.white : "#eb9788";
+  const wormRing = flash ? C.white : "#b85c52";
+  const wormDark = flash ? C.white : "#873c38";
   const glove = flash ? C.white : phase === 3 ? "#e83024" : "#d93030";
   const gloveHi = flash ? C.white : "#ff8578";
 
   if (enemy.defeated || enemy.dying || enemy.state === "defeated") {
-    // Dizzy flattened worm resting cleanly on the arena floor so Pip walks past safely!
-    px(ctx, sx - 18, gy - 6, 36, 6, C.ink);
-    px(ctx, sx - 17, gy - 5, 34, 4, wormA);
-    for (let ox = -14; ox <= 12; ox += 6) {
-      px(ctx, sx + ox, gy - 5, 3, 4, wormB);
+    // Flattened wavy pink earthworm resting cleanly on the arena floor with dizzy stars!
+    for (let i = 0; i < 8; i += 1) {
+      const wx = sx - 16 + i * 4.5;
+      const wy2 = gy - 4 + (i % 2 === 0 ? 0 : 1);
+      px(ctx, wx - 2, wy2 - 2, 6, 5, C.ink);
+      px(ctx, wx - 1, wy2 - 1, 4, 3, i % 2 === 0 ? wormMain : wormRing);
+      px(ctx, wx - 1, wy2 - 1, 3, 1, wormLight);
     }
-    // Spinning dizzy stars above head
     for (let i = 0; i < 3; i += 1) {
       const ang = time * 4 + i * 2.1;
       px(ctx, Math.round(sx + Math.cos(ang) * 9), Math.round(gy - 11 + Math.sin(ang) * 2), 2, 2, C.gold);
@@ -2059,21 +2063,19 @@ function drawWiggleWorm(ctx, enemy, sx, sy, time, flash, blooms) {
     return;
   }
 
+  // Continuously draws a segmented fleshy worm-arm from shoulder to boxing glove (NEVER detaches!)
   const drawConnectedArm = (shX, shY, fistX, fistY) => {
-    // Continuously draws segmented striped worm arm from shoulder (shX, shY) to boxing glove (fistX, fistY)
-    // so the arm NEVER detaches at any point during Jab, Uppercut, or Whirlwind!
     const dx = fistX - shX;
     const dy = fistY - shY;
-    const steps = Math.max(4, Math.ceil(Math.hypot(dx, dy) / 2.5));
+    const steps = Math.max(4, Math.ceil(Math.hypot(dx, dy) / 2.4));
     for (let i = 0; i <= steps; i += 1) {
       const t = i / steps;
       const ax = Math.round(shX + dx * t);
       const ay = Math.round(shY + dy * t);
-      px(ctx, ax - 3, ay - 3, 6, 6, C.ink);
-      px(ctx, ax - 2, ay - 2, 4, 4, i % 2 === 0 ? wormA : wormB);
-      px(ctx, ax - 2, ay - 2, 2, 1, wormHi);
+      px(ctx, ax - 3, ay - 2, 6, 5, C.ink);
+      px(ctx, ax - 2, ay - 1, 4, 3, i % 2 === 0 ? wormMain : wormRing);
+      px(ctx, ax - 2, ay - 1, 2, 1, wormLight);
     }
-    // Big boxing glove anchored directly onto the wrist end!
     const fx = Math.round(fistX);
     const fy = Math.round(fistY);
     px(ctx, fx - 5, fy - 5, 10, 10, C.ink);
@@ -2082,11 +2084,22 @@ function drawWiggleWorm(ctx, enemy, sx, sy, time, flash, blooms) {
     px(ctx, fx - 4, fy + 2, 8, 2, "#8c1b1b");
   };
 
+  // Draws a plump rounded worm body segment (oval ring!)
+  const drawWormSeg = (cx, cy, rx, ry, ringed = false) => {
+    const x0 = Math.round(cx);
+    const y0 = Math.round(cy);
+    px(ctx, x0 - rx - 1, y0 - ry, rx * 2 + 2, ry * 2, C.ink);
+    px(ctx, x0 - rx, y0 - ry - 1, rx * 2, ry * 2 + 2, C.ink);
+    px(ctx, x0 - rx, y0 - ry, rx * 2, ry * 2, ringed ? wormRing : wormMain);
+    px(ctx, x0 - rx + 1, y0 - ry, Math.max(2, rx * 2 - 3), Math.max(1, ry), wormLight);
+    px(ctx, x0 - rx + 1, y0 + ry - 1, Math.max(2, rx * 2 - 2), 1, wormDark);
+  };
+
   // Phase 3 enraged boxing aura
   if (phase >= 3) {
     blooms.push({
       x: sx,
-      y: gy - 16,
+      y: gy - 18,
       r: 28,
       inner: "rgba(255, 130, 40, 0.36)",
       outer: "rgba(255, 65, 20, 0)",
@@ -2099,33 +2112,29 @@ function drawWiggleWorm(ctx, enemy, sx, sy, time, flash, blooms) {
     const stT = enemy.stateTimer || 0;
 
     if (st === "whirlwind") {
-      // PHASE 3 SPINNING WIGGLE WHIRLWIND — BOTH striped arms solidly attached to shoulders!
+      // PHASE 3 SPINNING WIGGLE WHIRLWIND — curvy spinning worm column + BOTH arms attached!
       const spin = Math.floor(time * 24) % 4;
-      const bob = Math.round(Math.sin(time * 18) * 1.5);
-      const wy = gy + bob;
+      const wig = Math.round(Math.sin(time * 22) * 2);
+      const wy = gy;
 
-      // Striped legs planted in spin
-      px(ctx, -8, wy - 9, 6, 9, C.ink);
-      px(ctx, -7, wy - 8, 4, 7, spin % 2 === 0 ? wormA : wormB);
-      px(ctx, 2, wy - 9, 6, 9, C.ink);
-      px(ctx, 3, wy - 8, 4, 7, spin % 2 === 0 ? wormB : wormA);
+      // Coiled worm base tail
+      drawWormSeg(4, wy - 3, 5, 3, true);
+      drawWormSeg(-2, wy - 4, 5, 3, false);
+      // Spinning undulating segmented worm column
+      drawWormSeg(wig, wy - 9, 6, 3, spin % 2 === 0);
+      drawWormSeg(-wig, wy - 14, 6, 3, spin % 2 !== 0);
+      drawWormSeg(wig, wy - 19, 6, 3, spin % 2 === 0);
+      drawWormSeg(-wig * 0.5, wy - 25, 5, 3, spin % 2 !== 0);
+      // Rounded worm head crest spinning on top
+      drawWormSeg(0, wy - 30, 5, 4, false);
 
-      // Spinning striped worm torso
-      px(ctx, -10, wy - 26, 20, 18, C.ink);
-      px(ctx, -9, wy - 25, 18, 16, wormA);
-      for (let sy2 = wy - 24; sy2 < wy - 10; sy2 += 4) {
-        const shift = (spin * 2) % 4;
-        px(ctx, -9, sy2 + (shift >= 2 ? 1 : 0), 18, 2, wormB);
-      }
-
-      // BOTH arms continuously connected from shoulders (-9, +9) out to spinning boxing gloves!
-      const reach = 18 + (spin % 2 === 0 ? 2 : 0);
+      // BOTH arms continuously connected from worm torso sides (-5, +5) out to spinning boxing gloves!
+      const reach = 17 + (spin % 2 === 0 ? 2 : 0);
       const leftY = wy - 18 + (spin < 2 ? -2 : 2);
       const rightY = wy - 18 + (spin < 2 ? 2 : -2);
-      drawConnectedArm(-8, wy - 19, -reach, leftY);
-      drawConnectedArm(8, wy - 19, reach, rightY);
+      drawConnectedArm(-5, wy - 19, -reach, leftY);
+      drawConnectedArm(5, wy - 19, reach, rightY);
 
-      // Swirling wind-ring streaks around the spinning torso
       px(ctx, -20 + spin * 2, wy - 14, 10, 1, "#fff6cc");
       px(ctx, 10 - spin * 2, wy - 22, 10, 1, "#7ceeff");
       return;
@@ -2134,87 +2143,81 @@ function drawWiggleWorm(ctx, enemy, sx, sy, time, flash, blooms) {
     const crouch = st === "uppercut" && stT < 0.34 ? 3 : 0;
     const leap = st === "uppercut" && stT >= 0.34 && stT < 0.78 ? -5 : 0;
     const bounce = st === "stalk" ? Math.round(Math.abs(Math.sin(time * 5.5)) * -2) : 0;
+    const wig = Math.round(Math.sin(time * 7) * 1.3);
     const wy = gy + bounce + crouch + leap;
 
-    // Back arm (connected at rear shoulder +8, wy - 19)
-    const backFistX = st === "jab" ? 13 : 12;
-    const backFistY = wy - 17;
-    drawConnectedArm(8, wy - 19, backFistX, backFistY);
+    // 1. Back boxing arm (anchored directly into rear side of worm torso at +5, wy - 17)
+    drawConnectedArm(5, wy - 17, st === "jab" ? 12 : 11, wy - 16);
 
-    // Muscular striped worm legs
-    const step = st === "stalk" ? Math.floor(time * 6) % 2 : 0;
-    px(ctx, -9, wy - 9 + step, 6, 9 - step, C.ink);
-    px(ctx, -8, wy - 8 + step, 4, 7 - step, wormA);
-    px(ctx, -8, wy - 5 + step, 4, 2, wormB);
-    px(ctx, 3, wy - 9 + (1 - step), 6, 9 - (1 - step), C.ink);
-    px(ctx, 4, wy - 8 + (1 - step), 4, 7 - (1 - step), wormA);
-    px(ctx, 4, wy - 5 + (1 - step), 4, 2, wormB);
+    // 2. CURVING SEGMENTED WORM TAIL & LOWER BODY (Earthworm Jim S-curve!)
+    const tailWag = Math.round(Math.sin(time * 6) * 1.5);
+    drawWormSeg(10 + tailWag, wy - 3, 4, 2, true);   // curled worm tail tip behind!
+    drawWormSeg(6, wy - 4, 5, 3, false);             // lower tail coil
+    drawWormSeg(1, wy - 6, 5, 3, true);              // base belly ring
+    drawWormSeg(-1 + wig * 0.4, wy - 11, 6, 3, false); // lower torso segment
+    drawWormSeg(0, wy - 16, 6, 3, true);             // mid-chest clitellum band (classic earthworm ring!)
+    drawWormSeg(-1 - wig * 0.3, wy - 21, 5, 3, false); // upper worm neck
 
-    // Buff striped boxing worm torso + rounded shoulders
-    px(ctx, -11, wy - 27, 22, 19, C.ink);
-    px(ctx, -10, wy - 26, 20, 17, wormA);
-    px(ctx, -9, wy - 26, 18, 2, wormHi);
-    for (let sy2 = wy - 23; sy2 < wy - 10; sy2 += 4) {
-      px(ctx, -10, sy2, 20, 2, wormB);
-    }
-    // Angry V-eyebrows, determined eyes & confident smirk
-    px(ctx, -7, wy - 23, 5, 2, C.ink);
-    px(ctx, 1, wy - 23, 5, 2, C.ink);
-    px(ctx, -6, wy - 21, 3, 2, C.white);
-    px(ctx, -6, wy - 21, 1, 2, C.ink);
-    px(ctx, 2, wy - 21, 3, 2, C.white);
-    px(ctx, 2, wy - 21, 1, 2, C.ink);
-    px(ctx, -5, wy - 17, 8, 2, C.ink);
-    px(ctx, -4, wy - 17, 5, 1, C.white);
+    // 3. EXPRESSIVE EARTHWORM-JIM-STYLE ROUNDED WORM HEAD (arching slightly forward!)
+    const hx = -3;
+    const hy = wy - 27;
+    drawWormSeg(hx + 1, hy + 1, 5, 4, false); // rounded worm head dome!
+    drawWormSeg(hx - 1, hy - 3, 4, 2, false); // smooth worm crown tip
+    // Big expressive googly/cocky boxing eyes & V-eyebrows
+    px(ctx, hx - 4, hy - 2, 4, 4, C.ink);
+    px(ctx, hx - 3, hy - 1, 3, 3, C.white);
+    px(ctx, hx - 3, hy, 1, 2, C.ink);
+    px(ctx, hx + 1, hy - 2, 4, 4, C.ink);
+    px(ctx, hx + 2, hy - 1, 3, 3, C.white);
+    px(ctx, hx + 2, hy, 1, 2, C.ink);
+    // Angry slanted brows
+    px(ctx, hx - 4, hy - 3, 4, 1, C.ink);
+    px(ctx, hx + 1, hy - 3, 4, 1, C.ink);
+    // Confident worm smirk
+    px(ctx, hx - 4, hy + 3, 6, 2, C.ink);
+    px(ctx, hx - 3, hy + 3, 4, 1, C.white);
 
-    // Lead boxing arm — ALWAYS anchored directly at shoulder (-9, wy - 19)!
+    // 4. LEAD BOXING ARM — smoothly anchored directly to worm shoulder (-5, wy - 17)!
     if (st === "jab" || st === "attack") {
-      // Smooth sine-eased horizontal boxing jab (arm stays 100% attached!)
       const p = Math.min(1, stT / 0.55);
       const ext = Math.sin(p * Math.PI);
-      const fistX = -12 - ext * 13;
-      const fistY = wy - 18;
-      drawConnectedArm(-8, wy - 19, fistX, fistY);
+      const fistX = -11 - ext * 13;
+      const fistY = wy - 17;
+      drawConnectedArm(-5, wy - 17, fistX, fistY);
       if (ext > 0.55) {
-        // Crisp boxing punch impact lines right in front of glove
         px(ctx, Math.round(fistX) - 9, fistY - 3, 4, 1, "#fff6cc");
         px(ctx, Math.round(fistX) - 10, fistY, 5, 1, "#ff9b24");
         px(ctx, Math.round(fistX) - 9, fistY + 3, 4, 1, "#fff6cc");
       }
     } else if (st === "uppercut") {
-      // TRUE BOXING UPPERCUT: crouch low -> punch STEEPLY UPWARD in front with connected arm!
+      // TRUE BOXING UPPERCUT: crouch low -> punch steeply upward in front with connected worm arm!
       if (stT < 0.34) {
-        // Coiled low uppercut wind-up (fist tucked low at hip/waist, arm bent cleanly!)
-        const elbowX = -11;
-        const elbowY = wy - 13;
-        drawConnectedArm(-8, wy - 19, elbowX, elbowY);
-        drawConnectedArm(elbowX, elbowY, -13, wy - 10);
+        const elbowX = -9;
+        const elbowY = wy - 12;
+        drawConnectedArm(-5, wy - 17, elbowX, elbowY);
+        drawConnectedArm(elbowX, elbowY, -12, wy - 9);
       } else {
-        // Explosive upward boxing uppercut in front of Wiggle Worm!
         const upP = Math.min(1, (stT - 0.34) / 0.28);
-        const fistX = -14 - Math.sin(upP * Math.PI) * 3;
-        const fistY = wy - 12 - upP * 22; // punches HIGH upward in front!
-        const elbowX = -13;
-        const elbowY = Math.round((wy - 19 + fistY) * 0.5) + 3;
-        // Upper arm shoulder -> elbow -> forearm -> rising boxing glove (100% attached!)
-        const dx1 = elbowX - -8;
-        const dy1 = elbowY - (wy - 19);
+        const fistX = -12 - Math.sin(upP * Math.PI) * 3;
+        const fistY = wy - 11 - upP * 22;
+        const elbowX = -11;
+        const elbowY = Math.round((wy - 17 + fistY) * 0.5) + 3;
+        const dx1 = elbowX - -5;
+        const dy1 = elbowY - (wy - 17);
         for (let i = 0; i <= 4; i += 1) {
-          const ax = Math.round(-8 + (dx1 * i) / 4);
-          const ay = Math.round(wy - 19 + (dy1 * i) / 4);
-          px(ctx, ax - 3, ay - 3, 6, 6, C.ink);
-          px(ctx, ax - 2, ay - 2, 4, 4, i % 2 === 0 ? wormA : wormB);
+          const ax = Math.round(-5 + (dx1 * i) / 4);
+          const ay = Math.round(wy - 17 + (dy1 * i) / 4);
+          px(ctx, ax - 3, ay - 2, 6, 5, C.ink);
+          px(ctx, ax - 2, ay - 1, 4, 3, i % 2 === 0 ? wormMain : wormRing);
         }
         drawConnectedArm(elbowX, elbowY, fistX, fistY);
-        // Rising curved uppercut golden-cyan motion arc right in front!
         px(ctx, Math.round(fistX) - 6, Math.round(fistY) - 2, 3, 12, "#ffe28a");
         px(ctx, Math.round(fistX) - 8, Math.round(fistY) + 2, 2, 10, "#7ceeff");
         px(ctx, Math.round(fistX) - 5, Math.round(fistY) - 5, 4, 3, C.white);
       }
     } else {
-      // Boxing guard stance — smooth rhythmic bobbing with connected striped arm
       const guardBob = Math.round(Math.sin(time * 8) * 1.5);
-      drawConnectedArm(-8, wy - 19, -14, wy - 18 + guardBob);
+      drawConnectedArm(-5, wy - 17, -12, wy - 17 + guardBob);
     }
   });
 }
