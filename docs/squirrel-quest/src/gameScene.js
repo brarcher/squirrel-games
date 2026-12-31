@@ -629,10 +629,9 @@ export class GrasslandGameScene {
       }
     }
 
-    // 3. TNT Surfaces (5-second fuse -> 50 HP damage if nearby, then resets cleanly!)
+    // 3. TNT Surfaces (one-time 5-second fuse -> 50 HP blast on ground level; safe >= 1/2 jump upward or on platforms above!)
     const tntDelay = WORLD_CONFIG.tntDelay || 5.0;
     const tntDamage = WORLD_CONFIG.tntDamage || 50;
-    const tntRadius = WORLD_CONFIG.tntRadius || 34;
     for (const pad of this.stage.tntPads || []) {
       if (pad.state === "armed") {
         const onPad =
@@ -655,18 +654,19 @@ export class GrasslandGameScene {
           this._addPopup(pad.x + pad.w / 2, pad.y - 14, `TNT ${sec}...`, "#ffe28a");
         }
         if (pad.timer <= 0) {
-          pad.state = "cooldown";
-          pad.timer = 4.2;
+          // One-time detonation — never recharges once spent!
+          pad.state = "spent";
+          pad.timer = 0;
           this.shakeTimer = 0.45;
           if (typeof this.sfx.playExplosion === "function") this.sfx.playExplosion();
           const cx = pad.x + pad.w / 2;
-          const cy = pad.y;
-          this._addPopup(cx, cy - 20, "TNT BOOM!", "#ff6959");
-          if (
-            !this.finished &&
-            Math.hypot(h.x - cx, h.y - cy) <= tntRadius + pad.w * 0.45 &&
-            Math.abs(h.y - (pad.y + pad.h)) < 44
-          ) {
+          const floorY = pad.y + pad.h;
+          const heightAboveFloor = floorY - h.y;
+          this._addPopup(cx, pad.y - 20, "TNT BOOM!", "#ff6959");
+          // Safe if Pip is on a platform above, jumped ~1/2 jump upward (> 14px), or moved away horizontally!
+          const inHorizBlast = h.x >= pad.x - 16 && h.x <= pad.x + pad.w + 16;
+          const inVertBlast = heightAboveFloor <= 14 && heightAboveFloor >= -10;
+          if (!this.finished && inHorizBlast && inVertBlast) {
             // Flat 50 HP TNT blast damage!
             this.questState.hp = Math.max(0, this.questState.hp - tntDamage);
             h.invulnTimer = WORLD_CONFIG.invulnDuration;
@@ -682,12 +682,6 @@ export class GrasslandGameScene {
               }
             }
           }
-        }
-      } else if (pad.state === "cooldown") {
-        pad.timer -= dt;
-        if (pad.timer <= 0) {
-          pad.state = "armed";
-          pad.timer = 0;
         }
       }
     }
@@ -893,6 +887,7 @@ export class GrasslandGameScene {
     h.x = Math.max(12, Math.min(maxHeroX, h.x + h.vx * dt));
 
     for (const s of activeSolids) {
+      if (s.isElevator) continue;
       if (h.y > s.y + 2 && h.y - h.h < s.y + s.h - 2) {
         if (h.x + halfW > s.x && h.x - halfW < s.x + s.w) {
           if (prevX + halfW <= s.x + 2) {
@@ -956,11 +951,12 @@ export class GrasslandGameScene {
 
       for (const s of activeSolids) {
         if (h.x + halfW > s.x + 1 && h.x - halfW < s.x + s.w - 1) {
-          if (h.vy >= 0 && prevY <= s.y + 3 && h.y >= s.y) {
+          const snapTol = s.isElevator ? 8 : 3;
+          if (h.vy >= 0 && prevY <= s.y + snapTol && h.y >= s.y) {
             h.y = s.y;
             h.vy = 0;
             h.onGround = true;
-          } else if (h.vy < 0 && prevY - h.h >= s.y + s.h - 3 && h.y - h.h < s.y + s.h) {
+          } else if (!s.isElevator && h.vy < 0 && prevY - h.h >= s.y + s.h - 3 && h.y - h.h < s.y + s.h) {
             h.y = s.y + s.h + h.h;
             h.vy = 0;
           }
@@ -1419,7 +1415,7 @@ export class GrasslandGameScene {
     }
   }
 
-  /** Finds supporting surface Y under a ground enemy at x. */
+  /** Finds supporting surface Y under a ground enemy at x (including stopped elevators at that floor!). */
   _getSupportYForEnemy(x, currentY) {
     const hasGround = !this.stage.noSurfaceGround && !this._isOverFloorGap(x);
     let bestY = hasGround ? this.stage.groundY : currentY;
@@ -1442,6 +1438,15 @@ export class GrasslandGameScene {
         }
       }
     }
+    for (const el of this.stage.elevators || []) {
+      const stopped = el.state === "idle_bottom" || el.state === "paused_top";
+      if (stopped && x >= el.x && x <= el.x + el.w && Math.abs(el.y - currentY) <= 16) {
+        if (!found || el.y < bestY) {
+          bestY = el.y;
+          found = true;
+        }
+      }
+    }
     return bestY;
   }
 
@@ -1457,6 +1462,31 @@ export class GrasslandGameScene {
         }
       }
       return false;
+    }
+    if (this.stage.multiFloor && enemy && enemy.kind !== "flying" && enemy.kind !== "mine_floater") {
+      // Block walking through unbroken vertical breakable walls, closed doors, or solid vertical walls
+      const eyMid = enemy.y - Math.max(4, enemy.h * 0.5);
+      for (const bw of this.stage.breakableWalls || []) {
+        if (!bw.broken && x + enemy.w * 0.45 > bw.x && x - enemy.w * 0.45 < bw.x + bw.w && eyMid > bw.y && eyMid < bw.y + bw.h) {
+          return true;
+        }
+      }
+      // Allow walking cleanly across floors AND onto a stopped elevator at this floor; block empty shafts!
+      const onSolid = (this.stage.solids || []).some(
+        (s) =>
+          (s.style === "mine_rock" || s.style === "mine_boss") &&
+          x >= s.x + 1 &&
+          x <= s.x + s.w - 1 &&
+          Math.abs(s.y - enemy.y) <= 16,
+      );
+      const onStoppedElevator = (this.stage.elevators || []).some(
+        (el) =>
+          (el.state === "idle_bottom" || el.state === "paused_top") &&
+          x >= el.x &&
+          x <= el.x + el.w &&
+          Math.abs(el.y - enemy.y) <= 16,
+      );
+      if (!onSolid && !onStoppedElevator) return true;
     }
     if (
       this._isOverFloorGap(x) ||

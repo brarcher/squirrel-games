@@ -4696,8 +4696,8 @@ export function drawTntPad(ctx, pad, sx, sy, time, blooms) {
   const w = Math.round(pad.w);
   const h = Math.round(pad.h || 6);
 
-  if (pad.state === "cooldown") {
-    // Scorched crater resetting after blast
+  if (pad.state === "spent" || pad.state === "cooldown") {
+    // One-time TNT already detonated -> scorched dark crater!
     px(ctx, x, y + 2, w, h - 2, "#1c171a");
     px(ctx, x + 2, y + 3, w - 4, 1, "#4a3330");
     return;

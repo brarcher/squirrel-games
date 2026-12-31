@@ -2634,13 +2634,13 @@ export function generateMineStage(seed = 1) {
     trapRespawnY: F2_Y,
   });
 
-  // Breakable Floor Block hiding the Ladder down to Floor 1 Mid!
+  // Vertical sword-breakable wall guarding the ladder shaft down to Floor 1 Mid!
   breakableWalls.push({
     id: "mine_wall_f2_ladder",
-    x: 594,
-    y: F2_Y,
-    w: 32,
-    h: 14,
+    x: 576,
+    y: F2_UP_Y + 12,
+    w: 16,
+    h: F2_Y - (F2_UP_Y + 12),
     hp: 2,
     maxHp: 2,
     kind: "mineable",
@@ -2649,23 +2649,23 @@ export function generateMineStage(seed = 1) {
   });
   ladders.push({ id: `mlad_f2_f1`, x: 604, topY: F2_Y, bottomY: F1_Y, w: 12 });
 
-  // Procedural F2 Lower enemies
+  // Procedural F2 Lower enemies (free to walk onto stopped elevators!)
   const f2LowerPool = ["mine_blob", "mine_parasite", "infected_miner", "infected_beetle"];
   enemies.push(
-    spawnEnemy(pick(rng, ["mine_blob", "mine_parasite"]), 234 + randInt(rng, -12, 12), F2_Y, {
+    spawnEnemy(pick(rng, ["mine_blob", "mine_parasite"]), 224 + randInt(rng, -12, 12), F2_Y, {
       uid: nextUid(),
-      arenaMinX: 170,
+      arenaMinX: 114,
       arenaMaxX: 280,
     }),
-    spawnEnemy(pick(rng, f2LowerPool), 400 + randInt(rng, -14, 14), F2_Y, {
+    spawnEnemy(pick(rng, f2LowerPool), 430 + randInt(rng, -12, 12), F2_Y, {
       uid: nextUid(),
       arenaMinX: 358,
-      arenaMaxX: 446,
+      arenaMaxX: 568,
     }),
-    spawnEnemy(pick(rng, ["hunk_o_coal", "infected_miner"]), 552 + randInt(rng, -10, 10), F2_Y, {
+    spawnEnemy(pick(rng, ["hunk_o_coal", "infected_miner"]), 536 + randInt(rng, -8, 8), F2_Y, {
       uid: nextUid(),
-      arenaMinX: 522,
-      arenaMaxX: 588,
+      arenaMinX: 460,
+      arenaMaxX: 568,
     }),
   );
 
@@ -2875,7 +2875,7 @@ export function generateMineStage(seed = 1) {
     spawnEnemy(pick(rng, ["mine_blob", "infected_beetle"]), 1072, F1_Y, {
       uid: nextUid(),
       arenaMinX: 1046,
-      arenaMaxX: 1126,
+      arenaMaxX: 1200,
     }),
     spawnEnemy(pick(rng, ["spore_floater", "crystal_bat"]), 1218, F1_Y - 36, {
       uid: nextUid(),

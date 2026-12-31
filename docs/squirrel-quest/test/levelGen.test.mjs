@@ -923,10 +923,14 @@ test("Stage 5 Mine mechanics: C4 pickup & auto-plant blast, sword-breakable wall
   assert.equal(c4Wall.broken, true);
   assert.equal(exploded, 1);
 
-  // 3. Sword slashes shatter breakable Mineable Wall!
+  // 3. All breakable walls are vertical (no unbreakable horizontal floor blockers!) & sword slashes smash them!
+  for (const bw of stage.breakableWalls) {
+    assert.ok(bw.h > bw.w, `Expected vertical breakable wall (${bw.id}: ${bw.w}x${bw.h})`);
+  }
   const mineWall = stage.breakableWalls.find((bw) => bw.id === "mine_wall_f2_ladder");
-  sceneStub.hero.x = mineWall.x + 8;
-  sceneStub.hero.y = mineWall.y;
+  sceneStub.hero.x = mineWall.x - 6;
+  sceneStub.hero.y = mineWall.y + mineWall.h;
+  sceneStub.hero.facing = 1;
   for (let i = 0; i < mineWall.maxHp; i += 1) {
     sceneStub.hero.swordHitIds.clear();
     GrasslandGameScene.prototype._checkHeroSwordHits.call(sceneStub);
@@ -934,7 +938,26 @@ test("Stage 5 Mine mechanics: C4 pickup & auto-plant blast, sword-breakable wall
   assert.equal(mineWall.broken, true);
   assert.equal(brokenWallSfx, 1);
 
-  // 4. Elevator activates when Pip steps on it, rises to yTop, pauses, and lowers automatically!
+  // 4. Baddies can walk cleanly onto a stopped elevator platform (and stop if it's away!)
+  const trapElev = stage.elevators.find((e) => e.trap);
+  const f2Mob = { x: trapElev.x - 4, y: trapElev.yBottom + 6, w: 16, h: 16, kind: "mine_miner", arenaMinX: 358, arenaMaxX: 568 };
+  assert.equal(
+    GrasslandGameScene.prototype._isBlockedForNormalMob.call(
+      { stage, _isOverFloorGap: () => false, _isOverWater: () => false, _isOverLava: () => false },
+      trapElev.x + 12,
+      f2Mob,
+    ),
+    false,
+    "Expected baddie to walk freely onto stopped elevator",
+  );
+  const elevSupportY = GrasslandGameScene.prototype._getSupportYForEnemy.call(
+    { stage, _isOverFloorGap: () => false },
+    trapElev.x + 12,
+    f2Mob.y,
+  );
+  assert.equal(elevSupportY, trapElev.y);
+
+  // 5. Elevator activates when Pip steps on it, rises to yTop, pauses, and lowers automatically!
   const elev = stage.elevators[0];
   sceneStub.hero.x = elev.x + 12;
   sceneStub.hero.y = elev.y;
@@ -948,7 +971,7 @@ test("Stage 5 Mine mechanics: C4 pickup & auto-plant blast, sword-breakable wall
   GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 2.0);
   assert.equal(elev.state, "lowering");
 
-  // 5. TNT Surface counts down 5 seconds and deals 50 HP when Pip stays nearby!
+  // 6. TNT Surface counts down 5 seconds, deals 50 HP on ground level, and NEVER recharges (one-time use)!
   const tnt = stage.tntPads[0];
   sceneStub.hero.x = tnt.x + 20;
   sceneStub.hero.y = tnt.y + tnt.h;
@@ -956,9 +979,25 @@ test("Stage 5 Mine mechanics: C4 pickup & auto-plant blast, sword-breakable wall
   assert.equal(tnt.state, "counting");
   GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 5.1);
   assert.equal(qs.hp, 30, "Expected flat 50 HP TNT explosion damage (80 -> 30)");
+  assert.equal(tnt.state, "spent");
   assert.equal(exploded, 2);
+  // Waiting long after detonation must keep TNT permanently spent (never re-arms!)
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 10.0);
+  assert.equal(tnt.state, "spent");
 
-  // 6. Unstable Earth crumbles & falls away in 2 seconds once Pip walks onto it!
+  // 7. Jumping ~1/2 jump upward (or standing on a platform above TNT) takes ZERO blast damage!
+  const tnt2 = stage.tntPads[1];
+  sceneStub.hero.x = tnt2.x + 20;
+  sceneStub.hero.y = tnt2.y + tnt2.h;
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 0.1);
+  assert.equal(tnt2.state, "counting");
+  // Pip jumps ~1/2 jump up (16px above floor) before detonation!
+  sceneStub.hero.y = tnt2.y + tnt2.h - 16;
+  GrasslandGameScene.prototype._updateMineMechanics.call(sceneStub, 5.1);
+  assert.equal(tnt2.state, "spent");
+  assert.equal(qs.hp, 30, "Jumping ~1/2 jump upward above TNT should take zero blast damage");
+
+  // 8. Unstable Earth crumbles & falls away in 2 seconds once Pip walks onto it!
   const uf = stage.unstableFloors[0];
   sceneStub.hero.x = uf.x + 8;
   sceneStub.hero.y = uf.y;
