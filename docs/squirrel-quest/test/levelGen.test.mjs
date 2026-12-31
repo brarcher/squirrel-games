@@ -949,24 +949,39 @@ test("Stage 5 Mine mechanics: C4 pickup & auto-plant blast, sword-breakable wall
   assert.equal(mineWall.broken, true);
   assert.equal(brokenWallSfx, 1);
 
-  // 4. Baddies can walk cleanly onto a stopped elevator platform (and stop if it's away!)
+  // 4. Baddies can walk cleanly across shaft seams onto BOTH bottom-stopped AND top-stopped elevators!
   const trapElev = stage.elevators.find((e) => e.trap);
   const f2Mob = { x: trapElev.x - 4, y: trapElev.yBottom + 6, w: 16, h: 16, kind: "mine_miner", arenaMinX: 358, arenaMaxX: 568 };
-  assert.equal(
-    GrasslandGameScene.prototype._isBlockedForNormalMob.call(
-      { stage, _isOverFloorGap: () => false, _isOverWater: () => false, _isOverLava: () => false },
-      trapElev.x + 12,
-      f2Mob,
-    ),
-    false,
-    "Expected baddie to walk freely onto stopped elevator",
-  );
+  const mobChecker = { stage, _isOverFloorGap: () => false, _isOverWater: () => false, _isOverLava: () => false };
+  for (const probeX of [trapElev.x - 2, trapElev.x, trapElev.x + 12, trapElev.x + trapElev.w + 2]) {
+    assert.equal(
+      GrasslandGameScene.prototype._isBlockedForNormalMob.call(mobChecker, probeX, f2Mob),
+      false,
+      `Expected baddie to walk freely across bottom-stopped elevator at x=${probeX}`,
+    );
+  }
   const elevSupportY = GrasslandGameScene.prototype._getSupportYForEnemy.call(
     { stage, _isOverFloorGap: () => false },
     trapElev.x + 12,
     f2Mob.y,
   );
   assert.equal(elevSupportY, trapElev.y);
+
+  // Also test top-stopped Elevator #1 on Floor 2 (exact seam x=166..164 between floor slab and elevator!)
+  const elev1 = stage.elevators[0];
+  elev1.y = elev1.yTop;
+  elev1.state = "paused_top";
+  const blobTop = { x: 170, y: elev1.yTop, w: 16, h: 12, kind: "ground", arenaMinX: 114, arenaMaxX: 356 };
+  for (const probeX of [167, 166, 165, 164, 150, 134, 133, 132]) {
+    assert.equal(
+      GrasslandGameScene.prototype._isBlockedForNormalMob.call(mobChecker, probeX, blobTop),
+      false,
+      `Expected baddie to cross top-stopped elevator seam at x=${probeX}`,
+    );
+  }
+  // Reset elev1 to bottom for step 5
+  elev1.y = elev1.yBottom;
+  elev1.state = "idle_bottom";
 
   // 5. Elevator activates when Pip steps on it, rises to yTop, pauses, and lowers automatically!
   const elev = stage.elevators[0];

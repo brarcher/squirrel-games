@@ -1465,7 +1465,7 @@ export class GrasslandGameScene {
     }
     for (const el of this.stage.elevators || []) {
       const stopped = el.state === "idle_bottom" || el.state === "paused_top";
-      if (stopped && x >= el.x && x <= el.x + el.w && Math.abs(el.y - currentY) <= 16) {
+      if (stopped && x >= el.x - 6 && x <= el.x + el.w + 6 && Math.abs(el.y - currentY) <= 16) {
         if (!found || el.y < bestY) {
           bestY = el.y;
           found = true;
@@ -1496,19 +1496,19 @@ export class GrasslandGameScene {
           return true;
         }
       }
-      // Allow walking cleanly across floors AND onto a stopped elevator at this floor; block empty shafts!
+      // Allow walking cleanly across floors AND seamlessly onto/across any elevator stopped at the top OR bottom!
       const onSolid = (this.stage.solids || []).some(
         (s) =>
           (s.style === "mine_rock" || s.style === "mine_boss") &&
-          x >= s.x + 1 &&
-          x <= s.x + s.w - 1 &&
+          x >= s.x - 1 &&
+          x <= s.x + s.w + 1 &&
           Math.abs(s.y - enemy.y) <= 16,
       );
       const onStoppedElevator = (this.stage.elevators || []).some(
         (el) =>
           (el.state === "idle_bottom" || el.state === "paused_top") &&
-          x >= el.x &&
-          x <= el.x + el.w &&
+          x >= el.x - 6 &&
+          x <= el.x + el.w + 6 &&
           Math.abs(el.y - enemy.y) <= 16,
       );
       if (!onSolid && !onStoppedElevator) return true;
