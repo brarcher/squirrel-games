@@ -21,7 +21,11 @@ import {
   drawEnemySprite,
   drawFallingLavaRock,
   drawGhostBlock,
+  drawHangingIcicle,
   drawHeroSprite,
+  drawHotSpringPool,
+  drawHotWaterJet,
+  drawIceBlockWall,
   drawLadder,
   drawLavaZone,
   drawOneWayWall,
@@ -29,12 +33,15 @@ import {
   drawProjectile,
   drawSceneryProp,
   drawSecretRoomBackdrop,
+  drawSnowdrift,
   drawSolidBlock,
   drawSpikes,
   drawSpringShroom,
   drawStagePortal,
+  drawTallPineTree,
   drawTempleBackdrop,
   drawTempleDoor,
+  drawThinIceTile,
   drawTntPad,
   drawUnstableFloor,
   drawWallLantern,
@@ -227,6 +234,11 @@ export class GrasslandGameScene {
         list.push({ x: uf.x, y: uf.y, w: uf.w, h: uf.h || 12 });
       }
     }
+    for (const ti of this.stage.thinIceTiles || []) {
+      if (ti.state !== "fallen") {
+        list.push({ x: ti.x, y: ti.y, w: ti.w, h: ti.h || 6, isThinIce: true });
+      }
+    }
     for (const el of this.stage.elevators || []) {
       list.push({ x: el.x, y: el.y, w: el.w, h: el.h || 6, isElevator: true });
     }
@@ -246,7 +258,20 @@ export class GrasslandGameScene {
     let activeBoss = null;
     if (boss && boss.active && !boss.defeated && !boss.dying) {
       let bossTag = "BOSS";
-      if (boss.type === "squirrel_god") {
+      if (boss.type === "borealis_dragon") {
+        bossTag =
+          boss.state === "breath"
+            ? "AURORA BREATH!"
+            : boss.state === "swoop"
+              ? "GLACIER SWOOP!"
+              : boss.state === "barrage"
+                ? "ICICLE BARRAGE!"
+                : boss.state === "slam"
+                  ? "TAIL SLAM!"
+                  : boss.hp <= boss.maxHp * 0.45
+                    ? "BOREALIS FURY"
+                    : "FROST DRAGON";
+      } else if (boss.type === "squirrel_god") {
         bossTag =
           boss.state === "cleave"
             ? "SPORE CLEAVE!"
@@ -302,7 +327,16 @@ export class GrasslandGameScene {
       };
     } else if (activeMiniboss) {
       let miniTag = "MINIBOSS";
-      if (activeMiniboss.type === "wiggle_worm") {
+      if (activeMiniboss.type === "frosthorn_yeti") {
+        miniTag =
+          activeMiniboss.state === "stomp"
+            ? "ICICLE STOMP!"
+            : activeMiniboss.state === "roll"
+              ? "BOULDER ROLL!"
+              : activeMiniboss.state === "breath"
+                ? "FROST BREATH!"
+                : "MOUNTAIN YETI";
+      } else if (activeMiniboss.type === "wiggle_worm") {
         miniTag =
           activeMiniboss.state === "whirlwind"
             ? "WIGGLE WHIRLWIND!"
@@ -364,6 +398,7 @@ export class GrasslandGameScene {
 
     this._updateDoors(dt);
     this._updateMineMechanics(dt);
+    this._updateSnowyPeaksMechanics(dt);
     this._updateHero(dt);
     this._checkZoneTriggers();
     this._updateEnemies(dt);
@@ -372,7 +407,7 @@ export class GrasslandGameScene {
     this._updatePickupsAndChests();
     this._updatePopups(dt);
 
-    // Smooth 2D camera tracking (full 2D follow underwater & in 3-floor Mine; vertical pan on land!)
+    // Smooth 2D camera tracking (full 2D follow underwater, 3-floor Mine, & Snowy Peaks mountain slopes!)
     const targetCamX = Math.max(
       0,
       Math.min(this.stage.length - PW, this.hero.x - PW * 0.36),
@@ -380,8 +415,9 @@ export class GrasslandGameScene {
     let targetCamY = 0;
     const minCamY = this.stage.worldMinY ?? WORLD_CONFIG.worldMinY;
     const maxCamY = (this.stage.worldMaxY ?? WORLD_CONFIG.worldMaxY) - PH;
-    if (this.stage.underwater || this.stage.multiFloor) {
-      targetCamY = Math.max(minCamY, Math.min(maxCamY, this.hero.y - PH * 0.58));
+    if (this.stage.underwater || this.stage.multiFloor || this.stage.theme === "snowy_peaks") {
+      const yAnchor = this.stage.theme === "snowy_peaks" ? 0.68 : 0.58;
+      targetCamY = Math.max(minCamY, Math.min(maxCamY, this.hero.y - PH * yAnchor));
     } else if (this.hero.y > this.stage.groundY + 12) {
       // Smoothly pan down into the underground secret chamber!
       targetCamY = Math.min(maxCamY, this.hero.y - PH * 0.72);
@@ -756,6 +792,186 @@ export class GrasslandGameScene {
     }
   }
 
+  /**
+   * Stage 6 (The Snowy Peaks) interactive alpine mechanics:
+   * 1. Individual Thin Ice tiles (ONLY the specific tile Pip walks on cracks & falls; untouched tiles stay solid!)
+   * 2. Healing Hot-Spring Pool (+HP regeneration with sparkles when Pip enters the warm water!)
+   * 3. Tall Hot Water Jet (boosts Pip cleanly back up from the underground hot spring to level ground!)
+   * 4. Bouncy Snowdrifts
+   * 5. Wiggling / Falling Hanging Icicles (triggered by Pip underneath or Frosthorn Yeti stomp!)
+   */
+  _updateSnowyPeaksMechanics(dt) {
+    if (!this.stage || this.stage.theme !== "snowy_peaks") return;
+    const h = this.hero;
+    const qs = this.questState;
+    const halfW = (h.w || 10) / 2;
+
+    // Decay breakable glacier ice block hit flashes
+    for (const bw of this.stage.breakableWalls || []) {
+      if (bw.flashTimer > 0) bw.flashTimer = Math.max(0, bw.flashTimer - dt);
+    }
+
+    // 1. Individual Thin Ice tiles over the Hot-Spring Vault
+    const thinDelay = WORLD_CONFIG.thinIceDelay || 0.28;
+    for (const ti of this.stage.thinIceTiles || []) {
+      if (ti.state === "solid") {
+        const standingOn =
+          h.onGround &&
+          h.x + halfW > ti.x + 1 &&
+          h.x - halfW < ti.x + ti.w - 1 &&
+          Math.abs(h.y - ti.y) <= 4;
+        if (standingOn) {
+          ti.state = "cracking";
+          ti.timer = thinDelay;
+          if (typeof this.sfx.playIcicleCrack === "function") this.sfx.playIcicleCrack();
+        }
+      } else if (ti.state === "cracking") {
+        ti.timer -= dt;
+        if (ti.timer <= 0) {
+          ti.state = "fallen";
+          ti.fallOffset = 0;
+          if (typeof this.sfx.playIceShatter === "function") this.sfx.playIceShatter();
+        }
+      } else if (ti.state === "fallen") {
+        ti.fallOffset = (ti.fallOffset || 0) + 165 * dt;
+      }
+    }
+
+    // 2. Steaming Healing Hot-Spring Pool (+HP when Pip enters the warm water!)
+    let inHotSpring = false;
+    for (const pool of this.stage.hotSpringPools || []) {
+      if (
+        h.x + halfW > pool.x + 2 &&
+        h.x - halfW < pool.x + pool.w - 2 &&
+        h.y >= pool.y - 10 &&
+        h.y <= pool.y + 8
+      ) {
+        inHotSpring = true;
+        if (qs.hp < qs.maxHp) {
+          this.hotSpringHealAcc = (this.hotSpringHealAcc || 0) + (WORLD_CONFIG.hotSpringHealRate || 18) * dt;
+          if (!this.inHotSpringLast) {
+            if (typeof this.sfx.playPotion === "function") this.sfx.playPotion();
+            this._addPopup(h.x, h.y - 22, "WARM SPRING +HP!", "#7dff9b");
+          }
+          if (this.hotSpringHealAcc >= 1) {
+            const gain = Math.floor(this.hotSpringHealAcc);
+            this.hotSpringHealAcc -= gain;
+            const before = qs.hp;
+            qs.hp = Math.min(qs.maxHp, qs.hp + gain);
+            if (qs.hp > before && qs.hp === qs.maxHp) {
+              this._addPopup(h.x, h.y - 22, "FULL HP!", "#7dff9b");
+            }
+          }
+        }
+        break;
+      }
+    }
+    this.inHotSpringLast = inHotSpring;
+
+    // 3. Tall Hot Water Jet boosting Pip cleanly back up to level ground!
+    if (this.hotJetSfxCd > 0) this.hotJetSfxCd = Math.max(0, this.hotJetSfxCd - dt);
+    for (const jet of this.stage.hotWaterJets || []) {
+      const topY = jet.topY ?? jet.y - 72;
+      if (
+        h.x + halfW >= jet.x + 2 &&
+        h.x - halfW <= jet.x + (jet.w || 28) - 2 &&
+        h.y <= jet.y + 4 &&
+        h.y >= topY - 4
+      ) {
+        h.vy = Math.min(h.vy, WORLD_CONFIG.hotJetVelocity || -245);
+        h.onGround = false;
+        h.onLadder = false;
+        if ((this.hotJetSfxCd || 0) <= 0) {
+          this.hotJetSfxCd = 0.55;
+          if (typeof this.sfx.playSteamVent === "function") this.sfx.playSteamVent();
+          this._addPopup(jet.x + (jet.w || 28) / 2, jet.y - 22, "HOT JET!", "#8beeff");
+        }
+      }
+    }
+
+    // 4. Bouncy Fluffy Snowdrifts
+    for (const drift of this.stage.snowdrifts || []) {
+      if (drift.bounceTimer > 0) drift.bounceTimer = Math.max(0, drift.bounceTimer - dt);
+      if (
+        h.vy >= -10 &&
+        h.x + halfW >= drift.x &&
+        h.x - halfW <= drift.x + (drift.w || 22) &&
+        h.y >= drift.y - 10 &&
+        h.y <= drift.y + 3
+      ) {
+        h.vy = WORLD_CONFIG.snowdriftVelocity || -215;
+        h.onGround = false;
+        drift.bounceTimer = 0.3;
+        this.sfx.playSpring();
+        this._addPopup(drift.x + (drift.w || 22) / 2, drift.y - 18, "BOING!", "#e0fbff");
+      }
+    }
+
+    // 5. Wiggling & Falling Hanging Icicles
+    const solids = this._getActiveSolids();
+    for (const ic of this.stage.icicles || []) {
+      if (ic.state === "hanging") {
+        if (Math.abs(h.x - ic.x) < 28 && h.y > ic.y && h.y - ic.y < 110) {
+          ic.state = "wiggling";
+          ic.timer = 0.45;
+          if (typeof this.sfx.playIcicleCrack === "function") this.sfx.playIcicleCrack();
+        }
+      } else if (ic.state === "wiggling") {
+        ic.timer -= dt;
+        if (ic.timer <= 0) {
+          ic.state = "falling";
+          ic.vy = 24;
+        }
+      } else if (ic.state === "falling") {
+        ic.vy += 320 * dt;
+        ic.y += ic.vy * dt;
+        // Check Hero hit
+        if (
+          Math.abs(ic.x - h.x) < halfW + 4 &&
+          ic.y + 10 >= h.y - h.h &&
+          ic.y <= h.y
+        ) {
+          this._damageHero(WORLD_CONFIG.icicleDamage || 10, h.x < ic.x ? -1 : 1);
+          ic.state = "shattered";
+          ic.respawnTimer = ic.tunnelIcicle ? 4.2 : 0;
+          if (typeof this.sfx.playIceShatter === "function") this.sfx.playIceShatter();
+          continue;
+        }
+        // Check Enemy hit (kids can bait icicles onto baddies below!)
+        for (const e of this.stage.enemies) {
+          if (!e.active || e.defeated || e.dying || e.isMiniboss || e.isBoss) continue;
+          if (
+            Math.abs(ic.x - e.x) < e.w / 2 + 4 &&
+            ic.y + 10 >= e.y - e.h &&
+            ic.y <= e.y
+          ) {
+            this._damageEnemy(e, 18, 0);
+            ic.state = "shattered";
+            if (typeof this.sfx.playIceShatter === "function") this.sfx.playIceShatter();
+            break;
+          }
+        }
+        if (ic.state === "shattered") continue;
+        // Hit solid floor
+        const hitFloor = solids.some(
+          (s) => ic.x >= s.x && ic.x <= s.x + s.w && ic.y + 10 >= s.y && ic.y <= s.y + s.h,
+        );
+        if (hitFloor || ic.y > (this.stage.worldMaxY ?? 295)) {
+          ic.state = "shattered";
+          ic.respawnTimer = ic.tunnelIcicle ? 4.2 : 0;
+          if (typeof this.sfx.playIceShatter === "function") this.sfx.playIceShatter();
+        }
+      } else if (ic.state === "shattered" && ic.tunnelIcicle) {
+        ic.respawnTimer = Math.max(0, (ic.respawnTimer || 0) - dt);
+        if (ic.respawnTimer <= 0) {
+          ic.state = "hanging";
+          ic.y = ic.homeY;
+          ic.vy = 0;
+        }
+      }
+    }
+  }
+
   _updateHero(dt) {
     const h = this.hero;
     const qs = this.questState;
@@ -773,12 +989,43 @@ export class GrasslandGameScene {
       h.knockbackVx = 0;
     }
 
-    // Horizontal movement (blends knockback impulse cleanly!)
+    // Horizontal movement (with gentle slippery glacier ice glide & alpine blizzard breeze!)
     const moveDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
     const baseSpeed = isOcean ? WORLD_CONFIG.swimSpeed : WORLD_CONFIG.heroSpeed;
     const speed = baseSpeed * (qs.speedMul || 1);
     const slowForPotion = h.action === "potion" ? 0.35 : 1;
-    h.vx = h.knockbackTimer > 0 ? h.knockbackVx : moveDir * speed * slowForPotion;
+    const onIce =
+      h.onGround &&
+      (this.stage.icePatches || []).some(
+        (ip) => h.x >= ip.x - 2 && h.x <= ip.x + ip.w + 2 && Math.abs(h.y - ip.y) <= 4,
+      );
+    h.onIce = onIce;
+
+    if (h.knockbackTimer > 0) {
+      h.vx = h.knockbackVx;
+    } else if (onIce) {
+      const targetVx = moveDir * speed * 1.12 * slowForPotion;
+      const rate = moveDir !== 0 ? (WORLD_CONFIG.iceAccel || 185) : (WORLD_CONFIG.iceFriction || 75);
+      const diff = targetVx - (h.vx || 0);
+      const step = Math.sign(diff) * Math.min(Math.abs(diff), rate * dt);
+      h.vx = (h.vx || 0) + step;
+      if (moveDir === 0 && Math.abs(h.vx) > 22 && (this.iceSlideSfxCd || 0) <= 0) {
+        this.iceSlideSfxCd = 0.65;
+        if (typeof this.sfx.playIceSlide === "function") this.sfx.playIceSlide();
+      }
+    } else {
+      h.vx = moveDir * speed * slowForPotion;
+    }
+    if (this.iceSlideSfxCd > 0) this.iceSlideSfxCd = Math.max(0, this.iceSlideSfxCd - dt);
+
+    // Gentle alpine tailwind breeze during Blizzard Summit Ascent (helps clear icy jumps!)
+    if (this.stage.blizzardZones && this.stage.blizzardZones.length > 0 && h.knockbackTimer <= 0) {
+      const bz = this.stage.blizzardZones.find((z) => h.x >= z.x && h.x <= z.x + z.w);
+      if (bz && (!h.onGround || moveDir !== 0)) {
+        h.vx += (WORLD_CONFIG.blizzardWindSpeed || 16) * bz.intensity * (h.onGround ? 0.45 : 0.9);
+      }
+    }
+
     if (moveDir !== 0 && h.action !== "attack" && h.knockbackTimer <= 0) {
       h.facing = moveDir;
     }
@@ -1025,12 +1272,15 @@ export class GrasslandGameScene {
       }
     }
 
-    // Record last safe land touched (for Forest Water & Volcano Lava teleport recovery!)
+    // Record last safe land touched (for Forest Water, Volcano Lava & Alpine Ravine recovery!)
     if (h.onGround && !this._isOverWater(h.x) && !this._isOverLava(h.x)) {
       const overGhost = (this.stage.ghostBlocks || []).some(
         (gb) => h.x >= gb.x && h.x <= gb.x + gb.w,
       );
-      if (!overGhost) {
+      const overThinIce = (this.stage.thinIceTiles || []).some(
+        (ti) => h.x >= ti.x && h.x <= ti.x + ti.w && Math.abs(h.y - ti.y) <= 4,
+      );
+      if (!overGhost && !overThinIce) {
         h.lastSafeX = h.x;
         h.lastSafeY = h.y;
       }
@@ -1254,20 +1504,32 @@ export class GrasslandGameScene {
     const wallX2 = Math.max(hitX2, h.x + 10);
     const wallY2 = h.y + 10;
     for (const bw of this.stage.breakableWalls || []) {
-      if (bw.broken || bw.kind !== "mineable" || h.swordHitIds.has(bw.id)) continue;
+      const isSwordBreakable = bw.kind === "mineable" || bw.style === "ice_block";
+      if (bw.broken || !isSwordBreakable || h.swordHitIds.has(bw.id)) continue;
       if (wallX1 <= bw.x + bw.w && wallX2 >= bw.x && hitY1 <= bw.y + bw.h && wallY2 >= bw.y) {
         h.swordHitIds.add(bw.id);
         bw.hp = Math.max(0, (bw.hp || 1) - 1);
         bw.hurtTimer = 0.18;
+        bw.flashTimer = 0.16;
         if (bw.hp <= 0) {
           bw.broken = true;
           this.shakeTimer = 0.2;
-          if (typeof this.sfx.playWallBreak === "function") this.sfx.playWallBreak();
-          else this.sfx.playHit();
-          this._addPopup(bw.x + bw.w / 2, bw.y + 6, "SMASH!", "#ffbe4d");
+          if (bw.style === "ice_block" && typeof this.sfx.playIceShatter === "function") {
+            this.sfx.playIceShatter();
+            this._addPopup(bw.x + bw.w / 2, bw.y + 6, "SHATTER!", "#8beeff");
+          } else {
+            if (typeof this.sfx.playWallBreak === "function") this.sfx.playWallBreak();
+            else this.sfx.playHit();
+            this._addPopup(bw.x + bw.w / 2, bw.y + 6, "SMASH!", "#ffbe4d");
+          }
         } else {
-          this.sfx.playHit();
-          this._addPopup(bw.x + bw.w / 2, bw.y + 6, "CRACK!", "#ffe28a");
+          if (bw.style === "ice_block" && typeof this.sfx.playIcicleCrack === "function") {
+            this.sfx.playIcicleCrack();
+            this._addPopup(bw.x + bw.w / 2, bw.y + 6, "CRACK!", "#e0fbff");
+          } else {
+            this.sfx.playHit();
+            this._addPopup(bw.x + bw.w / 2, bw.y + 6, "CRACK!", "#ffe28a");
+          }
         }
       }
     }
@@ -1384,7 +1646,8 @@ export class GrasslandGameScene {
         enemy.type === "sausage_assassin" ||
         enemy.type === "gulper" ||
         enemy.type === "big_rock" ||
-        enemy.type === "squirrel_god"
+        enemy.type === "squirrel_god" ||
+        enemy.type === "borealis_dragon"
       ) {
         enemy.persistDefeated = true;
       }
@@ -1395,7 +1658,8 @@ export class GrasslandGameScene {
       enemy.type === "king_acid_spitter" ||
       enemy.type === "zap_barnacle" ||
       enemy.type === "bigback_lava_worm" ||
-      enemy.type === "wiggle_worm"
+      enemy.type === "wiggle_worm" ||
+      enemy.type === "frosthorn_yeti"
     ) {
       enemy.state = "defeated";
       enemy.fallProgress = 0;
@@ -1409,11 +1673,13 @@ export class GrasslandGameScene {
         enemy.x,
         enemy.y - 30,
         `+${enemy.xp} XP!`,
-        enemy.type === "wiggle_worm" || enemy.type === "bigback_lava_worm"
-          ? "#ffca3a"
-          : enemy.type === "zap_barnacle"
-            ? "#7ceeff"
-            : "#86ff70",
+        enemy.type === "frosthorn_yeti"
+          ? "#8beeff"
+          : enemy.type === "wiggle_worm" || enemy.type === "bigback_lava_worm"
+            ? "#ffca3a"
+            : enemy.type === "zap_barnacle"
+              ? "#7ceeff"
+              : "#86ff70",
       );
     } else {
       this.sfx.playEnemyDefeat();
@@ -1461,7 +1727,9 @@ export class GrasslandGameScene {
         s.style === "lava_brick" ||
         s.style === "boss_obsidian" ||
         s.style === "mine_rock" ||
-        s.style === "mine_boss";
+        s.style === "mine_boss" ||
+        s.style === "snow_ground" ||
+        s.style === "snow_vault_floor";
       if (walkable && x >= s.x + 2 && x <= s.x + s.w - 2) {
         if (Math.abs(s.y - currentY) <= 16 && (!found || s.y < bestY)) {
           bestY = s.y;
@@ -1493,6 +1761,27 @@ export class GrasslandGameScene {
         }
       }
       return false;
+    }
+    if (this.stage.theme === "snowy_peaks" && enemy && enemy.kind !== "flying" && enemy.kind !== "snow_wisp") {
+      const eyMid = enemy.y - Math.max(4, enemy.h * 0.5);
+      for (const bw of this.stage.breakableWalls || []) {
+        if (!bw.broken && x + enemy.w * 0.45 > bw.x && x - enemy.w * 0.45 < bw.x + bw.w && eyMid > bw.y && eyMid < bw.y + bw.h) {
+          return true;
+        }
+      }
+      // Keep ground mobs on solid snow terraces and out of steep cliff drops or walls
+      const hitStepWall = (this.stage.solids || []).some(
+        (s) => x + enemy.w * 0.35 > s.x && x - enemy.w * 0.35 < s.x + s.w && eyMid > s.y + 4 && eyMid < s.y + s.h,
+      );
+      if (hitStepWall) return true;
+      const onSnow = (this.stage.solids || []).some(
+        (s) =>
+          (s.style === "snow_ground" || s.style === "snow_vault_floor") &&
+          x >= s.x + 2 &&
+          x <= s.x + s.w - 2 &&
+          Math.abs(s.y - enemy.y) <= 14,
+      );
+      if (!onSnow) return true;
     }
     if (this.stage.multiFloor && enemy && enemy.kind !== "flying" && enemy.kind !== "mine_floater") {
       // Block walking through unbroken vertical breakable walls, closed doors, or solid vertical walls
@@ -1606,7 +1895,9 @@ export class GrasslandGameScene {
       }
 
       if (e.isMiniboss) {
-        if (e.type === "wiggle_worm") {
+        if (e.type === "frosthorn_yeti") {
+          this._updateFrosthornYeti(e, dt, distToHero, absDist, e.homeY);
+        } else if (e.type === "wiggle_worm") {
           this._updateWiggleWorm(e, dt, distToHero, absDist, e.homeY);
         } else if (e.type === "bigback_lava_worm") {
           this._updateBigbackLavaWorm(e, dt, distToHero, absDist, e.homeY);
@@ -1618,7 +1909,9 @@ export class GrasslandGameScene {
           this._updateLostRobot(e, dt, distToHero, absDist, groundY);
         }
       } else if (e.isBoss) {
-        if (e.type === "squirrel_god") {
+        if (e.type === "borealis_dragon") {
+          this._updateBorealisDragon(e, dt, distToHero, absDist, e.homeY);
+        } else if (e.type === "squirrel_god") {
           this._updateSquirrelGod(e, dt, distToHero, absDist, e.homeY);
         } else if (e.type === "big_rock") {
           this._updateBigRock(e, dt, distToHero, absDist, e.homeY);
@@ -1629,6 +1922,145 @@ export class GrasslandGameScene {
         } else {
           this._updateGrasslandBoss(e, dt, distToHero, absDist, e.homeY);
         }
+      } else if (e.kind === "frost_slime") {
+        e.stateTimer += dt;
+        const close = absDist < 42 && Math.abs(h.y - e.y) < 28;
+        e.state = close && Math.sin(this.time * 4) > 0 ? "spike" : "hop";
+        if (!e.patrolDir) e.patrolDir = -1;
+        const nx = e.x + e.patrolDir * e.speed * (e.state === "spike" ? 0.5 : 1) * dt;
+        if (Math.abs(nx - e.homeX) > (e.patrolRange || 26) || this._isBlockedForNormalMob(nx, e)) {
+          e.patrolDir *= -1;
+        } else {
+          e.x = nx;
+        }
+        e.facing = e.patrolDir;
+        e.y = this._getSupportYForEnemy(e.x, e.y);
+      } else if (e.kind === "snow_roller" || e.kind === "snow_brawler") {
+        e.stateTimer += dt;
+        e.attackCooldown -= dt;
+        if (absDist < 120 && Math.abs(h.y - e.y) < 42 && e.attackCooldown <= 0) {
+          e.facing = distToHero < 0 ? -1 : 1;
+          e.state = e.kind === "snow_roller" ? "toss" : "throw";
+          e.stateTimer = 0;
+          e.attackCooldown = e.kind === "snow_roller" ? 2.3 : 2.1;
+          this.projectiles.push({
+            fromHero: false,
+            kind: "snowball",
+            x: e.x + e.facing * 8,
+            y: e.y - 12,
+            vx: e.facing * (e.kind === "snow_roller" ? 86 : 94),
+            vy: -68,
+            gravity: 165,
+            damage: e.attack - 2,
+            life: 2.0,
+          });
+        } else if (e.stateTimer > 0.35) {
+          e.state = "patrol";
+          if (!e.patrolDir) e.patrolDir = -1;
+          const nx = e.x + e.patrolDir * e.speed * dt;
+          if (Math.abs(nx - e.homeX) > (e.patrolRange || 26) || this._isBlockedForNormalMob(nx, e)) {
+            e.patrolDir *= -1;
+          } else {
+            e.x = nx;
+          }
+          e.facing = e.patrolDir;
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
+      } else if (e.kind === "slide_penguin") {
+        e.stateTimer += dt;
+        const onSameLevel = Math.abs(h.y - e.y) < 26;
+        if (e.state !== "slide" && absDist < 95 && onSameLevel && e.stateTimer >= 0.9) {
+          e.state = "slide";
+          e.stateTimer = 0;
+          e.facing = distToHero < 0 ? -1 : 1;
+          if (typeof this.sfx.playIceSlide === "function") this.sfx.playIceSlide();
+        }
+        if (e.state === "slide") {
+          const nx = e.x + e.facing * e.speed * 2.35 * dt;
+          if (
+            Math.abs(nx - e.homeX) > (e.patrolRange || 28) + 32 ||
+            this._isBlockedForNormalMob(nx, e) ||
+            e.stateTimer >= 1.15
+          ) {
+            e.state = "waddle";
+            e.stateTimer = 0;
+          } else {
+            e.x = nx;
+          }
+        } else {
+          if (!e.patrolDir) e.patrolDir = -1;
+          const nx = e.x + e.patrolDir * e.speed * 0.75 * dt;
+          if (Math.abs(nx - e.homeX) > (e.patrolRange || 24) || this._isBlockedForNormalMob(nx, e)) {
+            e.patrolDir *= -1;
+          } else {
+            e.x = nx;
+          }
+          e.facing = e.patrolDir;
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
+      } else if (e.kind === "frost_wisp") {
+        e.stateTimer += dt;
+        e.facing = distToHero < 0 ? -1 : 1;
+        e.x = e.homeX + Math.sin(this.time * 1.5 + e.homeX * 0.1) * Math.min(28, e.patrolRange || 26);
+        e.y = e.homeY + Math.sin(this.time * 2.4 + e.homeX) * 7;
+        e.attackCooldown -= dt;
+        if (absDist < 130 && Math.abs(h.y - e.y) < 58 && e.attackCooldown <= 0) {
+          e.attackCooldown = 2.2;
+          e.state = "cast";
+          e.stateTimer = 0;
+          const dx = h.x - e.x;
+          const dy = h.y - 10 - (e.y - 8);
+          const len = Math.max(1, Math.hypot(dx, dy));
+          this.projectiles.push({
+            fromHero: false,
+            kind: "frost_bolt",
+            x: e.x + e.facing * 6,
+            y: e.y - 8,
+            vx: (dx / len) * 92,
+            vy: (dy / len) * 92,
+            damage: e.attack - 2,
+            life: 2.2,
+          });
+        } else if (e.stateTimer > 0.4) {
+          e.state = "float";
+        }
+      } else if (e.kind === "glacier_ram") {
+        e.stateTimer += dt;
+        if (e.state === "paw") {
+          e.facing = distToHero < 0 ? -1 : 1;
+          if (e.stateTimer >= 0.45) {
+            e.state = "charge";
+            e.stateTimer = 0;
+          }
+        } else if (e.state === "charge") {
+          const nx = e.x + e.facing * e.speed * 2.6 * dt;
+          if (
+            Math.abs(nx - e.homeX) > (e.patrolRange || 32) + 34 ||
+            this._isBlockedForNormalMob(nx, e) ||
+            e.stateTimer >= 0.95
+          ) {
+            e.state = "patrol";
+            e.stateTimer = 0;
+          } else {
+            e.x = nx;
+          }
+        } else {
+          if (absDist < 96 && Math.abs(h.y - e.y) < 28 && e.stateTimer >= 1.0) {
+            e.state = "paw";
+            e.stateTimer = 0;
+            e.facing = distToHero < 0 ? -1 : 1;
+          } else {
+            if (!e.patrolDir) e.patrolDir = -1;
+            const nx = e.x + e.patrolDir * e.speed * 0.75 * dt;
+            if (Math.abs(nx - e.homeX) > (e.patrolRange || 28) || this._isBlockedForNormalMob(nx, e)) {
+              e.patrolDir *= -1;
+            } else {
+              e.x = nx;
+            }
+            e.facing = e.patrolDir;
+          }
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
       } else if (e.kind === "mine_skitter" || e.kind === "mine_miner" || e.kind === "mine_beetle") {
         e.stateTimer += dt;
         const aggro = absDist < 68 && Math.abs(h.y - e.y) < 34;
@@ -2362,6 +2794,323 @@ export class GrasslandGameScene {
    * 4. Fungal Leap Slam (`leap_slam`): leaps high over Pip, plunges broadsword into the cavern floor,
    *    unleashing twin ground-skimming shockwaves + arcing infected spore bombs!
    */
+  /**
+   * Stage 6 Frozen Mountain Tunnel Miniboss — Frosthorn Yeti:
+   * Rotates cleanly through 3 signature moves:
+   * 1. Icicle Stomp: pounds the tunnel floor, shaking hanging tunnel icicles loose & firing twin ice waves!
+   * 2. Boulder Roll: bowls a giant ground-skimming snowball across the tunnel!
+   * 3. Frost Breath: unleashes a spread of sparkling frost bolts forward!
+   */
+  _updateFrosthornYeti(yeti, dt, distToHero, absDist, arenaFloorY) {
+    yeti.stateTimer += dt;
+    yeti.y = arenaFloorY;
+    const minX = yeti.arenaMinX ?? yeti.homeX - 72;
+    const maxX = yeti.arenaMaxX ?? yeti.homeX + 72;
+
+    if (
+      yeti.state !== "stalk" &&
+      yeti.state !== "stomp" &&
+      yeti.state !== "roll" &&
+      yeti.state !== "breath"
+    ) {
+      yeti.state = "stalk";
+      yeti.stateTimer = 0;
+    }
+
+    if (yeti.state === "stalk") {
+      yeti.facing = distToHero < 0 ? -1 : 1;
+      yeti.x = Math.max(minX, Math.min(maxX, yeti.x + yeti.facing * yeti.speed * dt));
+      if (yeti.stateTimer >= 1.15) {
+        const order = ["stomp", "roll", "breath"];
+        const idx = (yeti.cycleIdx || 0) % order.length;
+        yeti.cycleIdx = (idx + 1) % order.length;
+        yeti.state = order[idx];
+        yeti.stateTimer = 0;
+        yeti.moveFired = false;
+        if (yeti.state === "stomp") {
+          this._addPopup(yeti.x, yeti.y - 38, "ICICLE STOMP!", "#8beeff");
+        } else if (yeti.state === "roll") {
+          this._addPopup(yeti.x, yeti.y - 38, "BOULDER ROLL!", "#f7fcff");
+        } else {
+          this._addPopup(yeti.x, yeti.y - 38, "FROST BREATH!", "#6cf7c8");
+        }
+      }
+    } else if (yeti.state === "stomp") {
+      if (!yeti.moveFired && yeti.stateTimer >= 0.42) {
+        yeti.moveFired = true;
+        this.shakeTimer = 0.35;
+        if (typeof this.sfx.playYetiRoar === "function") this.sfx.playYetiRoar();
+        // Shake all hanging tunnel icicles loose!
+        for (const ic of this.stage.icicles || []) {
+          if (ic.tunnelIcicle && ic.state === "hanging") {
+            ic.state = "wiggling";
+            ic.timer = 0.38;
+          }
+        }
+        // Twin short ground ice waves
+        for (const dir of [-1, 1]) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "ice_wave",
+            groundSkim: true,
+            x: yeti.x + dir * 16,
+            y: arenaFloorY - 2,
+            vx: dir * 92,
+            vy: 0,
+            damage: yeti.attack - 2,
+            life: 1.6,
+          });
+        }
+      }
+      if (yeti.stateTimer >= 0.95) {
+        yeti.state = "stalk";
+        yeti.stateTimer = 0;
+      }
+    } else if (yeti.state === "roll") {
+      yeti.facing = distToHero < 0 ? -1 : 1;
+      if (!yeti.moveFired && yeti.stateTimer >= 0.38) {
+        yeti.moveFired = true;
+        if (typeof this.sfx.playIceSlide === "function") this.sfx.playIceSlide();
+        this.projectiles.push({
+          fromHero: false,
+          kind: "snowball",
+          large: true,
+          groundSkim: true,
+          x: yeti.x + yeti.facing * 16,
+          y: arenaFloorY - 6,
+          vx: yeti.facing * 114,
+          vy: 0,
+          damage: yeti.attack,
+          life: 2.2,
+        });
+      }
+      if (yeti.stateTimer >= 0.85) {
+        yeti.state = "stalk";
+        yeti.stateTimer = 0;
+      }
+    } else if (yeti.state === "breath") {
+      yeti.facing = distToHero < 0 ? -1 : 1;
+      if (!yeti.moveFired && yeti.stateTimer >= 0.35) {
+        yeti.moveFired = true;
+        if (typeof this.sfx.playSnowGust === "function") this.sfx.playSnowGust();
+        for (const angle of [-0.22, 0, 0.2]) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "frost_bolt",
+            x: yeti.x + yeti.facing * 14,
+            y: arenaFloorY - 18,
+            vx: yeti.facing * Math.cos(angle) * 98,
+            vy: Math.sin(angle) * 98,
+            damage: yeti.attack - 2,
+            life: 1.8,
+          });
+        }
+      }
+      if (yeti.stateTimer >= 0.92) {
+        yeti.state = "stalk";
+        yeti.stateTimer = 0;
+      }
+    }
+  }
+
+  /**
+   * Stage 6 Borealis Mountain Summit Boss — Borealis Frost Dragon:
+   * Strictly rotates through 4 distinct attacks (enrages below 45% HP in BOREALIS FURY):
+   * 1. Aurora Frost Breath: sweeping beam hitbox in front + piercing frost bolts!
+   * 2. Glacier Swoop: takes flight across the summit dropping crystalline icicle spears!
+   * 3. Icicle Barrage: hovers and summons 5 (7 enraged) icicle spears raining across the peak!
+   * 4. Crystal Tail Slam: slams articulated crystal tail into the peak, firing twin ground ice waves!
+   */
+  _updateBorealisDragon(boss, dt, distToHero, absDist, arenaFloorY) {
+    boss.stateTimer += dt;
+    const minX = boss.arenaMinX ?? boss.homeX - 110;
+    const maxX = boss.arenaMaxX ?? boss.homeX + 90;
+
+    if (!boss.enraged && boss.hp > 0 && boss.hp <= boss.maxHp * 0.45) {
+      boss.enraged = true;
+      this.shakeTimer = 0.38;
+      if (typeof this.sfx.playYetiRoar === "function") this.sfx.playYetiRoar();
+      this._addPopup(boss.x, boss.y - 44, "BOREALIS FURY!", "#6cf7c8");
+    }
+    const pace = boss.enraged ? 1.24 : 1.0;
+
+    if (
+      boss.state !== "stalk" &&
+      boss.state !== "breath" &&
+      boss.state !== "swoop" &&
+      boss.state !== "barrage" &&
+      boss.state !== "slam"
+    ) {
+      boss.state = "stalk";
+      boss.stateTimer = 0;
+    }
+
+    if (boss.state === "stalk") {
+      boss.y += (arenaFloorY - boss.y) * Math.min(1, dt * 8);
+      if (Math.abs(boss.y - arenaFloorY) < 1) boss.y = arenaFloorY;
+      boss.facing = distToHero < 0 ? -1 : 1;
+      boss.x = Math.max(minX, Math.min(maxX, boss.x + boss.facing * boss.speed * 0.78 * pace * dt));
+
+      const readyTime = absDist < 62 ? 0.7 / pace : 1.05 / pace;
+      if (boss.stateTimer >= readyTime) {
+        const order = ["breath", "swoop", "barrage", "slam"];
+        const idx = (boss.cycleIdx || 0) % order.length;
+        boss.cycleIdx = (idx + 1) % order.length;
+        const nextMove = order[idx];
+
+        boss.state = nextMove;
+        boss.stateTimer = 0;
+        boss.moveFired = false;
+        if (nextMove === "breath") {
+          boss.breathDir = boss.facing;
+          this._addPopup(boss.x, boss.y - 44, "AURORA BREATH!", "#6cf7c8");
+        } else if (nextMove === "swoop") {
+          boss.swoopDir = boss.facing;
+          boss.swoopDropTimer = 0.18;
+          this._addPopup(boss.x, boss.y - 44, "GLACIER SWOOP!", "#8beeff");
+        } else if (nextMove === "barrage") {
+          this._addPopup(boss.x, boss.y - 44, "ICICLE BARRAGE!", "#e0fbff");
+        } else {
+          this._addPopup(boss.x, boss.y - 44, "CRYSTAL TAIL SLAM!", "#b58cff");
+        }
+      }
+    } else if (boss.state === "breath") {
+      boss.y = arenaFloorY;
+      const dir = boss.breathDir || boss.facing;
+      boss.facing = dir;
+      if (boss.stateTimer >= 0.42) {
+        if (!boss.moveFired) {
+          boss.moveFired = true;
+          if (typeof this.sfx.playSnowGust === "function") this.sfx.playSnowGust();
+          // Also fire 2 fast aurora frost bolts extending past the beam!
+          for (const vy of [-14, 6]) {
+            this.projectiles.push({
+              fromHero: false,
+              kind: "frost_bolt",
+              x: boss.x + dir * 22,
+              y: boss.y - 22,
+              vx: dir * (boss.enraged ? 124 : 108),
+              vy,
+              damage: boss.attack - 2,
+              life: 2.0,
+            });
+          }
+        }
+        // Continuous active beam hitbox while Aurora Breath is drawn (46px forward)!
+        const h = this.hero;
+        const halfW = (h.w || 10) / 2;
+        const bx1 = dir > 0 ? boss.x + 12 : boss.x - 62;
+        const bx2 = dir > 0 ? boss.x + 62 : boss.x - 12;
+        const by1 = boss.y - 32;
+        const by2 = boss.y - 10;
+        if (h.x + halfW >= bx1 && h.x - halfW <= bx2 && h.y >= by1 && h.y - (h.h || 17) <= by2) {
+          this._damageHero(boss.attack, dir);
+        }
+      }
+      if (boss.stateTimer >= 1.05 / pace) {
+        boss.state = "stalk";
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "swoop") {
+      // Lift skyward and swoop rapidly across the Borealis Summit, dropping icicle spears!
+      const targetY = boss.stateTimer < 1.0 ? arenaFloorY - 34 : arenaFloorY;
+      boss.y += (targetY - boss.y) * Math.min(1, dt * 7);
+      if (boss.stateTimer >= 0.22 && boss.stateTimer <= 1.05) {
+        const dir = boss.swoopDir || boss.facing;
+        const nx = boss.x + dir * boss.speed * 2.9 * pace * dt;
+        if (nx <= minX) {
+          boss.x = minX;
+          boss.swoopDir = 1;
+          boss.facing = 1;
+        } else if (nx >= maxX) {
+          boss.x = maxX;
+          boss.swoopDir = -1;
+          boss.facing = -1;
+        } else {
+          boss.x = nx;
+          boss.facing = dir;
+        }
+        boss.swoopDropTimer = (boss.swoopDropTimer || 0) - dt;
+        if (boss.swoopDropTimer <= 0) {
+          boss.swoopDropTimer = boss.enraged ? 0.22 : 0.28;
+          if (typeof this.sfx.playIcicleCrack === "function") this.sfx.playIcicleCrack();
+          this.projectiles.push({
+            fromHero: false,
+            kind: "icicle_spear",
+            x: boss.x,
+            y: boss.y - 8,
+            vx: 0,
+            vy: 96,
+            gravity: 160,
+            damage: boss.attack - 2,
+            life: 1.8,
+          });
+        }
+      }
+      if (boss.stateTimer >= 1.32 / pace) {
+        boss.y = arenaFloorY;
+        boss.state = "stalk";
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "barrage") {
+      // Hover slightly and summon glowing icicle spears raining across the summit!
+      boss.y += (arenaFloorY - 12 - boss.y) * Math.min(1, dt * 7);
+      boss.facing = distToHero < 0 ? -1 : 1;
+      if (!boss.moveFired && boss.stateTimer >= 0.36) {
+        boss.moveFired = true;
+        if (typeof this.sfx.playIceShatter === "function") this.sfx.playIceShatter();
+        const count = boss.enraged ? 7 : 5;
+        const span = Math.max(80, maxX - minX);
+        for (let i = 0; i < count; i += 1) {
+          const sx = minX + 10 + (span * i) / Math.max(1, count - 1);
+          this.projectiles.push({
+            fromHero: false,
+            kind: "icicle_spear",
+            x: sx,
+            y: arenaFloorY - 74 - (i % 2) * 14,
+            vx: 0,
+            vy: 74,
+            gravity: 145,
+            damage: boss.attack - 1,
+            life: 2.2,
+          });
+        }
+      }
+      if (boss.stateTimer >= 0.98 / pace) {
+        boss.y = arenaFloorY;
+        boss.state = "stalk";
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "slam") {
+      boss.y = arenaFloorY;
+      boss.facing = distToHero < 0 ? -1 : 1;
+      if (!boss.moveFired && boss.stateTimer >= 0.38) {
+        boss.moveFired = true;
+        this.shakeTimer = 0.42;
+        if (typeof this.sfx.playYetiRoar === "function") this.sfx.playYetiRoar();
+        else if (typeof this.sfx.playBossSlam === "function") this.sfx.playBossSlam();
+        // Twin ground-skimming crystalline ice shockwaves racing left & right!
+        for (const dir of [-1, 1]) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "ice_wave",
+            groundSkim: true,
+            x: boss.x + dir * 18,
+            y: arenaFloorY - 2,
+            vx: dir * (boss.enraged ? 118 : 98),
+            vy: 0,
+            damage: boss.attack,
+            life: 2.4,
+          });
+        }
+      }
+      if (boss.stateTimer >= 0.92 / pace) {
+        boss.state = "stalk";
+        boss.stateTimer = 0;
+      }
+    }
+  }
+
   _updateSquirrelGod(boss, dt, distToHero, absDist, arenaFloorY) {
     boss.stateTimer += dt;
     if (boss.slamImpactTimer > 0) {
@@ -3159,12 +3908,54 @@ export class GrasslandGameScene {
     const isOcean = this.stage.theme === "ocean";
     const isVolcano = this.stage.theme === "volcano";
     const isMine = this.stage.theme === "mine";
+    const isSnow = this.stage.theme === "snowy_peaks";
 
     pctx.clearRect(0, 0, PW, PH);
 
-    // 1. Sky / Underwater / Volcano / Dark Mine Cavern Parallax Background
+    // 1. Sky / Underwater / Volcano / Dark Mine / Snowy Peaks Aurora Parallax Background
     const skyShift = Math.round(-camY * 0.25);
-    if (isMine) {
+    if (isSnow) {
+      // Crisp Arctic Twilight Sky bands
+      pctx.fillStyle = "#0c1b36";
+      pctx.fillRect(0, 0, PW, PH);
+      pctx.fillStyle = "#193a66";
+      pctx.fillRect(0, Math.max(0, 26 + Math.round(skyShift * 0.5)), PW, PH);
+      pctx.fillStyle = "#2c618f";
+      pctx.fillRect(0, Math.max(0, 62 + Math.round(skyShift * 0.5)), PW, PH);
+      pctx.fillStyle = "#5693bd";
+      pctx.fillRect(0, Math.max(0, 96 + Math.round(skyShift * 0.5)), PW, PH);
+
+      // Waving Northern Lights (Aurora Borealis!)
+      for (let rx = 0; rx < PW; rx += 6) {
+        const wave = Math.sin(rx * 0.05 + this.time * 1.4 - camX * 0.004) * 5;
+        pctx.fillStyle = "rgba(108, 247, 200, 0.22)";
+        pctx.fillRect(rx, Math.round(8 + wave), 6, 12);
+        pctx.fillStyle = "rgba(181, 140, 255, 0.16)";
+        pctx.fillRect(rx, Math.round(16 - wave * 0.7), 6, 8);
+      }
+
+      // Far parallax snow-capped mountain range
+      const peakStep = 64;
+      const peakOff = Math.floor(camX * 0.16);
+      for (let i = -1; i < Math.ceil(PW / peakStep) + 2; i += 1) {
+        const mx = i * peakStep - (peakOff % peakStep);
+        const peakTop = 26 + (((i * 11 + 100) % 3) * 11);
+        pctx.fillStyle = "#22466b";
+        pctx.beginPath();
+        pctx.moveTo(mx, PH);
+        pctx.lineTo(mx + 32, peakTop);
+        pctx.lineTo(mx + 64, PH);
+        pctx.closePath();
+        pctx.fill();
+        pctx.fillStyle = "#d9effa";
+        pctx.beginPath();
+        pctx.moveTo(mx + 22, peakTop + 16);
+        pctx.lineTo(mx + 32, peakTop);
+        pctx.lineTo(mx + 42, peakTop + 16);
+        pctx.closePath();
+        pctx.fill();
+      }
+    } else if (isMine) {
       // Deep dark subterranean cavern stone backdrop
       pctx.fillStyle = "#0e0d15";
       pctx.fillRect(0, 0, PW, PH);
@@ -3461,15 +4252,53 @@ export class GrasslandGameScene {
       }
     }
 
-    // 2. Temple / Wooden Arena / Lava Dome / Ocean Sanctuary interior backdrop
+    // 2. Temple / Wooden Arena / Lava Dome / Ocean Sanctuary / Frozen Mountain Tunnel backdrop
     if (this.stage.templeZone) {
       const tz = this.stage.templeZone;
-      if (tz.x + tz.w > camX - 20 && tz.x < camX + PW + 20) {
-        drawTempleBackdrop(pctx, tz, camX, camY, this.time, blooms);
+      if (tz.x + tz.w > camX - 48 && tz.x < camX + PW + 48) {
+        if (tz.style === "mountain_tunnel") {
+          // Towering snow-capped mountain mass carved open into a Frozen Tunnel!
+          const tx = tz.x - camX;
+          const floorSy = tz.floorY - camY;
+          const ceilSy = tz.ceilY - camY;
+          const peakSy = tz.peakY - camY;
+          pctx.fillStyle = "#2b4361";
+          pctx.beginPath();
+          pctx.moveTo(tx - 38, floorSy + 36);
+          pctx.lineTo(tx + 28, peakSy + 18);
+          pctx.lineTo(tx + tz.w * 0.5, peakSy);
+          pctx.lineTo(tx + tz.w - 24, peakSy + 22);
+          pctx.lineTo(tx + tz.w + 38, floorSy + 36);
+          pctx.closePath();
+          pctx.fill();
+          pctx.fillStyle = "#d9effa";
+          pctx.beginPath();
+          pctx.moveTo(tx + 54, peakSy + 36);
+          pctx.lineTo(tx + tz.w * 0.5, peakSy);
+          pctx.lineTo(tx + tz.w - 54, peakSy + 38);
+          pctx.closePath();
+          pctx.fill();
+          // Interior carved ice tunnel backdrop + subtle frost crystal veins
+          pctx.fillStyle = "#10233d";
+          pctx.fillRect(tx, ceilSy, tz.w, floorSy - ceilSy);
+          for (let gx = 28; gx < tz.w - 24; gx += 48) {
+            pctx.fillStyle = "rgba(139, 238, 255, 0.25)";
+            pctx.fillRect(tx + gx, ceilSy + 18, 12, 2);
+            pctx.fillStyle = "rgba(108, 247, 200, 0.2)";
+            pctx.fillRect(tx + gx + 14, ceilSy + 40, 16, 2);
+          }
+        } else {
+          drawTempleBackdrop(pctx, tz, camX, camY, this.time, blooms);
+        }
       }
     }
 
-    // 3. Background scenery props
+    // 3. Tall Background Alpine Pine Trees & Scenery Props
+    for (const pine of this.stage.pines || []) {
+      const sx = pine.x - camX;
+      if (sx < -32 || sx > PW + 32) continue;
+      drawTallPineTree(pctx, sx, pine.y - camY, pine.h || 58);
+    }
     for (const prop of this.stage.scenery) {
       const sx = prop.x - camX;
       if (sx < -24 || sx > PW + 24) continue;
@@ -3521,11 +4350,18 @@ export class GrasslandGameScene {
     if (this.stage.secretRoom) {
       const sr = this.stage.secretRoom;
       if (sr.x + sr.w > camX - 20 && sr.x < camX + PW + 20) {
-        drawSecretRoomBackdrop(pctx, sr, camX, camY, this.time, blooms);
+        if (sr.style === "hot_spring") {
+          pctx.fillStyle = "#112842";
+          pctx.fillRect(sr.x - camX, sr.y - camY, sr.w, sr.h + 10);
+          pctx.fillStyle = "rgba(86, 230, 216, 0.14)";
+          pctx.fillRect(sr.x - camX + 6, sr.y - camY + 6, sr.w - 12, sr.h - 10);
+        } else {
+          drawSecretRoomBackdrop(pctx, sr, camX, camY, this.time, blooms);
+        }
       }
     }
 
-    // 5. Solid blocks (hills, cliffs, coral cave walls, volcanic rock, Lava Bricks, Boss flagstones)
+    // 5. Solid blocks (hills, cliffs, coral cave walls, volcanic rock, Lava Bricks, Snow terrain)
     for (const b of this.stage.solids || []) {
       const sx = b.x - camX;
       const sy = b.y - camY;
@@ -3533,7 +4369,32 @@ export class GrasslandGameScene {
       drawSolidBlock(pctx, b, sx, sy);
     }
 
-    // 6. One-way walls, sliding Doors, shimmering Ghost Blocks, Breakable Walls, Unstable Earth, Elevators, TNT & Ladders
+    // 5b. Stage 6 Slippery Glacier Ice Overlays, Healing Hot-Spring Pools & Hot Water Jets!
+    for (const ip of this.stage.icePatches || []) {
+      const sx = Math.round(ip.x - camX);
+      const sy = Math.round(ip.y - camY);
+      if (sx + ip.w < -4 || sx > PW + 4 || sy < -8 || sy > PH + 8) continue;
+      pctx.fillStyle = "#47c4eb";
+      pctx.fillRect(sx, sy - 1, ip.w, 4);
+      pctx.fillStyle = "#8beeff";
+      pctx.fillRect(sx, sy - 1, ip.w, 2);
+      pctx.fillStyle = "#ffffff";
+      for (let gx = 5; gx < ip.w - 5; gx += 14) {
+        pctx.fillRect(sx + gx, sy - 1, 5, 1);
+      }
+    }
+    for (const pool of this.stage.hotSpringPools || []) {
+      const sx = pool.x - camX;
+      if (sx + pool.w < -8 || sx > PW + 8) continue;
+      drawHotSpringPool(pctx, pool, sx, pool.y - camY, this.time, blooms);
+    }
+    for (const jet of this.stage.hotWaterJets || []) {
+      const sx = jet.x - camX;
+      if (sx + (jet.w || 28) < -8 || sx > PW + 8) continue;
+      drawHotWaterJet(pctx, jet, sx, jet.y - camY, (jet.topY ?? jet.y - 72) - camY, this.time, blooms);
+    }
+
+    // 6. One-way walls, sliding Doors, Ghost Blocks, Breakable Walls/Ice, Unstable Earth, Thin Ice, Elevators, TNT & Ladders
     for (const wall of this.stage.oneWayWalls || []) {
       const sx = wall.x - camX;
       if (sx + wall.w < -4 || sx > PW + 4) continue;
@@ -3549,6 +4410,11 @@ export class GrasslandGameScene {
       if (sx + gb.w < -4 || sx > PW + 4) continue;
       drawGhostBlock(pctx, gb, sx, gb.y - camY, this.time, blooms);
     }
+    for (const ti of this.stage.thinIceTiles || []) {
+      const sx = ti.x - camX;
+      if (sx + ti.w < -8 || sx > PW + 8) continue;
+      drawThinIceTile(pctx, ti, sx, ti.y - camY, this.time);
+    }
     for (const lad of this.stage.ladders || []) {
       const sx = lad.x - camX;
       if (sx + (lad.w || 12) < -4 || sx > PW + 4) continue;
@@ -3559,7 +4425,11 @@ export class GrasslandGameScene {
       const sx = bw.x - camX;
       const sy = bw.y - camY;
       if (sx + bw.w < -24 || sx > PW + 24 || sy + bw.h < -12 || sy > PH + 12) continue;
-      drawBreakableWall(pctx, bw, sx, sy, this.time, blooms);
+      if (bw.style === "ice_block") {
+        drawIceBlockWall(pctx, bw, sx, sy, blooms);
+      } else {
+        drawBreakableWall(pctx, bw, sx, sy, this.time, blooms);
+      }
     }
     for (const uf of this.stage.unstableFloors || []) {
       const sx = uf.x - camX;
@@ -3578,14 +4448,41 @@ export class GrasslandGameScene {
       if (sx + pad.w < -8 || sx > PW + 8 || sy < -16 || sy > PH + 16) continue;
       drawTntPad(pctx, pad, sx, sy, this.time, blooms);
     }
+    for (const drift of this.stage.snowdrifts || []) {
+      const sx = drift.x - camX;
+      if (sx + (drift.w || 22) < -8 || sx > PW + 8) continue;
+      drawSnowdrift(pctx, drift, sx, drift.y - camY);
+    }
+    for (const ic of this.stage.icicles || []) {
+      const sx = ic.x - camX;
+      if (sx < -10 || sx > PW + 10) continue;
+      drawHangingIcicle(pctx, ic, sx, ic.y - camY, this.time, blooms);
+    }
 
-    // 7. Elevated jump-through platforms (mossy, forest, volcanic basalt, mine timber, or secret return cap)
+    // 7. Elevated jump-through platforms (mossy, forest, volcanic basalt, mine timber, snowy/ice, or secret return cap)
     for (const plat of this.stage.platforms) {
       const sx = Math.round(plat.x - camX);
       const sy = Math.round(plat.y - camY);
-      if (sx + plat.w < -4 || sx > PW + 4 || sy < -10 || sy > PH + 10) continue;
+      if (sx + plat.w < -4 || sx > PW + 4 || sy < -12 || sy > PH + 12) continue;
       if (plat.style === "ghost_return") {
         drawGhostBlock(pctx, { x: plat.x, y: plat.y, w: plat.w, h: plat.h }, sx, sy, this.time, blooms);
+      } else if (plat.style === "snow_arch") {
+        pctx.fillStyle = "#131c2b";
+        pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
+        pctx.fillStyle = "#3a5373";
+        pctx.fillRect(sx, sy, plat.w, plat.h);
+        pctx.fillStyle = "#f7fcff";
+        pctx.fillRect(sx, sy, plat.w, 3);
+        pctx.fillStyle = "#47c4eb";
+        pctx.fillRect(sx, sy + plat.h - 2, plat.w, 2);
+      } else if (plat.style === "ice" || plat.style === "snow" || isSnow) {
+        const icy = plat.style === "ice";
+        pctx.fillStyle = "#131c2b";
+        pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
+        pctx.fillStyle = icy ? "#1f78ab" : "#3a5373";
+        pctx.fillRect(sx, sy, plat.w, plat.h);
+        pctx.fillStyle = icy ? "#8beeff" : "#f7fcff";
+        pctx.fillRect(sx, sy, plat.w, 2);
       } else if (plat.style === "mine_wood" || isMine) {
         pctx.fillStyle = "#120f17";
         pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
@@ -3687,7 +4584,7 @@ export class GrasslandGameScene {
       drawFallingLavaRock(pctx, rock, sx, rock.y - camY, rock.floorY - camY, this.time, blooms);
     }
 
-    // 10. Hero Scarf Squirrel (or Scuba Diving Suit Pip underwater!)
+    // 10. Hero Scarf Squirrel (Scuba Diving Suit underwater, or cozy Winter Beanie Pip on Snowy Peaks!)
     const heroSx = this.hero.x - camX;
     const heroSy = this.hero.y - camY;
     drawHeroSprite(
@@ -3700,6 +4597,7 @@ export class GrasslandGameScene {
         actionProgress: this.hero.actionDuration > 0 ? this.hero.actionTimer / this.hero.actionDuration : 0,
         invulnTimer: this.hero.invulnTimer,
         underwater: isOcean,
+        winter: Boolean(this.stage.winterHero),
       },
       this.time,
       blooms,
@@ -3710,6 +4608,71 @@ export class GrasslandGameScene {
       const sx = proj.x - camX;
       if (sx < -12 || sx > PW + 12) continue;
       drawProjectile(pctx, proj, sx, proj.y - camY, blooms);
+    }
+
+    // 12. Snowy Peaks Progressive Snowfall & Driving Alpine Blizzard Wind Streaks!
+    let snowBlizzIntensity = 0;
+    if (isSnow) {
+      const viewCenterX = camX + PW * 0.5;
+      for (const bz of this.stage.blizzardZones || []) {
+        if (viewCenterX >= bz.x - 40 && viewCenterX <= bz.x + bz.w + 40) {
+          snowBlizzIntensity = Math.max(snowBlizzIntensity, bz.intensity || 0.5);
+        }
+      }
+      // Pause snowfall inside the underground Hot-Spring Vault or Frozen Mountain Tunnel interior
+      const tz = this.stage.templeZone;
+      const sr = this.stage.secretRoom;
+      const inTunnel =
+        tz &&
+        tz.style === "mountain_tunnel" &&
+        this.hero.x >= tz.x + 8 &&
+        this.hero.x <= tz.x + tz.w - 8 &&
+        this.hero.y > tz.ceilY;
+      const inVault =
+        sr &&
+        sr.style === "hot_spring" &&
+        this.hero.x >= sr.x &&
+        this.hero.x <= sr.x + sr.w &&
+        this.hero.y > sr.surfaceY + 12;
+
+      if (!inTunnel && !inVault) {
+        const flakeCount = Math.round(24 + snowBlizzIntensity * 46);
+        const windDx = 12 + snowBlizzIntensity * 68;
+        const fallDy = 18 + snowBlizzIntensity * 32;
+        for (let i = 0; i < flakeCount; i += 1) {
+          const seed = i * 37.3 + (i % 5) * 19.1;
+          const speedMul = 0.72 + (i % 4) * 0.18;
+          const fx =
+            (((seed * 11.7 + this.time * windDx * speedMul - camX * (0.45 + (i % 3) * 0.18)) % (PW + 16)) +
+              (PW + 16)) %
+              (PW + 16) -
+            8;
+          const fy =
+            (((seed * 7.3 + this.time * fallDy * speedMul - camY * 0.45) % (PH + 12)) + (PH + 12)) % (PH + 12) - 6;
+          pctx.fillStyle = i % 3 === 0 ? "#dff6ff" : "#ffffff";
+          const sz = snowBlizzIntensity > 0.45 && i % 4 === 0 ? 2 : 1;
+          pctx.fillRect(Math.round(fx), Math.round(fy), sz, sz);
+        }
+
+        // Translucent blowing alpine wind streaks during the Blizzard Summit Ascent!
+        if (snowBlizzIntensity > 0.15) {
+          const streakCount = Math.round(4 + snowBlizzIntensity * 10);
+          pctx.fillStyle = `rgba(215, 245, 255, ${(0.14 + snowBlizzIntensity * 0.24).toFixed(2)})`;
+          for (let i = 0; i < streakCount; i += 1) {
+            const len = Math.round(14 + snowBlizzIntensity * 22 + (i % 3) * 6);
+            const sx =
+              (((i * 53 + this.time * (95 + snowBlizzIntensity * 120) - camX * 0.7) % (PW + len + 20)) +
+                (PW + len + 20)) %
+                (PW + len + 20) -
+              len;
+            const sy = Math.round(((i * 29 + this.time * (14 + snowBlizzIntensity * 18)) % PH + PH) % PH);
+            pctx.fillRect(Math.round(sx), sy, len, 1);
+            if (snowBlizzIntensity > 0.55) {
+              pctx.fillRect(Math.round(sx + 4), sy + 1, Math.max(4, len - 8), 1);
+            }
+          }
+        }
+      }
     }
 
     // ==================== HD-2D COMPOSITE & LIGHTING PASS ====================
@@ -3724,8 +4687,22 @@ export class GrasslandGameScene {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(this.pixCanvas, 0, 0, PW, PH, shakeX, shakeY, W, H);
 
-    // Sunlit / Forest Canopy / Underwater Caustic HD god-rays (disabled inside the dark underground Mine!)
-    const surfaceVis = isMine ? 0 : isOcean ? 0.78 : Math.max(0, 1 - camY / 45);
+    // Sunlit / Forest Canopy / Underwater Caustic / Aurora Borealis HD god-rays (disabled inside Mine!)
+    const inSnowVault =
+      isSnow &&
+      this.stage.secretRoom &&
+      this.hero.x >= this.stage.secretRoom.x &&
+      this.hero.x <= this.stage.secretRoom.x + this.stage.secretRoom.w &&
+      this.hero.y > this.stage.secretRoom.surfaceY + 12;
+    const surfaceVis = isMine
+      ? 0
+      : isOcean
+        ? 0.78
+        : isSnow
+          ? inSnowVault
+            ? 0
+            : 0.72
+          : Math.max(0, 1 - camY / 45);
     ctx.globalCompositeOperation = "screen";
     if (surfaceVis > 0.05) {
       for (let i = 0; i < 3; i += 1) {
@@ -3734,6 +4711,10 @@ export class GrasslandGameScene {
         if (isOcean) {
           rayGrad.addColorStop(0, "rgba(110, 240, 255, 0.16)");
           rayGrad.addColorStop(1, "rgba(70, 185, 225, 0)");
+        } else if (isSnow) {
+          rayGrad.addColorStop(0, `rgba(118, 245, 220, ${0.15 * surfaceVis})`);
+          rayGrad.addColorStop(0.55, `rgba(145, 195, 255, ${0.08 * surfaceVis})`);
+          rayGrad.addColorStop(1, "rgba(120, 200, 255, 0)");
         } else if (isForest) {
           rayGrad.addColorStop(0, `rgba(128, 240, 200, ${0.14 * surfaceVis})`);
           rayGrad.addColorStop(1, "rgba(128, 240, 200, 0)");

@@ -241,6 +241,47 @@ export const PALETTE = {
   steamMid: "#c7e6f2",
   ashMid: "#615b63",
   ashHi: "#948d96",
+  // Stage 6: The Snowy Peaks
+  beanieMid: "#3da6e8",
+  beanieHi: "#8ce0ff",
+  beanieDark: "#246da8",
+  beanieTrim: "#f5f8fc",
+  snowBright: "#f7fcff",
+  snowMid: "#d9effa",
+  snowShade: "#9ec4de",
+  snowDeep: "#5a82a6",
+  iceCore: "#e0fbff",
+  iceBright: "#8beeff",
+  iceMid: "#47c4eb",
+  iceDark: "#1f78ab",
+  iceDeep: "#134770",
+  auroraMint: "#6cf7c8",
+  auroraViolet: "#b58cff",
+  pengDark: "#1e2738",
+  pengMid: "#33425c",
+  pengBeak: "#ff9b2e",
+  pengBeakHi: "#ffd166",
+  gobBlue: "#4d749e",
+  gobHi: "#7da8d4",
+  carrot: "#ff7b24",
+  carrotHi: "#ffb85c",
+  pineDark: "#1b5244",
+  pineMid: "#29755f",
+  pineHi: "#46a686",
+  ramWool: "#dcebf5",
+  ramShade: "#99b3cc",
+  ramFace: "#4a5a70",
+  yetiFur: "#e6f5ff",
+  yetiShade: "#9fc5e0",
+  yetiFace: "#668bb5",
+  drakeScale: "#2d86ba",
+  drakeHi: "#6ed8f7",
+  drakeDeep: "#184c78",
+  drakeBelly: "#ccfaff",
+  drakeWing: "#43a8d4",
+  drakeWingHi: "#8ceeff",
+  springWarm: "#56e6d8",
+  springDeep: "#1da3a8",
 };
 
 const C = PALETTE;
@@ -295,6 +336,7 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
     actionProgress = 0,
     invulnTimer = 0,
     underwater = false,
+    winter = false,
   } = state;
 
   // Gentle invulnerability blink after taking a hit
@@ -405,11 +447,13 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
       px(ctx, -3, y - 7, 7, 1, C.tankDark);
     }
 
-    // 4. Rounded head, snout, tiny ear, & bright eye (plus Diving Goggles underwater!)
+    // 4. Rounded head, snout, tiny ear, & bright eye (plus Diving Goggles underwater / Winter Beanie in Snowy Peaks!)
     const hy = y - 16 - sipTilt;
-    px(ctx, -3, hy - 2, 4, 3, C.ink);
-    px(ctx, -2, hy - 1, 2, 2, C.fur);
-    px(ctx, -1, hy, 1, 1, C.earInner);
+    if (!winter) {
+      px(ctx, -3, hy - 2, 4, 3, C.ink);
+      px(ctx, -2, hy - 1, 2, 2, C.fur);
+      px(ctx, -1, hy, 1, 1, C.earInner);
+    }
 
     px(ctx, -4, hy, 9, 7, C.ink);
     px(ctx, -3, hy - 1, 7, 1, C.ink);
@@ -429,6 +473,25 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
     } else {
       px(ctx, 2, hy + 1, 2, 2, C.eye);
       px(ctx, 3, hy + 1, 1, 1, C.white);
+    }
+
+    if (winter) {
+      // Cozy sky-blue knit alpine beanie & bobbing cream pom-pom!
+      px(ctx, -5, hy - 2, 10, 3, C.ink);
+      px(ctx, -4, hy - 1, 8, 2, C.beanieTrim);
+      px(ctx, -4, hy - 5, 8, 4, C.ink);
+      px(ctx, -3, hy - 4, 6, 3, C.beanieMid);
+      px(ctx, -2, hy - 4, 3, 2, C.beanieHi);
+      px(ctx, 1, hy - 3, 2, 2, C.beanieDark);
+      const pomShift = Math.sin(time * 7) > 0 ? 0 : 1;
+      px(ctx, -2 + pomShift, hy - 7, 4, 3, C.ink);
+      px(ctx, -1 + pomShift, hy - 6, 2, 2, C.beanieTrim);
+
+      // Gentle chilly breath puff in the crisp alpine air!
+      const puffPhase = (time * 0.65) % 1;
+      if (puffPhase < 0.42 && action !== "attack") {
+        px(ctx, 7 + Math.round(puffPhase * 8), hy + 3 - Math.round(puffPhase * 4), 2, 2, C.snowBright);
+      }
     }
 
     // 5. Locked-in Crimson Hero Scarf!
@@ -2024,11 +2087,494 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
       break;
     }
 
+    case "frost_slime": {
+      drawFrostSlime(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
+    case "snowball_roller": {
+      drawSnowballRoller(ctx, enemy, sx, sy, time, flash);
+      break;
+    }
+
+    case "slide_penguin": {
+      drawSlidePenguin(ctx, enemy, sx, sy, time, flash);
+      break;
+    }
+
+    case "frost_wisp": {
+      drawFrostWisp(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
+    case "snow_brawler": {
+      drawSnowBrawler(ctx, enemy, sx, sy, time, flash);
+      break;
+    }
+
+    case "glacier_ram": {
+      drawGlacierRam(ctx, enemy, sx, sy, time, flash);
+      break;
+    }
+
+    case "frosthorn_yeti": {
+      drawFrosthornYeti(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
+    case "borealis_dragon": {
+      drawBorealisDragon(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
     default:
       break;
   }
 
   ctx.restore();
+}
+
+/* ==================== STAGE 6: THE SNOWY PEAKS ENEMIES ==================== */
+
+function drawFrostSlime(ctx, enemy, sx, sy, time, flash, blooms) {
+  const spiky = enemy.state === "spike";
+  const hop = Math.round(Math.abs(Math.sin(time * 5.2 + enemy.homeX)) * 4);
+  const squash = hop > 1 ? -1 : 0;
+  const w = 14 + squash * 2;
+  const h = 9 - squash;
+  const cx = Math.round(sx);
+  const y = Math.round(sy) - h - hop;
+  const dir = enemy.facing || -1;
+
+  px(ctx, cx - w / 2, y + 2, w, h - 2, C.ink);
+  px(ctx, cx - w / 2 + 1, y, w - 2, h, C.ink);
+  px(ctx, cx - w / 2 + 1, y + 2, w - 2, h - 3, flash ? C.white : C.iceMid);
+  px(ctx, cx - w / 2 + 2, y + 1, w - 4, h - 2, flash ? C.white : C.iceBright);
+  px(ctx, cx - w / 2 + 3, y + 2, Math.max(2, w - 8), 2, C.iceCore);
+  px(ctx, cx - w / 2 + 2, y + h - 3, w - 4, 2, flash ? C.white : C.iceDark);
+
+  const sh = spiky ? 6 : 3;
+  for (const ox of [-4, 0, 4]) {
+    px(ctx, cx + ox - 1, y - sh + 1, 3, sh, C.ink);
+    px(ctx, cx + ox, y - sh + 1, 1, sh - 1, spiky ? C.white : C.iceCore);
+  }
+
+  const ex = dir > 0 ? 1 : -5;
+  px(ctx, cx + ex, y + 4, 2, 2, C.ink);
+  px(ctx, cx + ex + 3, y + 4, 2, 2, C.ink);
+  px(ctx, cx + ex + 1, y + 4, 1, 1, C.white);
+  px(ctx, cx + ex + 4, y + 4, 1, 1, C.white);
+  if (spiky) {
+    blooms.push({
+      x: cx,
+      y: y + 2,
+      r: 16,
+      inner: "rgba(139, 238, 255, 0.55)",
+      outer: "rgba(71, 196, 235, 0)",
+    });
+  }
+}
+
+function drawSnowballRoller(ctx, enemy, sx, sy, time, flash) {
+  const dir = enemy.facing || -1;
+  drawFlipped(ctx, sx, dir, () => {
+    const by = Math.round(sy);
+    const spin = Math.floor(time * 10);
+    const gx = -7;
+    const bx = 5;
+    const tossing = enemy.state === "toss";
+    const r = tossing ? 4 : 6;
+    const ballY = tossing ? by - 12 : by - 6;
+
+    px(ctx, bx - r, ballY - r + 1, r * 2, r * 2 - 2, C.ink);
+    px(ctx, bx - r + 1, ballY - r, r * 2 - 2, r * 2, C.ink);
+    px(ctx, bx - r + 1, ballY - r + 1, r * 2 - 2, r * 2 - 2, flash ? C.white : C.snowMid);
+    px(ctx, bx - r + 2, ballY - r + 1, r, r - 1, C.snowBright);
+    const dx = Math.round(Math.cos(spin * 0.6) * (r - 2));
+    const dy = Math.round(Math.sin(spin * 0.6) * (r - 2));
+    px(ctx, bx + dx, ballY + dy, 2, 1, C.snowDeep);
+
+    const step = Math.floor(time * 7) % 2;
+    px(ctx, gx - 4, by - 11 + step, 9, 9, C.ink);
+    px(ctx, gx - 3, by - 10 + step, 7, 7, flash ? C.white : C.gobBlue);
+    px(ctx, gx - 2, by - 10 + step, 4, 3, flash ? C.white : C.gobHi);
+    px(ctx, gx - 5, by - 14 + step, 8, 4, C.ink);
+    px(ctx, gx - 4, by - 13 + step, 6, 3, C.iceDark);
+    px(ctx, gx - 6, by - 15 + step, 3, 2, C.snowBright);
+    px(ctx, gx + 1, by - 8 + step, 2, 2, C.gold);
+    px(ctx, gx + 4, by - 7 + step, 3, 3, C.scarf);
+    px(ctx, gx - 3 + step, by - 2, 3, 2, C.ink);
+    px(ctx, gx + 1 - step, by - 2, 3, 2, C.ink);
+  });
+}
+
+function drawSlidePenguin(ctx, enemy, sx, sy, time, flash) {
+  const dir = enemy.facing || -1;
+  drawFlipped(ctx, sx, dir, () => {
+    const by = Math.round(sy);
+    if (enemy.state === "slide") {
+      const jitter = Math.floor(time * 14) % 2;
+      const y = by - 8 + jitter;
+      px(ctx, -15, by - 3, 4, 2, C.iceBright);
+      px(ctx, -18, by - 5, 2, 2, C.white);
+      px(ctx, -10, y, 20, 8, C.ink);
+      px(ctx, -9, y + 1, 18, 4, flash ? C.white : C.pengDark);
+      px(ctx, -7, y + 1, 12, 2, flash ? C.white : C.pengMid);
+      px(ctx, -8, y + 5, 16, 2, C.snowBright);
+      px(ctx, 4, y - 2, 6, 4, C.iceMid);
+      px(ctx, 5, y - 1, 4, 2, C.iceCore);
+      px(ctx, 9, y + 3, 4, 2, C.pengBeak);
+      px(ctx, 10, y + 3, 2, 1, C.pengBeakHi);
+      px(ctx, 6, y + 2, 2, 2, C.white);
+      px(ctx, 7, y + 2, 1, 1, C.ink);
+      px(ctx, -4, y + 2, 7, 2, C.pengMid);
+      return;
+    }
+
+    const waddle = Math.round(Math.sin(time * 8 + enemy.homeX) * 1.1);
+    const y = by - 16;
+    px(ctx, -4, by - 2, 4, 2, C.pengBeak);
+    px(ctx, 1, by - 2, 4, 2, C.pengBeak);
+    px(ctx, -6 + waddle, y + 2, 12, 13, C.ink);
+    px(ctx, -5 + waddle, y + 3, 10, 11, flash ? C.white : C.pengDark);
+    px(ctx, -2 + waddle, y + 6, 6, 8, C.snowBright);
+    px(ctx, -5 + waddle, y, 10, 4, C.ink);
+    px(ctx, -4 + waddle, y + 1, 8, 2, C.iceBright);
+    px(ctx, -2 + waddle, y + 1, 4, 1, C.white);
+    px(ctx, 1 + waddle, y + 5, 2, 2, C.white);
+    px(ctx, 2 + waddle, y + 5, 1, 1, C.ink);
+    px(ctx, 5 + waddle, y + 6, 4, 2, C.pengBeak);
+    px(ctx, 6 + waddle, y + 6, 2, 1, C.pengBeakHi);
+    const flap = Math.sin(time * 10) > 0 ? -1 : 1;
+    px(ctx, -7 + waddle, y + 7 + flap, 3, 5, C.pengMid);
+  });
+}
+
+function drawFrostWisp(ctx, enemy, sx, sy, time, flash, blooms) {
+  const cx = Math.round(sx);
+  const cy = Math.round(sy) - 8 + Math.round(Math.sin(time * 3.8 + enemy.homeX) * 2.5);
+  const casting = enemy.state === "cast";
+
+  for (let i = 0; i < 3; i += 1) {
+    const ang = time * (casting ? 6 : 2.8) + (i * Math.PI * 2) / 3;
+    const ox = cx + Math.round(Math.cos(ang) * (casting ? 10 : 8));
+    const oy = cy + Math.round(Math.sin(ang) * 4);
+    px(ctx, ox - 1, oy - 2, 3, 4, C.iceDark);
+    px(ctx, ox, oy - 1, 1, 2, C.white);
+  }
+
+  px(ctx, cx - 5, cy - 5, 10, 10, C.ink);
+  px(ctx, cx - 3, cy - 7, 6, 14, C.ink);
+  px(ctx, cx - 4, cy - 4, 8, 8, flash ? C.white : C.iceMid);
+  px(ctx, cx - 2, cy - 6, 4, 12, flash ? C.white : C.iceBright);
+  px(ctx, cx - 2, cy - 3, 4, 5, casting ? C.auroraMint : C.iceCore);
+  px(ctx, cx - 3, cy - 1, 2, 2, C.ink);
+  px(ctx, cx + 1, cy - 1, 2, 2, C.ink);
+  px(ctx, cx - 2, cy - 1, 1, 1, C.gold);
+  px(ctx, cx + 2, cy - 1, 1, 1, C.gold);
+
+  blooms.push({
+    x: cx,
+    y: cy,
+    r: casting ? 24 : 18,
+    inner: "rgba(108, 247, 200, 0.5)",
+    outer: "rgba(71, 196, 235, 0)",
+  });
+}
+
+function drawSnowBrawler(ctx, enemy, sx, sy, time, flash) {
+  const dir = enemy.facing || -1;
+  drawFlipped(ctx, sx, dir, () => {
+    const by = Math.round(sy);
+    const step = Math.round(Math.sin(time * 5 + enemy.homeX));
+    const throwing = enemy.state === "throw";
+
+    px(ctx, -7, by - 8, 14, 8, C.ink);
+    px(ctx, -6, by - 7, 12, 6, flash ? C.white : C.snowMid);
+    px(ctx, -5, by - 7, 7, 4, C.snowBright);
+
+    px(ctx, -6, by - 14 + step, 12, 7, C.ink);
+    px(ctx, -5, by - 13 + step, 10, 5, flash ? C.white : C.snowBright);
+    px(ctx, 1, by - 12 + step, 2, 1, C.ink);
+    px(ctx, 1, by - 10 + step, 2, 1, C.ink);
+
+    px(ctx, -4, by - 20 + step, 9, 7, C.ink);
+    px(ctx, -3, by - 19 + step, 7, 5, flash ? C.white : C.snowBright);
+    px(ctx, 1, by - 18 + step, 2, 2, C.ink);
+    px(ctx, 4, by - 17 + step, 4, 2, C.carrot);
+    px(ctx, 5, by - 17 + step, 2, 1, C.carrotHi);
+
+    px(ctx, -5, by - 22 + step, 11, 3, C.pineDark);
+    px(ctx, -3, by - 24 + step, 7, 3, C.pineMid);
+    px(ctx, -1, by - 24 + step, 3, 2, C.pineHi);
+
+    if (throwing) {
+      px(ctx, 5, by - 15 + step, 5, 2, C.wood);
+      px(ctx, 8, by - 19 + step, 5, 5, C.ink);
+      px(ctx, 9, by - 18 + step, 3, 3, C.snowBright);
+    } else {
+      px(ctx, -9, by - 13 + step, 4, 2, C.wood);
+      px(ctx, 5, by - 12 + step, 5, 2, C.wood);
+    }
+  });
+}
+
+function drawGlacierRam(ctx, enemy, sx, sy, time, flash) {
+  const dir = enemy.facing || -1;
+  drawFlipped(ctx, sx, dir, () => {
+    const by = Math.round(sy);
+    const charging = enemy.state === "charge";
+    const pawing = enemy.state === "paw";
+    const bounce = charging ? (Math.floor(time * 16) % 2) : Math.round(Math.sin(time * 5) * 0.5);
+    const y = by - 14 + bounce;
+
+    if (charging) {
+      px(ctx, -16, by - 3, 5, 2, C.snowBright);
+      px(ctx, -20, by - 5, 3, 2, C.iceBright);
+    }
+
+    const legKick = charging ? (Math.floor(time * 14) % 2 ? 2 : -2) : 0;
+    const pawLift = pawing && Math.sin(time * 10) > 0 ? -2 : 0;
+    px(ctx, -8 + legKick, by - 4, 3, 4, C.ink);
+    px(ctx, -4 - legKick, by - 4, 3, 4, C.ink);
+    px(ctx, 2 - legKick, by - 4, 3, 4, C.ink);
+    px(ctx, 6 + legKick, by - 4 + pawLift, 3, 4, C.ink);
+
+    px(ctx, -10, y, 18, 11, C.ink);
+    px(ctx, -9, y + 1, 16, 9, flash ? C.white : C.ramWool);
+    px(ctx, -8, y + 1, 12, 4, C.white);
+    px(ctx, -9, y + 7, 15, 3, flash ? C.white : C.ramShade);
+    px(ctx, -5, y - 2, 3, 3, C.iceBright);
+    px(ctx, 0, y - 2, 3, 3, C.iceCore);
+
+    const hx = 6;
+    const hy = charging ? y + 3 : y - 1;
+    px(ctx, hx, hy, 8, 7, C.ink);
+    px(ctx, hx + 1, hy + 1, 6, 5, flash ? C.white : C.ramFace);
+    px(ctx, hx + 5, hy + 2, 2, 2, C.gold);
+    px(ctx, hx - 2, hy - 4, 6, 4, C.ink);
+    px(ctx, hx - 1, hy - 3, 4, 2, C.iceBright);
+    px(ctx, hx + 4, hy - 2, 5, 3, C.ink);
+    px(ctx, hx + 5, hy - 1, 4, 2, C.iceCore);
+  });
+}
+
+/** Frosthorn Yeti — Stage 6 Frozen Mountain Tunnel Miniboss! */
+function drawFrosthornYeti(ctx, enemy, sx, sy, time, flash, blooms) {
+  const by = Math.round(sy);
+  const cx = Math.round(sx);
+  if (enemy.defeated || enemy.dying || enemy.state === "defeated") {
+    // Cozy snowdrift pile with Yeti's dizzy eyes peeking out so Pip can hop right past!
+    px(ctx, cx - 16, by - 9, 32, 9, C.ink);
+    px(ctx, cx - 15, by - 8, 30, 8, C.snowMid);
+    px(ctx, cx - 12, by - 11, 24, 5, C.snowBright);
+    px(ctx, cx - 5, by - 6, 10, 4, C.yetiFace);
+    const dizzy = Math.floor(time * 6) % 2;
+    px(ctx, cx - 3 + dizzy, by - 5, 2, 2, C.white);
+    px(ctx, cx + 2 - dizzy, by - 5, 2, 2, C.white);
+    px(ctx, cx - 8, by - 13, 3, 3, C.iceBright);
+    px(ctx, cx + 5, by - 13, 3, 3, C.iceBright);
+    return;
+  }
+
+  const dir = enemy.facing || -1;
+  const stomp = enemy.state === "stomp";
+  const roll = enemy.state === "roll";
+  const breath = enemy.state === "breath";
+  const stompUp = stomp && (enemy.stateTimer || 0) < 0.42;
+
+  drawFlipped(ctx, sx, dir, () => {
+    const bodyY = by - 26 + (stompUp ? -3 : 0);
+
+    px(ctx, -11, by - 8, 8, 8, C.ink);
+    px(ctx, -10, by - 7, 6, 6, flash ? C.white : C.yetiShade);
+    px(ctx, 3, by - 8, 8, 8, C.ink);
+    px(ctx, 4, by - 7, 6, 6, flash ? C.white : C.yetiFur);
+
+    px(ctx, -14, bodyY + 4, 28, 17, C.ink);
+    px(ctx, -13, bodyY + 5, 26, 15, flash ? C.white : C.yetiFur);
+    px(ctx, -11, bodyY + 5, 18, 8, C.white);
+    px(ctx, -12, bodyY + 15, 24, 5, flash ? C.white : C.yetiShade);
+    px(ctx, -6, bodyY + 10, 12, 8, C.iceCore);
+
+    px(ctx, -9, bodyY - 5, 18, 12, C.ink);
+    px(ctx, -8, bodyY - 4, 16, 10, flash ? C.white : C.yetiFur);
+    px(ctx, -6, bodyY - 1, 12, 6, flash ? C.white : C.yetiFace);
+    px(ctx, -4, bodyY + 1, 3, 2, C.iceBright);
+    px(ctx, 2, bodyY + 1, 3, 2, C.iceBright);
+    px(ctx, -3, bodyY + 1, 1, 1, C.white);
+    px(ctx, 3, bodyY + 1, 1, 1, C.white);
+    if (breath || (stomp && !stompUp)) {
+      px(ctx, -3, bodyY + 4, 7, 3, C.ink);
+      px(ctx, -2, bodyY + 4, 2, 1, C.white);
+      px(ctx, 2, bodyY + 4, 2, 1, C.white);
+    }
+
+    // Glowing Frost Horns
+    px(ctx, -12, bodyY - 9, 5, 6, C.ink);
+    px(ctx, -11, bodyY - 8, 3, 4, C.iceBright);
+    px(ctx, 7, bodyY - 9, 5, 6, C.ink);
+    px(ctx, 8, bodyY - 8, 3, 4, C.iceBright);
+
+    // Massive attached arms
+    if (stomp) {
+      const lift = stompUp ? -8 : 3;
+      px(ctx, -18, bodyY + 5 + lift, 6, 12, C.ink);
+      px(ctx, -17, bodyY + 6 + lift, 4, 10, flash ? C.white : C.yetiShade);
+      px(ctx, 12, bodyY + 5 + lift, 6, 12, C.ink);
+      px(ctx, 13, bodyY + 6 + lift, 4, 10, flash ? C.white : C.yetiFur);
+      if (!stompUp) {
+        px(ctx, -22, by - 2, 44, 2, C.iceBright);
+      }
+    } else if (roll) {
+      px(ctx, -16, bodyY + 7, 5, 11, C.ink);
+      px(ctx, -15, bodyY + 8, 3, 9, flash ? C.white : C.yetiShade);
+      px(ctx, 11, bodyY + 7, 6, 9, C.ink);
+      px(ctx, 12, bodyY + 8, 4, 7, flash ? C.white : C.yetiFur);
+      if ((enemy.stateTimer || 0) < 0.38) {
+        px(ctx, 14, by - 13, 10, 10, C.ink);
+        px(ctx, 15, by - 12, 8, 8, C.snowBright);
+      }
+    } else {
+      px(ctx, -17, bodyY + 7, 5, 12, C.ink);
+      px(ctx, -16, bodyY + 8, 3, 10, flash ? C.white : C.yetiShade);
+      px(ctx, 12, bodyY + 7, 5, 12, C.ink);
+      px(ctx, 13, bodyY + 8, 3, 10, flash ? C.white : C.yetiFur);
+    }
+
+    if (breath && (enemy.stateTimer || 0) >= 0.35) {
+      for (let i = 0; i < 6; i += 1) {
+        const p = (time * 2.8 + i * 0.17) % 1;
+        px(ctx, 8 + Math.round(p * 34), bodyY + 5 + Math.round((i % 2 ? 1 : -1) * p * 6), 3, 2, i % 2 === 0 ? C.white : C.iceBright);
+      }
+    }
+  });
+
+  blooms.push({
+    x: cx,
+    y: by - 22,
+    r: 22,
+    inner: "rgba(139, 238, 255, 0.35)",
+    outer: "rgba(71, 196, 235, 0)",
+  });
+}
+
+/** Borealis Frost Dragon — Stage 6 Mountain Summit Boss (attached wings & articulated tail!). */
+function drawBorealisDragon(ctx, enemy, sx, sy, time, flash, blooms) {
+  const by = Math.round(sy);
+  const cx = Math.round(sx);
+  if (enemy.defeated || enemy.dying || enemy.state === "defeated") {
+    // Snoozing peacefully on a snowbank as the Stage 7 Portal opens!
+    px(ctx, cx - 20, by - 10, 40, 10, C.ink);
+    px(ctx, cx - 19, by - 9, 38, 8, C.drakeScale);
+    px(ctx, cx - 16, by - 8, 24, 4, C.drakeHi);
+    px(ctx, cx + 6, by - 7, 11, 5, C.drakeBelly);
+    px(ctx, cx + 11, by - 5, 3, 1, C.ink);
+    const zOff = Math.floor(time * 3) % 4;
+    px(ctx, cx + 16, by - 13 - zOff, 3, 1, C.auroraMint);
+    px(ctx, cx + 19, by - 16 - zOff, 3, 1, C.iceBright);
+    return;
+  }
+
+  const dir = enemy.facing || -1;
+  const swoop = enemy.state === "swoop";
+  const breath = enemy.state === "breath";
+  const barrage = enemy.state === "barrage";
+  const tailSlam = enemy.state === "slam";
+  const slamDown = tailSlam && (enemy.stateTimer || 0) >= 0.38;
+
+  drawFlipped(ctx, sx, dir, () => {
+    const y = by - 24;
+
+    // Articulated Crystal Tail — ALWAYS rooted inside the dragon's hip (-9, y + 13)!
+    const rootX = -9;
+    const rootY = y + 13;
+    const tipX = -26;
+    const tipY = slamDown
+      ? by - 3
+      : tailSlam
+        ? y + 3
+        : y + 11 + Math.round(Math.sin(time * 4) * 2);
+
+    const tailSegs = 5;
+    for (let i = 0; i <= tailSegs; i += 1) {
+      const f = i / tailSegs;
+      const tx = Math.round(rootX + (tipX - rootX) * f);
+      const arch = slamDown ? Math.sin(f * Math.PI) * -2 : Math.sin(f * Math.PI) * 2;
+      const ty = Math.round(rootY + (tipY - rootY) * f + arch);
+      const thick = i <= 1 ? 6 : i <= 3 ? 5 : 4;
+      px(ctx, tx - 2, ty - Math.floor(thick / 2), 6, thick, C.ink);
+      px(ctx, tx - 1, ty - Math.floor(thick / 2) + 1, 4, Math.max(2, thick - 2), flash ? C.white : C.drakeDeep);
+      px(ctx, tx - 1, ty - Math.floor(thick / 2) + 1, 4, 1, flash ? C.white : C.drakeHi);
+    }
+    px(ctx, tipX - 3, tipY - 4, 6, 7, C.ink);
+    px(ctx, tipX - 2, tipY - 3, 4, 5, C.auroraMint);
+    px(ctx, tipX - 1, tipY - 2, 2, 3, C.white);
+    if (slamDown && (enemy.stateTimer || 0) < 0.62) {
+      px(ctx, -30, by - 2, 60, 2, C.iceBright);
+    }
+
+    // Regal Dragon Body & Aurora-Mint Belly
+    px(ctx, -11, y + 4, 22, 15, C.ink);
+    px(ctx, -10, y + 5, 20, 13, flash ? C.white : C.drakeScale);
+    px(ctx, -8, y + 5, 13, 5, flash ? C.white : C.drakeHi);
+    px(ctx, 2, y + 9, 8, 9, C.drakeBelly);
+    px(ctx, -8, by - 5, 5, 5, C.drakeDeep);
+    px(ctx, 3, by - 5, 5, 5, C.drakeDeep);
+
+    // Articulated Aurora-Trimmed Wing — ALWAYS anchored at shoulder socket (-2, y + 6)!
+    const flap = Math.sin(time * (swoop || barrage ? 11 : 4.5));
+    const shX = -2;
+    const shY = y + 6;
+    const midX = -10;
+    const midY = Math.round(y + 1 + flap * 4);
+    const wingTipX = -19;
+    const wingTipY = Math.round(y - 3 + flap * 9);
+    const wingSteps = 4;
+    for (let i = 0; i <= wingSteps; i += 1) {
+      const f = i / wingSteps;
+      const inv = 1 - f;
+      const wx = Math.round(inv * inv * shX + 2 * inv * f * midX + f * f * wingTipX);
+      const wy = Math.round(inv * inv * shY + 2 * inv * f * midY + f * f * wingTipY);
+      const segW = i === 0 ? 6 : 7;
+      const segH = i === 0 ? 7 : i < wingSteps ? 9 : 7;
+      px(ctx, wx - 2, wy - 2, segW, segH, C.ink);
+      px(ctx, wx - 1, wy - 1, segW - 2, segH - 2, flash ? C.white : C.drakeWing);
+      px(ctx, wx - 1, wy - 1, segW - 2, 2, C.drakeWingHi);
+      px(ctx, wx - 1, wy + segH - 4, segW - 2, 2, C.auroraMint);
+    }
+    px(ctx, shX - 2, shY - 1, 5, 5, flash ? C.white : C.drakeScale);
+    px(ctx, shX - 1, shY, 3, 2, C.drakeHi);
+
+    // Neck, Horned Dragon Head & Crystal Crest
+    const hx = 6;
+    const hy = y - 5;
+    px(ctx, 3, y, 7, 9, flash ? C.white : C.drakeScale);
+    px(ctx, hx, hy, 13, 9, C.ink);
+    px(ctx, hx + 1, hy + 1, 11, 7, flash ? C.white : C.drakeScale);
+    px(ctx, hx + 2, hy + 1, 8, 3, C.drakeHi);
+    px(ctx, hx - 2, hy - 5, 5, 6, C.ink);
+    px(ctx, hx - 1, hy - 4, 3, 4, C.auroraViolet);
+    px(ctx, hx + 2, hy - 4, 4, 4, C.iceBright);
+    px(ctx, hx + 7, hy + 2, 3, 2, C.gold);
+    px(ctx, hx + 9, hy + 2, 1, 1, C.white);
+
+    // Active Aurora Frost Breath Beam!
+    if (breath && (enemy.stateTimer || 0) >= 0.42) {
+      px(ctx, hx + 11, hy + 5, 3, 3, C.ink);
+      px(ctx, hx + 12, hy + 4, 46, 5, C.iceBright);
+      px(ctx, hx + 13, hy + 5, 44, 3, C.auroraMint);
+      px(ctx, hx + 14, hy + 6, 42, 1, C.white);
+    }
+  });
+
+  blooms.push({
+    x: cx,
+    y: by - 18,
+    r: enemy.enraged ? 34 : 26,
+    inner: enemy.enraged ? "rgba(181, 140, 255, 0.45)" : "rgba(108, 247, 200, 0.38)",
+    outer: "rgba(71, 196, 235, 0)",
+  });
 }
 
 /**
@@ -3743,6 +4289,46 @@ export function drawProjectile(ctx, proj, sx, sy, blooms) {
       inner: "rgba(255, 220, 110, 0.68)",
       outer: "rgba(110, 232, 255, 0)",
     });
+  } else if (proj.kind === "snowball") {
+    const r = proj.large ? 5 : 3;
+    px(ctx, x - r, y - r, r * 2, r * 2, C.ink);
+    px(ctx, x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2, C.snowMid);
+    px(ctx, x - r + 1, y - r + 1, Math.max(2, r), Math.max(2, r - 1), C.snowBright);
+  } else if (proj.kind === "frost_bolt") {
+    px(ctx, x - 3, y - 2, 6, 4, C.ink);
+    px(ctx, x - 2, y - 1, 4, 2, C.iceBright);
+    px(ctx, x - 1, y - 1, 2, 1, C.white);
+    blooms.push({
+      x,
+      y,
+      r: 16,
+      inner: "rgba(108, 247, 200, 0.65)",
+      outer: "rgba(71, 196, 235, 0)",
+    });
+  } else if (proj.kind === "icicle_spear") {
+    px(ctx, x - 2, y - 5, 4, 10, C.ink);
+    px(ctx, x - 1, y - 4, 2, 8, C.iceBright);
+    px(ctx, x, y - 3, 1, 7, C.white);
+    blooms.push({
+      x,
+      y,
+      r: 14,
+      inner: "rgba(139, 238, 255, 0.65)",
+      outer: "rgba(71, 196, 235, 0)",
+    });
+  } else if (proj.kind === "ice_wave") {
+    px(ctx, x - 6, y - 10, 12, 10, C.ink);
+    px(ctx, x - 5, y - 9, 10, 8, C.iceMid);
+    px(ctx, x - 4, y - 8, 8, 5, C.iceBright);
+    px(ctx, x - 2, y - 11, 4, 4, C.auroraMint);
+    px(ctx, x - 1, y - 10, 2, 2, C.white);
+    blooms.push({
+      x,
+      y: y - 5,
+      r: 20,
+      inner: "rgba(108, 247, 200, 0.7)",
+      outer: "rgba(71, 196, 235, 0)",
+    });
   } else if (proj.kind === "plasma") {
     px(ctx, x - 3, y - 2, 6, 4, C.ink);
     px(ctx, x - 2, y - 1, 4, 2, "#8cf2ff");
@@ -4091,6 +4677,35 @@ export function drawSolidBlock(ctx, block, sx, sy) {
   const y = Math.round(sy);
   const w = Math.round(block.w);
   const h = Math.round(block.h);
+
+  if (block.style === "snow_ground" || block.style === "snow_vault_floor" || block.style === "ice_ceiling") {
+    if (block.style === "ice_ceiling") {
+      px(ctx, x, y, w, h, C.iceDeep);
+      px(ctx, x, y + Math.max(0, h - 4), w, 4, C.iceDark);
+      px(ctx, x, y + Math.max(0, h - 2), w, 2, C.iceBright);
+      return;
+    }
+    // Deep alpine granite base + fluffy draped snow top (or warm crystal rock in hot-spring vault!)
+    px(ctx, x, y, w, h, "#203047");
+    px(ctx, x, y + 5, w, Math.min(10, Math.max(0, h - 5)), "#324969");
+    for (let cx = 8; cx < w - 6; cx += 22) {
+      if (h > 14) {
+        px(ctx, x + cx, y + 10, 8, 2, "#45648c");
+      }
+    }
+    if (block.style === "snow_ground") {
+      px(ctx, x, y, w, Math.min(5, h), C.snowMid);
+      px(ctx, x, y, w, Math.min(2, h), C.snowBright);
+      // Tiny hanging snow-lip tufts along edge
+      for (let tx = 4; tx < w - 4; tx += 12) {
+        px(ctx, x + tx, y + 5, 5, 1, C.snowShade);
+      }
+    } else {
+      px(ctx, x, y, w, Math.min(4, h), "#46658a");
+      px(ctx, x, y, w, Math.min(1, h), "#7ca3cc");
+    }
+    return;
+  }
 
   if (block.style === "mine_rock" || block.style === "mine_boss" || block.style === "mine_sealed") {
     const isBoss = block.style === "mine_boss";
@@ -4805,5 +5420,192 @@ export function drawWallLantern(ctx, lx, ly, time, blooms) {
     });
   }
 }
+
+/* ==================== STAGE 6: SNOWY PEAKS PROPS & HAZARDS ==================== */
+
+export function drawTallPineTree(ctx, x, gy, h = 58) {
+  const rx = Math.round(x);
+  const ry = Math.round(gy);
+  const trunkH = Math.round(h * 0.24);
+  const trunkW = h > 60 ? 6 : 5;
+  px(ctx, rx - Math.floor(trunkW / 2), ry - trunkH, trunkW, trunkH, "#59341d");
+  px(ctx, rx - Math.floor(trunkW / 2) + 1, ry - trunkH, 2, trunkH, "#825131");
+
+  const tiers = 5;
+  const canopyH = h - trunkH + 6;
+  for (let i = 0; i < tiers; i += 1) {
+    const frac = i / (tiers - 1);
+    const tierW = Math.round((26 - frac * 17) * (h / 56));
+    const tierH = Math.round(canopyH / tiers + 4);
+    const ty = ry - trunkH - Math.round(frac * (canopyH - tierH)) - tierH + 4;
+    const half = Math.floor(tierW / 2);
+    px(ctx, rx - half, ty + 3, tierW, tierH - 2, "#123830");
+    px(ctx, rx - half + 1, ty + 2, tierW - 2, tierH - 3, C.pineDark);
+    px(ctx, rx - half + 2, ty + 1, Math.max(2, tierW - 4), Math.max(2, tierH - 4), C.pineMid);
+    px(ctx, rx - Math.floor(half * 0.7), ty + 1, Math.max(2, Math.round(tierW * 0.6)), 3, C.pineHi);
+    px(ctx, rx - half + 1, ty, tierW - 2, 2, C.snowMid);
+    px(ctx, rx - half + 2, ty, Math.max(2, tierW - 4), 1, C.snowBright);
+  }
+  px(ctx, rx - 2, ry - h - 2, 4, 3, C.snowBright);
+  px(ctx, rx - 1, ry - h - 4, 2, 2, C.white);
+}
+
+export function drawThinIceTile(ctx, tile, sx, sy, time) {
+  if (tile.state === "fallen" && (tile.fallOffset || 0) > 76) return;
+  const wobX = tile.state === "cracking" ? (Math.sin(time * 52 + tile.x) > 0 ? 1 : -1) : 0;
+  const x = Math.round(sx + wobX);
+  const y = Math.round(sy + (tile.fallOffset || 0));
+  const w = Math.round(tile.w);
+  const h = Math.round(tile.h || 6);
+
+  ctx.save();
+  ctx.globalAlpha =
+    tile.state === "fallen"
+      ? Math.max(0, 0.78 - (tile.fallOffset || 0) / 80)
+      : tile.state === "cracking"
+        ? 0.9
+        : 0.78;
+  px(ctx, x, y, w - 1, h, C.iceDark);
+  px(ctx, x + 1, y + 1, w - 3, h - 2, C.iceCore);
+  px(ctx, x + 2, y + 1, Math.max(2, w - 6), 1, C.white);
+  // Delicate fracture cracks clearly telegraphing fragile thin ice!
+  px(ctx, x + 4, y + 2, 4, 1, C.iceDark);
+  px(ctx, x + 8, y + 3, 5, 1, C.iceDark);
+  if (tile.state === "cracking") {
+    px(ctx, x + 6, y + 1, 1, h - 2, C.ink);
+    px(ctx, x + 12, y + 2, 1, h - 3, C.ink);
+  }
+  ctx.restore();
+}
+
+export function drawHangingIcicle(ctx, ic, sx, sy, time, blooms) {
+  if (ic.state === "shattered") return;
+  const wob = ic.state === "wiggling" ? (Math.sin(time * 56 + ic.x) > 0 ? 1 : -1) : 0;
+  const x = Math.round(sx + wob);
+  const y = Math.round(sy);
+  px(ctx, x - 3, y, 6, 4, C.ink);
+  px(ctx, x - 2, y, 4, 7, C.iceMid);
+  px(ctx, x - 1, y + 1, 2, 10, C.iceBright);
+  px(ctx, x, y + 2, 1, 10, C.white);
+  if (blooms && ic.state !== "hanging") {
+    blooms.push({
+      x,
+      y: y + 6,
+      r: 12,
+      inner: "rgba(139, 238, 255, 0.55)",
+      outer: "rgba(71, 196, 235, 0)",
+    });
+  }
+}
+
+export function drawSnowdrift(ctx, drift, sx, sy) {
+  const squash = (drift.bounceTimer || 0) > 0 ? 2 : 0;
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(drift.w || 22);
+  px(ctx, x, y - 8 + squash, w, 8 - squash, C.ink);
+  px(ctx, x + 1, y - 7 + squash, w - 2, 7 - squash, C.snowMid);
+  px(ctx, x + 3, y - 7 + squash, w - 6, 3, C.snowBright);
+  px(ctx, x + 6, y - 6 + squash, Math.max(2, w - 12), 1, C.white);
+}
+
+export function drawIceBlockWall(ctx, bw, sx, sy, blooms) {
+  if (bw.broken) return;
+  const flash = (bw.flashTimer || 0) > 0;
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(bw.w);
+  const h = Math.round(bw.h);
+  px(ctx, x, y, w, h, C.ink);
+  px(ctx, x + 1, y + 1, w - 2, h - 2, flash ? C.white : C.iceMid);
+  px(ctx, x + 2, y + 2, w - 4, Math.min(7, h - 4), C.iceBright);
+  px(ctx, x + 3, y + 3, Math.max(2, w - 8), 2, C.white);
+  // Cracks all across block (deepen as Pip slashes it!)
+  const dmg = (bw.maxHp || 3) - (bw.hp || 3);
+  px(ctx, x + 3, y + 8, w - 6, 1, C.iceDeep);
+  px(ctx, x + 5, y + Math.floor(h * 0.56), w - 8, 1, C.iceDeep);
+  if (dmg >= 1) {
+    px(ctx, x + Math.floor(w * 0.45), y + 4, 1, h - 8, C.ink);
+  }
+  if (dmg >= 2) {
+    px(ctx, x + 3, y + Math.floor(h * 0.35), w - 6, 1, C.ink);
+    px(ctx, x + 4, y + Math.floor(h * 0.72), w - 8, 1, C.ink);
+  }
+  if (blooms) {
+    blooms.push({
+      x: x + w / 2,
+      y: y + h / 2,
+      r: 18,
+      inner: "rgba(139, 238, 255, 0.32)",
+      outer: "rgba(71, 196, 235, 0)",
+    });
+  }
+}
+
+export function drawHotSpringPool(ctx, pool, sx, sy, time, blooms) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(pool.w);
+  px(ctx, x, y - 5, w, 9, C.springDeep);
+  px(ctx, x + 2, y - 4, w - 4, 6, C.springWarm);
+  px(ctx, x + 5, y - 4, w - 10, 1, C.white);
+  // Steaming wisps & emerald healing "+" sparkles!
+  for (let i = 0; i < 6; i += 1) {
+    const p = (time * 0.9 + i * 0.17) % 1;
+    const pxX = x + 8 + ((i * 11) % Math.max(8, w - 16)) + Math.round(Math.sin(time * 3 + i) * 2);
+    const pxY = y - 7 - Math.round(p * 26);
+    if (i % 2 === 0) {
+      px(ctx, pxX, pxY - 1, 1, 3, "#7dff9b");
+      px(ctx, pxX - 1, pxY, 3, 1, "#7dff9b");
+    } else {
+      px(ctx, pxX, pxY, 3, 2, "rgba(232, 249, 255, 0.72)");
+    }
+  }
+  if (blooms) {
+    blooms.push({
+      x: x + w / 2,
+      y: y - 4,
+      r: 30,
+      inner: "rgba(86, 230, 216, 0.45)",
+      outer: "rgba(125, 255, 155, 0)",
+    });
+  }
+}
+
+export function drawHotWaterJet(ctx, jet, sx, sy, topSy, time, blooms) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const topY = Math.round(topSy);
+  const w = Math.round(jet.w || 28);
+  const jetH = Math.max(10, y - topY);
+
+  ctx.save();
+  ctx.fillStyle = "rgba(86, 230, 216, 0.56)";
+  ctx.fillRect(x + 6, topY, w - 12, jetH);
+  ctx.fillStyle = "rgba(224, 251, 255, 0.85)";
+  ctx.fillRect(x + 10, topY + 2, w - 20, jetH - 2);
+  ctx.restore();
+
+  px(ctx, x + 2, y - 5, w - 4, 7, C.springWarm);
+  for (let i = 0; i < 6; i += 1) {
+    const p = (time * 2.1 + i * 0.16) % 1;
+    const jx = x + 7 + ((i * 5) % Math.max(4, w - 14));
+    const jy = y - 4 - Math.round(p * jetH);
+    px(ctx, jx, jy, 3, 2, i % 2 === 0 ? C.white : C.iceBright);
+  }
+  const crownBob = Math.round(Math.sin(time * 10) * 1.5);
+  px(ctx, x + 4, topY - 2 + crownBob, w - 8, 3, C.white);
+
+  if (blooms) {
+    blooms.push({
+      x: x + w / 2,
+      y: topY + jetH / 2,
+      r: 24,
+      inner: "rgba(139, 238, 255, 0.42)",
+      outer: "rgba(86, 230, 216, 0)",
+    });
+  }
+}
+
 
 

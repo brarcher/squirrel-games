@@ -3115,6 +3115,496 @@ export function generateMineStage(seed = 1) {
   };
 }
 
+/**
+ * Generates Stage 6: The Snowy Peaks — a Volcano-length (~3,400px) HD-2D alpine expedition:
+ * 1. Alpine Base Camp & Towering Snow-Draped Pine Ridge (uphill climb)
+ * 2. Downhill Glacier Slalom (slick ice slides, Slide Penguins, Snowball Rollers)
+ * 3. Frozen Mountain Tunnel (carved through a towering snowy mountain; Frosthorn Yeti miniboss)
+ * 4. Secret Healing Hot-Spring Vault (8 individual Thin Ice tiles where only stepped tiles fall,
+ *    steaming turquoise Healing Hot Spring, 2 treasure chests, and tall Hot Water Jet boost up!)
+ * 5. Blizzard Summit Ascent (long uphill mountain climb with swirling wind & heavy driving snow)
+ * 6. Borealis Mountain Summit Boss Arena (Borealis Frost Dragon + Stage 7 Exit Portal)
+ */
+export function generateSnowyPeaksStage(seed = 6) {
+  const rng = createSeededRng(seed);
+  const WORLD_MAX_Y = 295;
+  const solids = [];
+  const platforms = [];
+  const icePatches = [];
+  const icicles = [];
+  const breakableWalls = [];
+  const snowdrifts = [];
+  const blizzardZones = [];
+  const oneWayWalls = [];
+  const doors = [];
+  const thinIceTiles = [];
+  const hotSpringPools = [];
+  const hotWaterJets = [];
+  const enemies = [];
+  const pickups = [];
+  const chests = [];
+  const pines = [];
+  const scenery = [];
+
+  let uid = 1;
+  const nextUid = () => ++uid;
+
+  function addGround(x, w, y) {
+    solids.push({ x, y, w, h: WORLD_MAX_Y - y + 40, style: "snow_ground" });
+  }
+
+  function addPine(x, y, scale = 1.0) {
+    pines.push({ x, y, h: Math.round(56 * scale) });
+  }
+
+  function addIcicle(x, y, extra = {}) {
+    icicles.push({
+      id: `icicle_${nextUid()}`,
+      x,
+      y,
+      homeY: y,
+      vy: 0,
+      state: "hanging", // "hanging" | "wiggling" | "falling" | "shattered"
+      timer: 0,
+      respawnTimer: 0,
+      ...extra,
+    });
+  }
+
+  function addIceBlock(x, y, w, h, id) {
+    breakableWalls.push({
+      id: id || `ice_wall_${nextUid()}`,
+      x,
+      y,
+      w,
+      h,
+      hp: 3,
+      maxHp: 3,
+      broken: false,
+      flashTimer: 0,
+      style: "ice_block",
+    });
+  }
+
+  // ==================== 1. ALPINE BASE CAMP (x = 0..240, y = 176) ====================
+  const heroStartX = 36;
+  const heroStartY = 176;
+  addGround(0, 240, 176);
+  icePatches.push({ x: 102, w: 72, y: 176 });
+  addPine(28, 176, 1.15);
+  addPine(76, 176, 1.32);
+  addPine(152, 176, 1.08);
+  addPine(210, 176, 1.25);
+  pickups.push({ id: `sp_${nextUid()}`, kind: "acorn", x: 118, y: 168, collected: false });
+  pickups.push({ id: `sp_${nextUid()}`, kind: "acorn", x: 136, y: 168, collected: false });
+  enemies.push(spawnEnemy("frost_slime", 150, 176, { uid: nextUid(), patrolRange: 30 }));
+  enemies.push(spawnEnemy("snowball_roller", 206, 176, { uid: nextUid(), patrolRange: 28 }));
+
+  // ==================== 2. UPHILL PINE RIDGE CLIMB (y: 176 -> ~104) ====================
+  let cursorX = 240;
+  let curY = 176;
+  const uphillKinds = shuffle(rng, ["up_steps", "up_arch", "up_cache", "up_drift"]);
+  for (const kind of uphillKinds) {
+    if (kind === "up_steps") {
+      addGround(cursorX, 54, curY - 8);
+      addPine(cursorX + 20, curY - 8, 1.22);
+      enemies.push(spawnEnemy("frost_slime", cursorX + 34, curY - 8, { uid: nextUid(), patrolRange: 18 }));
+
+      addGround(cursorX + 54, 58, curY - 16);
+      icePatches.push({ x: cursorX + 60, w: 46, y: curY - 16 });
+      enemies.push(spawnEnemy("slide_penguin", cursorX + 86, curY - 16, { uid: nextUid(), patrolRange: 22 }));
+
+      addGround(cursorX + 112, 56, curY - 22);
+      addPine(cursorX + 144, curY - 22, 1.15);
+      platforms.push({ x: cursorX + 76, y: curY - 42, w: 42, h: 6, style: "snow" });
+      pickups.push({ id: `sp_${nextUid()}`, kind: "acorn", x: cursorX + 97, y: curY - 52, collected: false });
+      enemies.push(spawnEnemy("frost_wisp", cursorX + 100, curY - 62, { uid: nextUid(), patrolRange: 28 }));
+
+      curY -= 22;
+      cursorX += 168;
+    } else if (kind === "up_arch") {
+      addGround(cursorX, 66, curY - 8);
+      addGround(cursorX + 66, 86, curY - 16);
+      icePatches.push({ x: cursorX + 72, w: 72, y: curY - 16 });
+      platforms.push({ x: cursorX + 24, y: curY - 64, w: 112, h: 10, style: "snow_arch" });
+      addIcicle(cursorX + 44, curY - 54);
+      addIcicle(cursorX + 78, curY - 54);
+      addIcicle(cursorX + 112, curY - 54);
+      enemies.push(spawnEnemy("snow_brawler", cursorX + 116, curY - 16, { uid: nextUid(), patrolRange: 24 }));
+      addPine(cursorX + 14, curY - 8, 1.12);
+      curY -= 16;
+      cursorX += 152;
+    } else if (kind === "up_cache") {
+      addGround(cursorX, 148, curY - 14);
+      platforms.push({ x: cursorX + 28, y: curY - 40, w: 80, h: 6, style: "snow" });
+      addIceBlock(cursorX + 48, curY - 40, 18, 26);
+      chests.push({ id: `sch_${nextUid()}`, x: cursorX + 82, y: curY - 14, opened: false, reward: "potion", style: "wood" });
+      enemies.push(spawnEnemy("snowball_roller", cursorX + 26, curY - 14, { uid: nextUid(), patrolRange: 16 }));
+      enemies.push(spawnEnemy("glacier_ram", cursorX + 124, curY - 14, { uid: nextUid(), patrolRange: 22 }));
+      addPine(cursorX + 132, curY - 14, 1.26);
+      curY -= 14;
+      cursorX += 148;
+    } else {
+      addGround(cursorX, 52, curY);
+      snowdrifts.push({ id: `sd_${nextUid()}`, x: cursorX + 22, y: curY, w: 22, bounceTimer: 0 });
+      // Alpine ravine gap (44px) with midpoint platform
+      platforms.push({ x: cursorX + 54, y: curY - 28, w: 42, h: 6, style: "snow" });
+      pickups.push({ id: `sp_${nextUid()}`, kind: "acorn", x: cursorX + 75, y: curY - 38, collected: false });
+      addGround(cursorX + 96, 68, curY - 20);
+      addPine(cursorX + 142, curY - 20, 1.2);
+      enemies.push(spawnEnemy("frost_wisp", cursorX + 74, curY - 52, { uid: nextUid(), patrolRange: 26 }));
+      enemies.push(spawnEnemy("frost_slime", cursorX + 124, curY - 20, { uid: nextUid(), patrolRange: 20 }));
+      curY -= 20;
+      cursorX += 164;
+    }
+  }
+
+  // Scenic Alpine Overlook Plateau
+  addGround(cursorX, 110, curY);
+  addPine(cursorX + 26, curY, 1.32);
+  addPine(cursorX + 82, curY, 1.15);
+  platforms.push({ x: cursorX + 34, y: curY - 26, w: 44, h: 6, style: "snow" });
+  chests.push({ id: `sch_${nextUid()}`, x: cursorX + 56, y: curY - 26, opened: false, reward: "acorn_cache", style: "wood" });
+  cursorX += 110;
+
+  // ==================== 3. DOWNHILL GLACIER SLALOM (y: ~104 -> 184) ====================
+  const downhillSteps = [
+    { w: 96, dy: 18, foe: "slide_penguin", icy: true },
+    { w: 108, dy: 20, foe: "snowball_roller", icy: true },
+    { w: 94, dy: 20, foe: "glacier_ram", icy: false },
+    { w: 112, dy: 22, foe: "slide_penguin", icy: true },
+  ];
+  for (let i = 0; i < downhillSteps.length; i += 1) {
+    const st = downhillSteps[i];
+    curY += st.dy;
+    addGround(cursorX, st.w, curY);
+    if (st.icy) {
+      icePatches.push({ x: cursorX + 8, w: st.w - 16, y: curY });
+    }
+    if (i % 2 === 0) {
+      addPine(cursorX + 18, curY, 1.12);
+      platforms.push({ x: cursorX + 32, y: curY - 26, w: 42, h: 6, style: "ice" });
+      pickups.push({ id: `sp_${nextUid()}`, kind: "acorn", x: cursorX + 53, y: curY - 36, collected: false });
+    } else {
+      addPine(cursorX + st.w - 18, curY, 1.26);
+      enemies.push(spawnEnemy("frost_wisp", cursorX + Math.floor(st.w / 2), curY - 46, { uid: nextUid(), patrolRange: 28 }));
+    }
+    enemies.push(spawnEnemy(st.foe, cursorX + Math.floor(st.w * 0.62), curY, { uid: nextUid(), patrolRange: 28 }));
+    cursorX += st.w;
+  }
+
+  // Approach flat into the Frozen Mountain base
+  const tunnelY = curY; // 184
+  addGround(cursorX, 82, tunnelY);
+  addPine(cursorX + 26, tunnelY, 1.35);
+  enemies.push(spawnEnemy("snow_brawler", cursorX + 54, tunnelY, { uid: nextUid(), patrolRange: 20 }));
+  cursorX += 82;
+
+  // ==================== 4. FROZEN MOUNTAIN TUNNEL — MINIBOSS (Frosthorn Yeti) ====================
+  const tunnelX = cursorX;
+  const tunnelW = 286;
+  const tunnelCeilY = tunnelY - 78;
+  addGround(tunnelX, tunnelW, tunnelY);
+  // Solid ice-rock tunnel ceiling inside the towering mountain
+  solids.push({ x: tunnelX, y: tunnelCeilY - 12, w: tunnelW, h: 20, style: "ice_ceiling" });
+  icePatches.push({ x: tunnelX + 58, w: 176, y: tunnelY });
+  oneWayWalls.push({
+    id: "temple_entry",
+    x: tunnelX + 8,
+    y: tunnelCeilY + 8,
+    w: 8,
+    h: tunnelY - (tunnelCeilY + 8),
+    allowDir: 1,
+    style: "ice_gate",
+  });
+  platforms.push({ x: tunnelX + 18, y: tunnelY - 26, w: 38, h: 6, style: "snow" }); // drop-in ledge
+
+  // 4 hanging ceiling icicles Frosthorn Yeti shakes loose on stomp!
+  addIcicle(tunnelX + 88, tunnelCeilY + 8, { tunnelIcicle: true });
+  addIcicle(tunnelX + 136, tunnelCeilY + 8, { tunnelIcicle: true });
+  addIcicle(tunnelX + 184, tunnelCeilY + 8, { tunnelIcicle: true });
+  addIcicle(tunnelX + 228, tunnelCeilY + 8, { tunnelIcicle: true });
+
+  const minibossMarkerX = tunnelX + 194;
+  enemies.push(
+    spawnEnemy("frosthorn_yeti", minibossMarkerX, tunnelY, {
+      id: "temple_miniboss",
+      active: false,
+      state: "stalk",
+      patrolRange: 64,
+      arenaMinX: tunnelX + 56,
+      arenaMaxX: tunnelX + tunnelW - 34,
+    }),
+  );
+
+  doors.push({
+    id: "temple_exit",
+    x: tunnelX + tunnelW - 10,
+    y: tunnelCeilY + 8,
+    w: 10,
+    h: tunnelY - (tunnelCeilY + 8),
+    open: false,
+    openProgress: 0,
+    style: "ice_gate",
+  });
+
+  const templeZone = {
+    x: tunnelX,
+    y: tunnelCeilY,
+    w: tunnelW,
+    h: tunnelY - tunnelCeilY,
+    entered: false,
+    style: "mountain_tunnel",
+    peakY: tunnelCeilY - 76,
+    floorY: tunnelY,
+    ceilY: tunnelCeilY,
+  };
+  cursorX = tunnelX + tunnelW;
+
+  // ==================== 5. SECRET HEALING HOT-SPRING VAULT ====================
+  addGround(cursorX, 30, tunnelY);
+  addPine(cursorX + 14, tunnelY, 1.15);
+  cursorX += 30;
+
+  const secretX = cursorX;
+  const secretW = 184;
+  const secretFloorY = tunnelY + 58; // 242
+
+  // Vault floor & side enclosure walls
+  solids.push({ x: secretX - 10, y: secretFloorY, w: secretW + 20, h: 48, style: "snow_vault_floor" });
+  solids.push({ x: secretX - 10, y: tunnelY + 6, w: 10, h: secretFloorY - (tunnelY + 6), style: "snow_ground" });
+  solids.push({ x: secretX + secretW, y: tunnelY + 6, w: 10, h: secretFloorY - (tunnelY + 6), style: "snow_ground" });
+
+  // 8 individual Thin Ice tiles spanning across the Hot Spring (ONLY stepped tile cracks & falls!)
+  const thinTileW = 19;
+  for (let i = 0; i < 8; i += 1) {
+    thinIceTiles.push({
+      id: `snow_thin_ice_${i}`,
+      x: secretX + i * thinTileW,
+      y: tunnelY,
+      w: thinTileW,
+      h: 6,
+      state: "solid", // "solid" | "cracking" | "fallen"
+      timer: 0,
+      fallOffset: 0,
+    });
+  }
+
+  // Healing Hot-Spring Pool (+HP when Pip wades in!) + 2 Treasure Chests + Tall Hot Water Jet back up!
+  hotSpringPools.push({
+    id: "snow_hot_spring",
+    x: secretX + 44,
+    y: secretFloorY,
+    w: 68,
+    h: 10,
+  });
+  hotWaterJets.push({
+    id: "snow_hot_jet",
+    x: secretX + 154,
+    y: secretFloorY,
+    w: 28,
+    topY: tunnelY - 14,
+  });
+  chests.push({ id: `sch_${nextUid()}`, x: secretX + 20, y: secretFloorY, opened: false, reward: "potion_bundle", style: "wood" });
+  chests.push({ id: `sch_${nextUid()}`, x: secretX + 130, y: secretFloorY, opened: false, reward: "acorn_cache", style: "wood" });
+
+  const secretRoom = {
+    x: secretX,
+    y: tunnelY + 6,
+    w: secretW,
+    h: secretFloorY - (tunnelY + 6),
+    surfaceY: tunnelY,
+    floorY: secretFloorY,
+    style: "hot_spring",
+  };
+  cursorX = secretX + secretW;
+
+  // ==================== 6. BLIZZARD SUMMIT ASCENT (Uphill y: 184 -> 66 with Wind & Heavy Snow!) ====================
+  addGround(cursorX, 64, tunnelY);
+  addPine(cursorX + 28, tunnelY, 1.3);
+  cursorX += 64;
+  curY = tunnelY;
+
+  const summitChunks = shuffle(rng, [
+    "blizzard_gap",
+    "blizzard_stairs",
+    "blizzard_icicles",
+    "blizzard_ram_cliff",
+    "blizzard_fortress",
+    "blizzard_drift_leap",
+  ]);
+
+  for (let i = 0; i < summitChunks.length; i += 1) {
+    const ch = summitChunks[i];
+    const intensity = Number((0.45 + (i / (summitChunks.length - 1)) * 0.55).toFixed(2));
+    const startX = cursorX;
+
+    if (ch === "blizzard_gap") {
+      addGround(cursorX, 50, curY);
+      snowdrifts.push({ id: `sd_${nextUid()}`, x: cursorX + 20, y: curY, w: 22, bounceTimer: 0 });
+      platforms.push({ x: cursorX + 60, y: curY - 26, w: 40, h: 6, style: "ice" });
+      pickups.push({ id: `sp_${nextUid()}`, kind: "acorn", x: cursorX + 80, y: curY - 36, collected: false });
+      enemies.push(spawnEnemy("frost_wisp", cursorX + 82, curY - 54, { uid: nextUid(), patrolRange: 28 }));
+      addGround(cursorX + 112, 74, curY - 20);
+      icePatches.push({ x: cursorX + 120, w: 58, y: curY - 20 });
+      enemies.push(spawnEnemy("slide_penguin", cursorX + 150, curY - 20, { uid: nextUid(), patrolRange: 24 }));
+      curY -= 20;
+      cursorX += 186;
+    } else if (ch === "blizzard_stairs") {
+      addGround(cursorX, 58, curY - 8);
+      addPine(cursorX + 18, curY - 8, 1.05);
+      enemies.push(spawnEnemy("snowball_roller", cursorX + 40, curY - 8, { uid: nextUid(), patrolRange: 16 }));
+      addGround(cursorX + 58, 62, curY - 16);
+      icePatches.push({ x: cursorX + 66, w: 46, y: curY - 16 });
+      enemies.push(spawnEnemy("frost_slime", cursorX + 94, curY - 16, { uid: nextUid(), patrolRange: 18 }));
+      addGround(cursorX + 120, 62, curY - 22);
+      platforms.push({ x: cursorX + 98, y: curY - 46, w: 40, h: 6, style: "snow" });
+      enemies.push(spawnEnemy("snow_brawler", cursorX + 154, curY - 22, { uid: nextUid(), patrolRange: 20 }));
+      curY -= 22;
+      cursorX += 182;
+    } else if (ch === "blizzard_icicles") {
+      addGround(cursorX, 166, curY - 16);
+      icePatches.push({ x: cursorX + 18, w: 128, y: curY - 16 });
+      platforms.push({ x: cursorX + 24, y: curY - 64, w: 118, h: 10, style: "snow_arch" });
+      addIcicle(cursorX + 44, curY - 54);
+      addIcicle(cursorX + 82, curY - 54);
+      addIcicle(cursorX + 120, curY - 54);
+      enemies.push(spawnEnemy("glacier_ram", cursorX + 114, curY - 16, { uid: nextUid(), patrolRange: 34 }));
+      curY -= 16;
+      cursorX += 166;
+    } else if (ch === "blizzard_ram_cliff") {
+      addGround(cursorX, 164, curY - 18);
+      platforms.push({ x: cursorX + 34, y: curY - 42, w: 38, h: 6, style: "snow" });
+      platforms.push({ x: cursorX + 96, y: curY - 42, w: 38, h: 6, style: "snow" });
+      enemies.push(spawnEnemy("glacier_ram", cursorX + 106, curY - 18, { uid: nextUid(), patrolRange: 36 }));
+      enemies.push(spawnEnemy("frost_wisp", cursorX + 68, curY - 68, { uid: nextUid(), patrolRange: 30 }));
+      addPine(cursorX + 148, curY - 18, 0.96);
+      curY -= 18;
+      cursorX += 164;
+    } else if (ch === "blizzard_fortress") {
+      addGround(cursorX, 168, curY - 20);
+      platforms.push({ x: cursorX + 30, y: curY - 46, w: 84, h: 6, style: "snow" });
+      addIceBlock(cursorX + 54, curY - 46, 18, 26);
+      chests.push({ id: `sch_${nextUid()}`, x: cursorX + 88, y: curY - 20, opened: false, reward: "potion", style: "wood" });
+      enemies.push(spawnEnemy("snow_brawler", cursorX + 26, curY - 20, { uid: nextUid(), patrolRange: 16 }));
+      enemies.push(spawnEnemy("slide_penguin", cursorX + 134, curY - 20, { uid: nextUid(), patrolRange: 22 }));
+      curY -= 20;
+      cursorX += 168;
+    } else {
+      addGround(cursorX, 58, curY - 8);
+      snowdrifts.push({ id: `sd_${nextUid()}`, x: cursorX + 26, y: curY - 8, w: 22, bounceTimer: 0 });
+      addGround(cursorX + 74, 92, curY - 24);
+      icePatches.push({ x: cursorX + 82, w: 68, y: curY - 24 });
+      enemies.push(spawnEnemy("frost_wisp", cursorX + 66, curY - 56, { uid: nextUid(), patrolRange: 24 }));
+      enemies.push(spawnEnemy("snowball_roller", cursorX + 126, curY - 24, { uid: nextUid(), patrolRange: 24 }));
+      curY -= 24;
+      cursorX += 166;
+    }
+
+    blizzardZones.push({ x: startX, w: cursorX - startX, intensity });
+  }
+
+  // ==================== 7. BOREALIS MOUNTAIN SUMMIT BOSS ARENA & PORTAL ====================
+  const summitY = Math.max(66, curY);
+  const summitX = cursorX + 10;
+  const summitW = 286;
+  addGround(cursorX, 14, summitY);
+  addGround(summitX, summitW, summitY);
+  icePatches.push({ x: summitX + 58, w: 164, y: summitY });
+
+  oneWayWalls.push({
+    id: "boss_arena_entry",
+    x: summitX,
+    y: summitY - 70,
+    w: 8,
+    h: 70,
+    allowDir: 1,
+    style: "ice_gate",
+  });
+
+  // 2 comfortable jump platforms (26px above summit floor — well inside Pip's ~31px jump reach!)
+  platforms.push({ x: summitX + 38, y: summitY - 26, w: 40, h: 6, style: "snow" });
+  platforms.push({ x: summitX + 168, y: summitY - 26, w: 40, h: 6, style: "snow" });
+
+  const bossZone = {
+    x: summitX,
+    y: summitY - 78,
+    w: summitW,
+    h: 88,
+    floorY: summitY,
+    entered: false,
+  };
+
+  const bossMarkerX = summitX + 184;
+  enemies.push(
+    spawnEnemy("borealis_dragon", bossMarkerX, summitY, {
+      id: "stage_boss",
+      active: false,
+      state: "stalk",
+      patrolRange: 72,
+      arenaMinX: summitX + 36,
+      arenaMaxX: summitX + summitW - 44,
+    }),
+  );
+  blizzardZones.push({ x: summitX, w: summitW, intensity: 0.68 });
+
+  const portal = {
+    x: summitX + summitW - 22,
+    y: summitY,
+    unlocked: false,
+    visible: false,
+  };
+
+  const stageLength = summitX + summitW + 44;
+  const maxHeroX = summitX + summitW - 8;
+
+  return {
+    stage: 6,
+    theme: "snowy_peaks",
+    name: "The Snowy Peaks",
+    winterHero: true,
+    noSurfaceGround: true,
+    seed: seed >>> 0,
+    length: stageLength,
+    maxHeroX,
+    heroStartX,
+    heroStartY,
+    groundY: heroStartY,
+    worldMinY: -40,
+    worldMaxY: WORLD_MAX_Y,
+    minibossMarkerX,
+    bossMarkerX,
+    templeZone,
+    secretRoom,
+    bossZone,
+    platforms,
+    solids,
+    breakableWalls,
+    icePatches,
+    icicles,
+    snowdrifts,
+    blizzardZones,
+    thinIceTiles,
+    hotSpringPools,
+    hotWaterJets,
+    pines,
+    floorGaps: [],
+    waterZones: [],
+    lavaZones: [],
+    ladders: [],
+    ghostBlocks: [],
+    oneWayWalls,
+    doors,
+    springs: [],
+    spikes: [],
+    pickups,
+    chests,
+    enemies,
+    scenery,
+    portal,
+  };
+}
+
 export function generateStage(stageNum = 1, seed = 1) {
   if (stageNum === 2) {
     return generateForestStage(seed);
@@ -3127,6 +3617,9 @@ export function generateStage(stageNum = 1, seed = 1) {
   }
   if (stageNum === 5) {
     return generateMineStage(seed);
+  }
+  if (stageNum === 6) {
+    return generateSnowyPeaksStage(seed);
   }
   return generateGrasslandStage(seed);
 }

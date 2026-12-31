@@ -13,6 +13,7 @@ import {
   generateGrasslandStage,
   generateMineStage,
   generateOceanStage,
+  generateSnowyPeaksStage,
   generateStage,
   generateVolcanoStage,
 } from "../src/levelGen.js";
@@ -21,6 +22,14 @@ import {
   drawBreakableWall,
   drawElevator,
   drawEnemySprite,
+  drawHangingIcicle,
+  drawHeroSprite,
+  drawHotSpringPool,
+  drawHotWaterJet,
+  drawIceBlockWall,
+  drawSnowdrift,
+  drawTallPineTree,
+  drawThinIceTile,
   drawTntPad,
   drawUnstableFloor,
   drawWallLantern,
@@ -1225,7 +1234,7 @@ test("Every enemy sprite in ENEMY_SPECS and all Mine props render cleanly across
     }
   }
 
-  // Verify Stage 5 Mine prop renderers cleanly too
+  // Verify Stage 5 Mine & Stage 6 Snowy Peaks prop renderers + Winter Pip cleanly too
   const blooms = [];
   drawBreakableWall(ctx, { x: 10, y: 10, w: 16, h: 48, hp: 2, maxHp: 3, kind: "mineable", broken: false }, 10, 10, 1.0, blooms);
   drawBreakableWall(ctx, { x: 40, y: 10, w: 24, h: 64, kind: "c4", broken: false, c4Planted: false }, 40, 10, 1.0, blooms);
@@ -1234,7 +1243,266 @@ test("Every enemy sprite in ENEMY_SPECS and all Mine props render cleanly across
   drawTntPad(ctx, { x: 30, y: 80, w: 50, h: 6, state: "counting", timer: 2.0 }, 30, 80, 1.0, blooms);
   drawUnstableFloor(ctx, { x: 30, y: 80, w: 20, h: 12, state: "shaking", fallOffset: 0 }, 30, 80, 1.0);
   drawWallLantern(ctx, 50, 50, 1.0, blooms);
+  drawTallPineTree(ctx, 80, 140, 62, 1.0);
+  drawThinIceTile(ctx, { x: 100, y: 120, w: 16, h: 6, state: "cracking", fallOffset: 0 }, 100, 120, 1.0);
+  drawHangingIcicle(ctx, { x: 120, y: 60, w: 8, h: 14, state: "wiggling" }, 120, 60, 1.0);
+  drawSnowdrift(ctx, { x: 140, y: 120, w: 20, h: 9, bounceAnim: 0.5 }, 140, 120, 1.0);
+  drawIceBlockWall(ctx, { x: 160, y: 90, w: 18, h: 32, hp: 2, maxHp: 3, broken: false }, 160, 90, blooms);
+  drawHotSpringPool(ctx, { x: 180, y: 140, w: 96, h: 12 }, 180, 140, 1.0, blooms);
+  drawHotWaterJet(ctx, { x: 240, y: 142, topY: 90, w: 28 }, 240, 142, 90, 1.0, blooms);
+  for (const act of ["idle", "walk", "attack", "bow", "drink"]) {
+    drawHeroSprite(ctx, 60, 100, { facing: 1, action: act, actionProgress: 0.4, winter: true }, 1.2, blooms);
+  }
   assert.ok(blooms.length > 0);
 });
+
+test("Stage 6 Snowy Peaks has Volcano-like length, uphill/downhill elevation, Frozen Mountain Tunnel, Hot-Spring Vault, Blizzard Ascent, and Borealis Summit", () => {
+  const s1 = generateStage(6, 606);
+  const s2 = generateSnowyPeaksStage(606);
+  const s3 = generateSnowyPeaksStage(919);
+
+  assert.equal(s1.theme, "snowy_peaks");
+  assert.equal(s1.winterHero, true);
+  assert.equal(s1.noSurfaceGround, true);
+  assert.ok(s1.length >= 3000, `Expected Volcano-scale length >= 3000px, got ${s1.length}`);
+  assert.deepEqual(s1.platforms, s2.platforms);
+  assert.notEqual(
+    JSON.stringify(s1.enemies.map((e) => [e.type, e.x, e.y])),
+    JSON.stringify(s3.enemies.map((e) => [e.type, e.x, e.y])),
+    "Expected procedural variation across seeds in Snowy Peaks",
+  );
+
+  // Varied uphill & downhill elevation (summit climbs high while valley drops low!)
+  const snowGrounds = s1.solids.filter((so) => so.style === "snow_ground");
+  const minGroundY = Math.min(...snowGrounds.map((so) => so.y));
+  const maxGroundY = Math.max(...snowGrounds.map((so) => so.y));
+  assert.ok(minGroundY <= 72, `Expected high snowy summit <= 72, got ${minGroundY}`);
+  assert.ok(maxGroundY >= 176, `Expected downhill valley >= 176, got ${maxGroundY}`);
+
+  // Tall snow-draped pine trees in the background
+  assert.ok((s1.pines || []).length >= 12);
+  assert.ok(s1.pines.every((t) => t.h >= 50));
+
+  // Frozen Mountain Tunnel miniboss arena with Frosthorn Yeti + 4 hanging tunnel icicles
+  assert.equal(s1.templeZone.style, "mountain_tunnel");
+  const yeti = s1.enemies.find((e) => e.id === "temple_miniboss");
+  assert.equal(yeti.type, "frosthorn_yeti");
+  assert.equal(yeti.isMiniboss, true);
+  const tunnelIcicles = s1.icicles.filter((ic) => ic.tunnelIcicle);
+  assert.equal(tunnelIcicles.length, 4);
+
+  // Secret Healing Hot-Spring Vault with 8 individual Thin Ice tiles, Healing Pool, 2 chests, and Hot Water Jet
+  assert.equal(s1.secretRoom.style, "hot_spring");
+  assert.equal(s1.thinIceTiles.length, 8);
+  assert.equal(s1.hotSpringPools.length, 1);
+  assert.equal(s1.hotWaterJets.length, 1);
+  const vaultChests = s1.chests.filter((c) => c.x >= s1.secretRoom.x && c.x <= s1.secretRoom.x + s1.secretRoom.w);
+  assert.equal(vaultChests.length, 2);
+
+  // Blizzard Summit Ascent zones climb toward the Borealis Mountain Summit
+  assert.ok((s1.blizzardZones || []).length >= 4);
+
+  // Borealis Frost Dragon summit boss + 2 reachable jump platforms (20..28px above summit floor)
+  const boss = s1.enemies.find((e) => e.id === "stage_boss");
+  assert.equal(boss.type, "borealis_dragon");
+  assert.equal(boss.isBoss, true);
+  const summitPlats = s1.platforms.filter(
+    (p) => p.x >= s1.bossZone.x && p.x <= s1.bossZone.x + s1.bossZone.w,
+  );
+  assert.equal(summitPlats.length, 2);
+  for (const p of summitPlats) {
+    const clearance = s1.bossZone.floorY - p.y;
+    assert.ok(clearance >= 20 && clearance <= 28, `Summit platform should be reachable, got clearance=${clearance}`);
+  }
+});
+
+test("Stage 6 Thin Ice drops ONLY walked-on tiles, Hot Spring heals Pip, Hot Water Jet boosts Pip up, Icicles fall, and Ice Blocks shatter", () => {
+  const stage = generateSnowyPeaksStage(606);
+  const qs = createInitialQuestState(606);
+  qs.maxHp = 80;
+  qs.hp = 40;
+  let crackSfx = 0;
+  let shatterSfx = 0;
+  let bounceSfx = 0;
+  let healSfx = 0;
+
+  const sceneStub = {
+    stage,
+    questState: qs,
+    time: 0,
+    shakeTimer: 0,
+    finished: false,
+    hero: {
+      x: 40,
+      y: stage.heroStartY,
+      w: 10,
+      h: 17,
+      facing: 1,
+      vx: 0,
+      vy: 0,
+      onGround: true,
+      invulnTimer: 0,
+      swordHitIds: new Set(),
+    },
+    sfx: {
+      playIcicleCrack() { crackSfx += 1; },
+      playIceShatter() { shatterSfx += 1; },
+      playSteamVent() { bounceSfx += 1; },
+      playBounce() { bounceSfx += 1; },
+      playPotion() { healSfx += 1; },
+      playHit() {},
+    },
+    _getActiveSolids: GrasslandGameScene.prototype._getActiveSolids,
+    _addPopup() {},
+    _emitHud() {},
+    _damageHero() {},
+    _damageEnemy() {},
+  };
+
+  // 1. Step onto Thin Ice tile #1 -> ONLY tile #1 cracks and falls; untouched tiles #0 and #2..7 stay solid!
+  const t1 = stage.thinIceTiles[1];
+  sceneStub.hero.x = t1.x + t1.w / 2;
+  sceneStub.hero.y = t1.y;
+  sceneStub.hero.onGround = true;
+  GrasslandGameScene.prototype._updateSnowyPeaksMechanics.call(sceneStub, 0.05);
+  assert.equal(t1.state, "cracking");
+  assert.equal(crackSfx, 1);
+  assert.equal(stage.thinIceTiles[0].state, "solid");
+  assert.equal(stage.thinIceTiles[2].state, "solid");
+  GrasslandGameScene.prototype._updateSnowyPeaksMechanics.call(sceneStub, 0.4);
+  assert.equal(t1.state, "fallen");
+  for (let i = 0; i < stage.thinIceTiles.length; i += 1) {
+    if (i === 1) continue;
+    assert.equal(stage.thinIceTiles[i].state, "solid", `Untouched thin ice tile #${i} must remain solid`);
+  }
+
+  // 2. Wading into the Healing Hot-Spring Pool heals Pip steadily up to maxHp!
+  const pool = stage.hotSpringPools[0];
+  sceneStub.hero.x = pool.x + pool.w / 2;
+  sceneStub.hero.y = pool.y + 4;
+  GrasslandGameScene.prototype._updateSnowyPeaksMechanics.call(sceneStub, 1.0);
+  assert.ok(qs.hp > 40, `Expected Hot Spring to heal Pip above 40 HP, got ${qs.hp}`);
+  assert.ok(healSfx >= 1);
+  GrasslandGameScene.prototype._updateSnowyPeaksMechanics.call(sceneStub, 4.0);
+  assert.equal(qs.hp, qs.maxHp);
+
+  // 3. Hot Water Jet boosts Pip cleanly back up toward surface level!
+  const jet = stage.hotWaterJets[0];
+  sceneStub.hero.x = jet.x + jet.w / 2;
+  sceneStub.hero.y = jet.y - 4;
+  sceneStub.hero.vy = 0;
+  GrasslandGameScene.prototype._updateSnowyPeaksMechanics.call(sceneStub, 0.05);
+  assert.ok(sceneStub.hero.vy <= -180, `Expected Hot Water Jet upward velocity <= -180, got ${sceneStub.hero.vy}`);
+  assert.ok(bounceSfx >= 1);
+
+  // 4. Hanging Icicle wiggles when Pip walks underneath, falls, and shatters on impact!
+  const ic = stage.icicles.find((c) => !c.tunnelIcicle);
+  sceneStub.hero.x = ic.x;
+  sceneStub.hero.y = ic.y + 38;
+  GrasslandGameScene.prototype._updateSnowyPeaksMechanics.call(sceneStub, 0.05);
+  assert.equal(ic.state, "wiggling");
+  GrasslandGameScene.prototype._updateSnowyPeaksMechanics.call(sceneStub, 0.5);
+  assert.equal(ic.state, "falling");
+  GrasslandGameScene.prototype._updateSnowyPeaksMechanics.call(sceneStub, 1.2);
+  assert.equal(ic.state, "shattered");
+  assert.ok(shatterSfx >= 1);
+
+  // 5. Sword slashes shatter a Glacier Ice Block wall!
+  const iceWall = stage.breakableWalls.find((bw) => bw.style === "ice_block");
+  assert.ok(iceWall, "Expected at least one breakable glacier ice block in Stage 6");
+  sceneStub.hero.x = iceWall.x - 6;
+  sceneStub.hero.y = iceWall.y + iceWall.h;
+  sceneStub.hero.facing = 1;
+  for (let i = 0; i < iceWall.maxHp; i += 1) {
+    sceneStub.hero.swordHitIds.clear();
+    GrasslandGameScene.prototype._checkHeroSwordHits.call(sceneStub);
+  }
+  assert.equal(iceWall.broken, true);
+});
+
+test("Stage 6 Frosthorn Yeti shakes tunnel icicles loose and Borealis Frost Dragon rotates all 4 attacks with Aurora Breath hitbox", () => {
+  const stage = generateSnowyPeaksStage(606);
+  const yeti = stage.enemies.find((e) => e.id === "temple_miniboss");
+  const boss = stage.enemies.find((e) => e.id === "stage_boss");
+  const qs = createInitialQuestState(606);
+  let heroHits = 0;
+
+  const sceneStub = {
+    stage,
+    questState: qs,
+    time: 0,
+    shakeTimer: 0,
+    finished: false,
+    projectiles: [],
+    hero: { x: boss.x - 32, y: boss.homeY, w: 10, h: 17, invulnTimer: 0 },
+    sfx: {
+      playYetiRoar() {},
+      playIceSlide() {},
+      playSnowGust() {},
+      playIcicleCrack() {},
+      playBossFall() {},
+      playEnemyDefeat() {},
+    },
+    stageStats: { enemiesDefeated: 0, xpEarned: 0, acornsEarned: 0, potionsUsed: 0 },
+    _addPopup() {},
+    _damageHero() {
+      heroHits += 1;
+    },
+  };
+
+  // Frosthorn Yeti strictly rotates stomp -> roll -> breath
+  yeti.active = true;
+  const yetiMoves = [];
+  for (let i = 0; i < 3; i += 1) {
+    yeti.state = "stalk";
+    yeti.stateTimer = 1.2;
+    GrasslandGameScene.prototype._updateFrosthornYeti.call(sceneStub, yeti, 0.05, -40, 40, yeti.homeY);
+    yetiMoves.push(yeti.state);
+  }
+  assert.deepEqual(yetiMoves, ["stomp", "roll", "breath"]);
+
+  // Frosthorn Yeti stomp shakes hanging tunnel icicles loose & spawns twin ground ice_waves!
+  yeti.state = "stomp";
+  yeti.stateTimer = 0.44;
+  yeti.moveFired = false;
+  GrasslandGameScene.prototype._updateFrosthornYeti.call(sceneStub, yeti, 0.05, -40, 40, yeti.homeY);
+  assert.equal(sceneStub.projectiles.filter((p) => p.kind === "ice_wave").length, 2);
+  const wigglingTunnelIcicles = stage.icicles.filter((ic) => ic.tunnelIcicle && ic.state === "wiggling");
+  assert.equal(wigglingTunnelIcicles.length, 4);
+
+  // Borealis Frost Dragon strictly rotates all 4 attacks: breath -> swoop -> barrage -> slam
+  boss.active = true;
+  const dragonMoves = [];
+  for (let i = 0; i < 4; i += 1) {
+    boss.state = "stalk";
+    boss.stateTimer = 1.2;
+    GrasslandGameScene.prototype._updateBorealisDragon.call(sceneStub, boss, 0.05, -40, 40, boss.homeY);
+    dragonMoves.push(boss.state);
+  }
+  assert.deepEqual(dragonMoves, ["breath", "swoop", "barrage", "slam"]);
+
+  // Aurora Frost Breath damages Pip continuously in front of the dragon & fires frost bolts
+  sceneStub.projectiles = [];
+  boss.state = "breath";
+  boss.breathDir = -1;
+  boss.stateTimer = 0.45;
+  boss.moveFired = false;
+  sceneStub.hero.x = boss.x - 36;
+  sceneStub.hero.y = boss.homeY;
+  GrasslandGameScene.prototype._updateBorealisDragon.call(sceneStub, boss, 0.05, -36, 36, boss.homeY);
+  assert.equal(heroHits, 1, "Expected Aurora Frost Breath beam to damage Pip");
+  assert.equal(sceneStub.projectiles.filter((p) => p.kind === "frost_bolt").length, 2);
+
+  // Enrages below 45% HP into BOREALIS FURY and persists peacefully snoozing on defeat
+  boss.hp = Math.floor(boss.maxHp * 0.4);
+  GrasslandGameScene.prototype._updateBorealisDragon.call(sceneStub, boss, 0.05, -36, 36, boss.homeY);
+  assert.equal(boss.enraged, true);
+
+  GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, boss);
+  assert.equal(boss.persistDefeated, true);
+  GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, yeti);
+  assert.equal(yeti.persistDefeated, true);
+});
+
 
 

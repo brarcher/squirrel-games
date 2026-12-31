@@ -33,6 +33,7 @@ const STAGE_ICONS = {
   3: "🌊",
   4: "🌋",
   5: "⛏️",
+  6: "❄️",
 };
 
 class SquirrelQuestApp {
@@ -514,15 +515,17 @@ class SquirrelQuestApp {
     this.questState.location = stageData.name;
     this.music.setSilent(false);
     const exploreTheme =
-      stageData.theme === "mine"
-        ? "mine"
-        : stageData.theme === "volcano"
-          ? "volcano"
-          : stageData.theme === "ocean"
-            ? "ocean"
-            : stageData.theme === "forest"
-              ? "forest"
-              : "grassland";
+      stageData.theme === "snowy_peaks"
+        ? "snowy_peaks"
+        : stageData.theme === "mine"
+          ? "mine"
+          : stageData.theme === "volcano"
+            ? "volcano"
+            : stageData.theme === "ocean"
+              ? "ocean"
+              : stageData.theme === "forest"
+                ? "forest"
+                : "grassland";
     this.music.setTheme(exploreTheme);
     this.gameScene.loadStage(this.questState, stageData);
     this._syncAudioUi();
@@ -633,15 +636,17 @@ class SquirrelQuestApp {
         this.music.setSilent(false);
         const curTheme = this.gameScene.stage?.theme;
         const exploreTheme =
-          curTheme === "mine"
-            ? "mine"
-            : curTheme === "volcano"
-              ? "volcano"
-              : curTheme === "ocean"
-                ? "ocean"
-                : curTheme === "forest"
-                  ? "forest"
-                  : "grassland";
+          curTheme === "snowy_peaks"
+            ? "snowy_peaks"
+            : curTheme === "mine"
+              ? "mine"
+              : curTheme === "volcano"
+                ? "volcano"
+                : curTheme === "ocean"
+                  ? "ocean"
+                  : curTheme === "forest"
+                    ? "forest"
+                    : "grassland";
         const targetTheme =
           info.activeBoss && info.activeBoss.kind === "boss"
             ? "boss"
