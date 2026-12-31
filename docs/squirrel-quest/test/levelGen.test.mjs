@@ -856,6 +856,17 @@ test("Stage 5 Mine generates a deterministic 3-floor single-path cavern with 3 e
     272,
   );
   assert.equal(supportY, 272);
+
+  // Regression check: EVERY suspended platform in Stage 5 must have >= 24px ceiling headroom (Pip h=17)
+  for (const p of m1.platforms) {
+    let minClear = Infinity;
+    for (const s of m1.solids) {
+      if (s.x + s.w > p.x + 3 && s.x < p.x + p.w - 3 && s.y + s.h <= p.y) {
+        minClear = Math.min(minClear, p.y - (s.y + s.h));
+      }
+    }
+    assert.ok(minClear >= 24, `Platform (${p.x}..${p.x + p.w}, y=${p.y}) only has ${minClear}px headroom`);
+  }
 });
 
 test("Stage 5 Mine mechanics: C4 pickup & auto-plant blast, sword-breakable walls, elevators, 5s TNT (50 HP), and 2s unstable earth collapse", () => {

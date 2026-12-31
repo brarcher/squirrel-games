@@ -2444,8 +2444,8 @@ export function generateMineStage(seed = 1) {
   // Hatch at x = 14..42 for Far-Left F2-Upper -> F3 Ladder
   addSolid(42, F3_Y, 890, 14, "mine_rock");             // F3 Left + Wiggle #2 + C4 + Spikes + Shaft
   // Hatch at x = 932..962 for Grand Central Ladder (F3 -> F1)
-  addSolid(962, F3_Y, 276, 14, "mine_rock");            // F3 central divider slab
-  // Hatch at x = 1238..1278 for Elevator #3 ramp ascent onto F3!
+  addSolid(962, F3_Y, 236, 14, "mine_rock");            // F3 central divider slab (x=962..1198)
+  // Wide open hatch at x = 1198..1278 for Elevator #3 timber ramp ascent onto F3 (full headroom!)
   addSolid(1278, F3_Y, 36, 14, "mine_rock");            // Pre-Unstable bridge ledge (1278..1314)
   // NOTE: x = 1314..1474 is 2-second UNSTABLE EARTH BRIDGE (open chute underneath!)
   addSolid(1474, F3_Y, 258, 14, "mine_rock");           // Between drop chute & Boss Ladder
@@ -2898,13 +2898,13 @@ export function generateMineStage(seed = 1) {
     trap: false,
   });
 
-  // Stepped timber climb from F2 Upper (y = 176) up through F3 hatch (x = 1238..1278) onto F3 (y = 104)!
+  // Stepped timber climb from F2 Upper (y = 176) up through wide F3 hatch (x = 1198..1278) onto F3 (y = 104)!
   platforms.push(
-    { x: 1176, y: F2_UP_Y - 22, w: 34, h: 6, style: "mine_wood" },
-    { x: 1210, y: F2_UP_Y - 46, w: 34, h: 6, style: "mine_wood" },
-    { x: 1242, y: F3_Y + 6, w: 34, h: 6, style: "mine_wood" },
+    { x: 1174, y: F2_UP_Y - 24, w: 34, h: 6, style: "mine_wood" },
+    { x: 1212, y: F2_UP_Y - 48, w: 34, h: 6, style: "mine_wood" },
+    { x: 1244, y: F3_Y + 4, w: 32, h: 6, style: "mine_wood" },
   );
-  pickups.push({ id: `mac_${nextUid()}`, type: "acorn", x: 1226, y: F2_UP_Y - 56, collected: false });
+  pickups.push({ id: `mac_${nextUid()}`, type: "acorn", x: 1228, y: F2_UP_Y - 58, collected: false });
 
   // ==================== 7. FLOOR 3 MID-RIGHT — 2-SECOND UNSTABLE EARTH COLLAPSE TRAP! ====================
   // One-way wall sits right at the edge of the collapsing bridge so there is no way back!
