@@ -222,6 +222,13 @@ export const SFX_CATALOG = [
     description: "Upbeat pop fanfare when a foe is vanquished.",
   },
   {
+    id: "hero_defeat",
+    method: "playHeroDefeat",
+    label: "Pip Fallen / KO Cue",
+    category: "Milestones",
+    description: "Gentle descending RPG cue played as Pip tumbles over after running out of HP.",
+  },
+  {
     id: "boss_fall",
     method: "playBossFall",
     label: "Boss Defeated & Fall",
@@ -492,6 +499,20 @@ export class QuestSfx {
   playEnemyDefeat() {
     this._tone(330, 520, 0.09, "triangle", 0.11);
     this._tone(520, 780, 0.14, "sine", 0.1, 0.06);
+  }
+
+  playHeroDefeat() {
+    // Gentle poignant descending 4-note RPG KO cue (~1.15s)
+    const notes = [
+      { f: 392.0, d: 0.22, t: 0.08, type: "triangle", g: 0.13 }, // G4
+      { f: 349.23, d: 0.22, t: 0.3, type: "triangle", g: 0.12 }, // F4
+      { f: 329.63, d: 0.24, t: 0.52, type: "triangle", g: 0.12 }, // E4
+      { f: 261.63, d: 0.55, t: 0.76, type: "triangle", g: 0.13 }, // C4
+      { f: 196.0, d: 0.55, t: 0.78, type: "sine", g: 0.08 }, // G3 low warmth
+    ];
+    for (const n of notes) {
+      this._tone(n.f, n.f * 0.992, n.d, n.type, n.g, n.t);
+    }
   }
 
   playBossFall() {

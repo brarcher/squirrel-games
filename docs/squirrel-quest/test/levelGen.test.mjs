@@ -1611,6 +1611,106 @@ test("Stage 6 Slide Penguin slides down drop-off ledges toward Pip and bounces o
   assert.equal(penguin.state, "waddle");
 });
 
+test("Lethal damage plays Pip KO fall-over animation for ~1.85s before invoking onHeroDefeated, and renders KO pose across all outfits", () => {
+  const stage = generateSnowyPeaksStage(606);
+  const qs = createInitialQuestState(606);
+  qs.hp = 4;
+  qs.defense = 0;
+
+  let defeatCalls = 0;
+  let defeatSfxCalls = 0;
+  const hudSnapshots = [];
+  const sceneStub = {
+    stage,
+    questState: qs,
+    paused: false,
+    finished: false,
+    time: 0,
+    shakeTimer: 0,
+    cameraX: 0,
+    cameraY: 0,
+    popups: [],
+    stageStats: { enemiesDefeated: 2, xpEarned: 45, acornsEarned: 9, potionsUsed: 1 },
+    hero: {
+      ...GrasslandGameScene.prototype._createHeroRuntime.call({}),
+      x: stage.heroStartX + 12,
+      y: stage.heroStartY - 14, // mid-air when taking the final blow!
+      facing: 1,
+      onGround: false,
+    },
+    sfx: {
+      playHeroHurt() {},
+      playHeroDefeat() { defeatSfxCalls += 1; },
+    },
+    clearInputs() {},
+    _addPopup() {},
+    _updatePopups: GrasslandGameScene.prototype._updatePopups,
+    _getActiveSolids: GrasslandGameScene.prototype._getActiveSolids,
+    _isOverFloorGap: GrasslandGameScene.prototype._isOverFloorGap,
+    _updateCamera: GrasslandGameScene.prototype._updateCamera,
+    _triggerHeroDefeat: GrasslandGameScene.prototype._triggerHeroDefeat,
+    _updateHeroDying: GrasslandGameScene.prototype._updateHeroDying,
+    _emitHud() {
+      hudSnapshots.push({ hp: this.questState.hp, heroDying: this.hero.dying });
+    },
+    onHeroDefeated() {
+      defeatCalls += 1;
+    },
+  };
+
+  // Final blow drops HP to 0 -> starts KO animation & plays defeat cue, does NOT open dialog immediately!
+  GrasslandGameScene.prototype._damageHero.call(sceneStub, 10, -1);
+  assert.equal(qs.hp, 0);
+  assert.equal(sceneStub.hero.dying, true);
+  assert.equal(sceneStub.hero.action, "ko");
+  assert.equal(sceneStub.finished, false);
+  assert.equal(defeatCalls, 0, "Dialog must not pop up immediately on final blow");
+  assert.equal(defeatSfxCalls, 1);
+  assert.equal(hudSnapshots[hudSnapshots.length - 1].heroDying, true);
+
+  // Mid-animation (~1.0s): Pip has landed on solid snow ground and is in the dizzy beat; dialog still hidden
+  for (let i = 0; i < 20; i += 1) {
+    GrasslandGameScene.prototype.update.call(sceneStub, 0.05);
+  }
+  assert.equal(sceneStub.finished, false);
+  assert.equal(defeatCalls, 0);
+  assert.equal(sceneStub.hero.onGround, true, "Pip should settle onto solid ground during KO fall");
+
+  // Complete remaining KO beat (~1.9s total) -> dialog triggers cleanly once!
+  for (let i = 0; i < 20; i += 1) {
+    GrasslandGameScene.prototype.update.call(sceneStub, 0.05);
+  }
+  assert.equal(sceneStub.finished, true);
+  assert.equal(defeatCalls, 1);
+
+  // Smoke-test KO sprite rendering across recoil, fall, and dizzy stars for all 3 outfits!
+  const noop = () => {};
+  const ctx = {
+    fillStyle: "",
+    globalAlpha: 1,
+    fillRect: noop,
+    save: noop,
+    restore: noop,
+    translate: noop,
+    scale: noop,
+    rotate: noop,
+  };
+  for (const variant of [
+    { winter: false, underwater: false },
+    { winter: true, underwater: false },
+    { winter: false, underwater: true },
+  ]) {
+    for (const koTimer of [0.1, 0.55, 1.25]) {
+      const blooms = [];
+      drawHeroSprite(ctx, 80, 120, { facing: 1, action: "ko", koTimer, ...variant }, 1.5, blooms);
+      if (koTimer >= 1.0) {
+        assert.ok(blooms.length > 0, "Expected dizzy star bloom on lying KO pose");
+      }
+    }
+  }
+});
+
+
 
 
 

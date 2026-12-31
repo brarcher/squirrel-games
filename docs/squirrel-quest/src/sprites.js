@@ -325,9 +325,26 @@ function drawUprightHeroSword(ctx, hx, hy) {
   px(ctx, hx, hy + 1, 2, 1, C.fur);
 }
 
+function drawDroppedHeroSword(ctx, x, y, tilt = 0) {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  if (tilt !== 0) ctx.rotate(tilt);
+  px(ctx, -8, -2, 5, 4, C.ink);
+  px(ctx, -7, -1, 1, 2, C.gem);
+  px(ctx, -6, -1, 3, 2, C.hilt);
+  px(ctx, -3, -4, 3, 8, C.ink);
+  px(ctx, -2, -3, 1, 6, C.goldHi);
+  px(ctx, 0, -2, 8, 4, C.ink);
+  px(ctx, 8, -1, 2, 2, C.ink);
+  px(ctx, 0, -1, 8, 1, C.bladeHi);
+  px(ctx, 0, 0, 7, 1, C.bladeShade);
+  px(ctx, 8, -1, 1, 2, C.bladeHi);
+  ctx.restore();
+}
+
 /**
  * Draws the approved Hero Scarf Squirrel anchored at (sx, sy) where sy is ground/feet level.
- * action: "idle" | "walk" | "jump" | "attack" | "bow" | "potion"
+ * action: "idle" | "walk" | "jump" | "attack" | "bow" | "potion" | "ko"
  */
 export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
   const {
@@ -337,7 +354,242 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
     invulnTimer = 0,
     underwater = false,
     winter = false,
+    koTimer = 0,
   } = state;
+
+  // Dedicated KO / Fallen animation: recoil + sword drop -> tip-over + puff -> lying flat with × eyes & orbiting stars!
+  if (action === "ko") {
+    const recoilT = Math.min(1, koTimer / 0.32);
+    const fallT = koTimer < 0.32 ? 0 : Math.min(1, (koTimer - 0.32) / 0.48);
+    const easeFall =
+      fallT < 0.8
+        ? (fallT / 0.8) * (fallT / 0.8)
+        : 1 - Math.sin(((fallT - 0.8) / 0.2) * Math.PI) * 0.08;
+    const hitFlash = koTimer < 0.16 && Math.floor(koTimer * 32) % 2 === 0;
+
+    drawFlipped(ctx, sx, facing, () => {
+      const yBase = Math.round(sy);
+
+      // 1. Pip's compact hero sword slips out and tumbles onto the ground in front
+      const swT = Math.min(1, koTimer / 0.58);
+      const swArc = Math.sin(swT * Math.PI) * 11;
+      const swX = 7 + swT * 10;
+      const swY = yBase - 5 + swT * 3 - swArc;
+      drawDroppedHeroSword(ctx, swX, swY, (1 - swT) * -1.4);
+
+      // 2. Biome-matched impact puff right as Pip lands flat (~0.68s - 1.2s)
+      if (koTimer >= 0.68 && koTimer <= 1.2) {
+        const pt = (koTimer - 0.68) / 0.52;
+        const puffColor = underwater ? C.bubble : winter ? C.snowBright : "#e6dac6";
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - pt);
+        px(ctx, -12 - pt * 6, yBase - 3 - pt * 5, 3, 2, puffColor);
+        px(ctx, 5 + pt * 5, yBase - 4 - pt * 6, 3, 2, puffColor);
+        px(ctx, -4, yBase - 6 - pt * 8, 2, 2, puffColor);
+        ctx.restore();
+      }
+
+      if (fallT < 0.96) {
+        // Recoil hop + smooth backward tip-over
+        const hopY = koTimer < 0.32 ? Math.sin(recoilT * Math.PI) * 5 : 0;
+        const angle = -0.18 * recoilT - Math.PI * 0.48 * easeFall;
+        ctx.save();
+        ctx.translate(0, Math.round(yBase - 2 - hopY));
+        ctx.rotate(angle);
+
+        const furC = hitFlash ? C.white : C.fur;
+        const furL = hitFlash ? C.white : C.furLight;
+        const furD = hitFlash ? "#ffd6d6" : C.furDark;
+
+        // Curled tail
+        px(ctx, -10, -15, 7, 1, C.ink);
+        px(ctx, -12, -14, 10, 1, C.ink);
+        px(ctx, -13, -13, 11, 5, C.ink);
+        px(ctx, -12, -8, 10, 2, C.ink);
+        px(ctx, -10, -6, 8, 4, C.ink);
+        px(ctx, -9, -2, 7, 1, C.ink);
+        px(ctx, -10, -14, 6, 1, hitFlash ? C.white : C.tailLight);
+        px(ctx, -12, -13, 9, 4, hitFlash ? C.white : C.tail);
+        px(ctx, -11, -13, 5, 2, hitFlash ? C.white : C.tailLight);
+        px(ctx, -11, -9, 8, 2, hitFlash ? "#ffd6d6" : C.tailDark);
+        px(ctx, -9, -7, 6, 5, hitFlash ? C.white : C.tail);
+        px(ctx, -8, -11, 2, 1, C.ink);
+        px(ctx, -9, -10, 1, 2, C.ink);
+
+        if (underwater) {
+          px(ctx, -8, -12, 6, 11, C.ink);
+          px(ctx, -7, -11, 4, 9, C.tankDark);
+          px(ctx, -6, -11, 2, 8, C.tankMid);
+          px(ctx, -7, -6, 4, 1, C.tankYellow);
+        }
+
+        // Feet / flippers
+        if (underwater) {
+          px(ctx, -2, 1, 7, 3, C.ink);
+          px(ctx, -1, 2, 5, 1, C.flipperMid);
+        } else {
+          px(ctx, -2, -1, 5, 4, C.ink);
+          px(ctx, -1, -1, 3, 3, furC);
+        }
+
+        // Torso
+        px(ctx, -4, -10, 9, 10, C.ink);
+        px(ctx, -3, -9, 7, 8, furC);
+        px(ctx, -3, -9, 2, 7, furD);
+        px(ctx, 1, -8, 3, 6, hitFlash ? C.white : C.belly);
+
+        // Head with startled wide O eye
+        const hy = -16;
+        if (!winter) {
+          px(ctx, -3, hy - 2, 4, 3, C.ink);
+          px(ctx, -2, hy - 1, 2, 2, furC);
+          px(ctx, -1, hy, 1, 1, C.earInner);
+        }
+        px(ctx, -4, hy, 9, 7, C.ink);
+        px(ctx, -3, hy - 1, 7, 1, C.ink);
+        px(ctx, 4, hy + 1, 2, 5, C.ink);
+        px(ctx, -3, hy, 7, 6, furC);
+        px(ctx, -2, hy, 5, 2, furL);
+        px(ctx, 3, hy + 2, 2, 3, furC);
+
+        if (underwater) {
+          px(ctx, -3, hy + 1, 8, 1, C.goggleFrame);
+          px(ctx, 1, hy, 5, 4, C.ink);
+          px(ctx, 2, hy + 1, 3, 2, C.white);
+          px(ctx, 3, hy + 1, 1, 1, C.ink);
+        } else {
+          px(ctx, 1, hy + 1, 3, 3, C.white);
+          px(ctx, 2, hy + 2, 1, 1, C.eye);
+        }
+
+        if (winter) {
+          px(ctx, -5, hy - 2, 10, 3, C.ink);
+          px(ctx, -4, hy - 1, 8, 2, C.beanieTrim);
+          px(ctx, -4, hy - 5, 8, 4, C.ink);
+          px(ctx, -3, hy - 4, 6, 3, C.beanieMid);
+          px(ctx, -2, hy - 4, 3, 2, C.beanieHi);
+          px(ctx, -2, hy - 7, 4, 3, C.ink);
+          px(ctx, -1, hy - 6, 2, 2, C.beanieTrim);
+        }
+
+        // Scarf & flailing paw
+        px(ctx, -4, -10, 9, 2, C.scarf);
+        px(ctx, -4, -9, 9, 1, C.scarfShade);
+        px(ctx, -7, -10, 3, 2, C.scarf);
+        px(ctx, 1, -11, 5, 3, C.ink);
+        px(ctx, 2, -10, 3, 1, furL);
+
+        ctx.restore();
+      } else {
+        // Hand-crafted crisp horizontal KO pose lying on Pip's back/side
+        const settleBob = koTimer < 0.92 ? -1 : 0;
+        const floatY = underwater ? Math.round(Math.sin(time * 2.5) * 1.2) : 0;
+        const by = yBase + settleBob + floatY;
+
+        // 1. Flopped puffy tail curled on left
+        px(ctx, -15, by - 9, 9, 7, C.ink);
+        px(ctx, -14, by - 8, 7, 5, C.tail);
+        px(ctx, -13, by - 8, 4, 2, C.tailLight);
+        px(ctx, -12, by - 5, 5, 2, C.tailDark);
+        px(ctx, -11, by - 7, 2, 1, C.ink);
+
+        if (underwater) {
+          px(ctx, -6, by - 4, 9, 4, C.ink);
+          px(ctx, -5, by - 3, 7, 2, C.tankMid);
+          px(ctx, -1, by - 3, 1, 2, C.tankYellow);
+        }
+
+        // 2. Torso resting horizontally, cream belly up
+        px(ctx, -6, by - 7, 11, 7, C.ink);
+        px(ctx, -5, by - 6, 9, 5, C.fur);
+        px(ctx, -5, by - 3, 8, 2, C.furDark);
+        px(ctx, -3, by - 6, 6, 2, C.belly);
+
+        // 3. Little stubby feet (or flippers underwater)
+        if (underwater) {
+          px(ctx, 4, by - 7, 5, 6, C.ink);
+          px(ctx, 5, by - 6, 3, 2, C.flipperHi);
+          px(ctx, 5, by - 4, 3, 2, C.flipperMid);
+        } else {
+          px(ctx, 4, by - 6, 4, 3, C.ink);
+          px(ctx, 5, by - 5, 2, 1, C.fur);
+          px(ctx, 4, by - 3, 4, 3, C.ink);
+          px(ctx, 5, by - 2, 2, 1, C.furDark);
+        }
+
+        // 4. Crimson Hero Scarf draped across chest & ground
+        px(ctx, -7, by - 7, 3, 7, C.scarf);
+        px(ctx, -6, by - 7, 1, 7, C.scarfShade);
+        px(ctx, -7, by - 2, 5, 2, C.scarf);
+
+        // 5. Head resting on left with classic RPG dizzy × eye
+        const hx = -12;
+        const hy = by - 9;
+        if (!winter) {
+          px(ctx, hx + 1, hy - 2, 3, 3, C.ink);
+          px(ctx, hx + 2, hy - 1, 1, 1, C.earInner);
+        }
+        px(ctx, hx - 1, hy, 8, 8, C.ink);
+        px(ctx, hx, hy + 1, 6, 6, C.fur);
+        px(ctx, hx + 1, hy + 1, 4, 2, C.furLight);
+
+        if (underwater) {
+          px(ctx, hx + 1, hy + 1, 5, 4, C.ink);
+          px(ctx, hx + 2, hy + 2, 3, 2, C.goggleGlass);
+          px(ctx, hx + 2, hy + 2, 1, 1, C.ink);
+          px(ctx, hx + 4, hy + 2, 1, 1, C.ink);
+          px(ctx, hx + 3, hy + 3, 1, 1, C.ink);
+        } else {
+          px(ctx, hx + 2, hy + 2, 1, 1, C.eye);
+          px(ctx, hx + 4, hy + 2, 1, 1, C.eye);
+          px(ctx, hx + 3, hy + 3, 1, 1, C.eye);
+          px(ctx, hx + 2, hy + 4, 1, 1, C.eye);
+          px(ctx, hx + 4, hy + 4, 1, 1, C.eye);
+        }
+
+        if (winter) {
+          px(ctx, hx - 3, hy, 3, 7, C.ink);
+          px(ctx, hx - 2, hy + 1, 2, 5, C.beanieTrim);
+          px(ctx, hx - 5, hy + 1, 3, 5, C.ink);
+          px(ctx, hx - 4, hy + 2, 2, 3, C.beanieMid);
+          px(ctx, hx - 7, hy + 2, 2, 3, C.ink);
+          px(ctx, hx - 6, hy + 3, 1, 1, C.beanieTrim);
+        }
+
+        // Relaxed paw on belly
+        px(ctx, -2, by - 5, 4, 3, C.ink);
+        px(ctx, -1, by - 4, 2, 1, C.furLight);
+
+        // 6. 3 golden orbiting dizzy stars above Pip's head
+        for (let i = 0; i < 3; i += 1) {
+          const ang = time * 4.2 + (i * Math.PI * 2) / 3;
+          const stX = Math.round(hx + 3 + Math.cos(ang) * 6);
+          const stY = Math.round(hy - 5 + Math.sin(ang) * 2);
+          const bright = Math.sin(ang) > 0;
+          px(ctx, stX, stY, 2, 2, bright ? C.goldHi : C.gold);
+          if (bright) {
+            px(ctx, stX - 1, stY, 1, 1, C.white);
+            px(ctx, stX + 2, stY + 1, 1, 1, C.gold);
+          }
+        }
+        if (blooms) {
+          blooms.push({
+            x: sx + facing * (hx + 3),
+            y: by - 13,
+            r: 14,
+            inner: "rgba(255, 243, 166, 0.36)",
+            outer: "rgba(247, 194, 66, 0)",
+          });
+        }
+
+        if (underwater) {
+          const bp = (time * 0.7) % 1;
+          px(ctx, hx + 5, hy - 2 - Math.round(bp * 12), 2, 2, C.bubble);
+        }
+      }
+    });
+    return;
+  }
 
   // Gentle invulnerability blink after taking a hit
   if (invulnTimer > 0 && Math.floor(invulnTimer * 18) % 2 === 0) {

@@ -123,6 +123,8 @@ export class GrasslandGameScene {
       action: "idle",
       actionTimer: 0,
       actionDuration: 0.25,
+      dying: false,
+      deathTimer: 0,
       swordHitIds: new Set(),
       bowShotFired: false,
     };
@@ -381,6 +383,7 @@ export class GrasslandGameScene {
       minibossDefeated: allMinibossesDefeated,
       bossDefeated: Boolean(boss && boss.defeated),
       bossCleared: Boolean(boss && (boss.dying || boss.defeated)),
+      heroDying: Boolean(this.hero && this.hero.dying),
       portalUnlocked: this.stage.portal.unlocked,
       bowCooldownPct:
         this.hero.bowCooldown > 0
@@ -390,23 +393,7 @@ export class GrasslandGameScene {
     });
   }
 
-  update(dt) {
-    if (!this.stage || !this.questState || this.paused || this.finished) return;
-
-    this.time += dt;
-    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-
-    this._updateDoors(dt);
-    this._updateMineMechanics(dt);
-    this._updateSnowyPeaksMechanics(dt);
-    this._updateHero(dt);
-    this._checkZoneTriggers();
-    this._updateEnemies(dt);
-    this._updateProjectiles(dt);
-    this._updateFallingLavaRocks(dt);
-    this._updatePickupsAndChests();
-    this._updatePopups(dt);
-
+  _updateCamera(dt) {
     // Smooth 2D camera tracking (full 2D follow underwater, 3-floor Mine, & Snowy Peaks mountain slopes!)
     const targetCamX = Math.max(
       0,
@@ -428,6 +415,134 @@ export class GrasslandGameScene {
 
     this.cameraX += (targetCamX - this.cameraX) * Math.min(1, dt * 8.0);
     this.cameraY += (targetCamY - this.cameraY) * Math.min(1, dt * 6.5);
+  }
+
+  _triggerHeroDefeat(pushDir = 0) {
+    const h = this.hero;
+    if (this.finished || h.dying) return;
+    h.dying = true;
+    h.deathTimer = 0;
+    h.action = "ko";
+    h.invulnTimer = 0;
+    h.onLadder = false;
+    h.knockbackTimer = 0;
+    h.knockbackVx = 0;
+    const dir = pushDir || -h.facing || -1;
+    h.vx = dir * 24;
+    h.vy = this.stage && this.stage.underwater ? -14 : Math.min(h.vy || 0, -44);
+    h.onGround = false;
+    this.shakeTimer = Math.max(this.shakeTimer || 0, 0.28);
+    if (typeof this.clearInputs === "function") this.clearInputs();
+    if (this.sfx && typeof this.sfx.playHeroDefeat === "function") {
+      this.sfx.playHeroDefeat();
+    }
+    this._emitHud();
+  }
+
+  _updateHeroDying(dt) {
+    const h = this.hero;
+    h.deathTimer += dt;
+    h.action = "ko";
+
+    const maxHeroX = this.stage.maxHeroX ?? this.stage.length - 12;
+    const halfW = (h.w || 10) / 2;
+    const activeSolids = this._getActiveSolids();
+
+    // Gentle horizontal recoil glide with quick settling friction
+    if (Math.abs(h.vx) > 0.5) {
+      const nextX = Math.max(12, Math.min(maxHeroX, h.x + h.vx * dt));
+      let blockedX = false;
+      for (const s of activeSolids) {
+        if (nextX + halfW > s.x && nextX - halfW < s.x + s.w && h.y > s.y + 2 && h.y - (h.h || 17) < s.y + s.h - 2) {
+          blockedX = true;
+          break;
+        }
+      }
+      if (!blockedX) {
+        h.x = nextX;
+      } else {
+        h.vx = 0;
+      }
+      h.vx *= Math.pow(0.04, dt);
+    } else {
+      h.vx = 0;
+    }
+
+    // Settle smoothly onto the floor/seabed beneath Pip so KO pose always rests on solid ground
+    const prevY = h.y;
+    const grav = this.stage.underwater ? 75 : 460;
+    const maxVy = this.stage.underwater ? 32 : 260;
+    h.vy = Math.min(maxVy, h.vy + grav * dt);
+    h.y += h.vy * dt;
+
+    let landed = false;
+    if (h.vy >= 0) {
+      for (const s of activeSolids) {
+        if (h.x + halfW > s.x && h.x - halfW < s.x + s.w && prevY <= s.y + 4 && h.y >= s.y) {
+          h.y = s.y;
+          h.vy = 0;
+          landed = true;
+          break;
+        }
+      }
+      if (!landed) {
+        for (const p of this.stage.platforms || []) {
+          if (h.x + halfW > p.x && h.x - halfW < p.x + p.w && prevY <= p.y + 4 && h.y >= p.y) {
+            h.y = p.y;
+            h.vy = 0;
+            landed = true;
+            break;
+          }
+        }
+      }
+      if (!landed && !this.stage.noSurfaceGround && !this._isOverFloorGap(h.x) && h.y >= this.stage.groundY && prevY <= this.stage.groundY + 6) {
+        h.y = this.stage.groundY;
+        h.vy = 0;
+        landed = true;
+      }
+    }
+    const maxWorldY = (this.stage.worldMaxY ?? WORLD_CONFIG.worldMaxY) - 6;
+    if (h.y > maxWorldY) {
+      h.y = maxWorldY;
+      h.vy = 0;
+      landed = true;
+    }
+    h.onGround = landed;
+  }
+
+  update(dt) {
+    if (!this.stage || !this.questState || this.paused || this.finished) return;
+
+    this.time += dt;
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+
+    // Let Pip's KO recoil, fall-over, and dizzy stars beat play out (~1.85s) before showing the Defeat dialog!
+    if (this.hero.dying) {
+      this._updateHeroDying(dt);
+      this._updatePopups(dt);
+      this._updateCamera(dt);
+      this._emitHud();
+      if (this.hero.deathTimer >= 1.85) {
+        this.finished = true;
+        this._emitHud();
+        if (this.onHeroDefeated) {
+          this.onHeroDefeated({ ...this.stageStats });
+        }
+      }
+      return;
+    }
+
+    this._updateDoors(dt);
+    this._updateMineMechanics(dt);
+    this._updateSnowyPeaksMechanics(dt);
+    this._updateHero(dt);
+    this._checkZoneTriggers();
+    this._updateEnemies(dt);
+    this._updateProjectiles(dt);
+    this._updateFallingLavaRocks(dt);
+    this._updatePickupsAndChests();
+    this._updatePopups(dt);
+    this._updateCamera(dt);
 
     // Check Stage Exit Portal (appears & unlocks after Stage Boss falls over!)
     const portal = this.stage.portal;
@@ -736,20 +851,17 @@ export class GrasslandGameScene {
           // Safe if Pip is on a platform above, jumped ~1/2 jump upward (> 14px), or moved away horizontally!
           const inHorizBlast = h.x >= pad.x - 16 && h.x <= pad.x + pad.w + 16;
           const inVertBlast = heightAboveFloor <= 14 && heightAboveFloor >= -10;
-          if (!this.finished && inHorizBlast && inVertBlast) {
+          if (!this.finished && !h.dying && inHorizBlast && inVertBlast) {
             // Flat 50 HP TNT blast damage!
+            const pushDir = h.x < cx ? -1 : 1;
             this.questState.hp = Math.max(0, this.questState.hp - tntDamage);
             h.invulnTimer = WORLD_CONFIG.invulnDuration;
             h.vy = -108;
-            h.knockbackVx = (h.x < cx ? -1 : 1) * 76;
+            h.knockbackVx = pushDir * 76;
             h.knockbackTimer = 0.24;
             this._addPopup(h.x, h.y - 26, `-${tntDamage} HP!`, "#ff5964");
             if (this.questState.hp <= 0) {
-              this.finished = true;
-              this._emitHud();
-              if (this.onHeroDefeated) {
-                this.onHeroDefeated({ ...this.stageStats });
-              }
+              this._triggerHeroDefeat(pushDir);
             }
           }
         }
@@ -1381,11 +1493,7 @@ export class GrasslandGameScene {
             this.sfx.playHeroHurt();
             this._addPopup(h.x, h.y - 24, `TRAP! -${dmg}`, "#ff7b89");
             if (this.questState.hp <= 0) {
-              this.finished = true;
-              this._emitHud();
-              if (this.onHeroDefeated) {
-                this.onHeroDefeated({ ...this.stageStats });
-              }
+              this._triggerHeroDefeat(-h.facing);
             }
           }
           break;
@@ -1406,7 +1514,7 @@ export class GrasslandGameScene {
       }
     }
 
-    if (h.action !== "attack" && h.action !== "bow" && h.action !== "potion") {
+    if (h.action !== "attack" && h.action !== "bow" && h.action !== "potion" && !h.dying) {
       if (h.onLadder) h.action = Math.abs(h.vy) > 2 ? "walk" : "idle";
       else if (!h.onGround) h.action = "jump";
       else if (Math.abs(h.vx) > 2) h.action = "walk";
@@ -1430,7 +1538,7 @@ export class GrasslandGameScene {
 
   _handleLavaFall(lz) {
     const h = this.hero;
-    if (this.finished) return;
+    if (this.finished || h.dying) return;
     if (typeof this.sfx.playLavaSplash === "function") {
       this.sfx.playLavaSplash();
     } else {
@@ -1456,17 +1564,13 @@ export class GrasslandGameScene {
     this._addPopup(h.x, h.y - 22, `-${dmg}`, "#ff7a45");
 
     if (this.questState.hp <= 0) {
-      this.finished = true;
-      this._emitHud();
-      if (this.onHeroDefeated) {
-        this.onHeroDefeated({ ...this.stageStats });
-      }
+      this._triggerHeroDefeat(-h.facing);
     }
   }
 
   _handleWaterFall(wz) {
     const h = this.hero;
-    if (this.finished) return;
+    if (this.finished || h.dying) return;
     if (typeof this.sfx.playWaterSplash === "function") {
       this.sfx.playWaterSplash();
     } else {
@@ -1491,11 +1595,7 @@ export class GrasslandGameScene {
     this._addPopup(h.x, h.y - 22, `-${dmg}`, "#7ceeff");
 
     if (this.questState.hp <= 0) {
-      this.finished = true;
-      this._emitHud();
-      if (this.onHeroDefeated) {
-        this.onHeroDefeated({ ...this.stageStats });
-      }
+      this._triggerHeroDefeat(-h.facing);
     }
   }
 
@@ -1696,7 +1796,7 @@ export class GrasslandGameScene {
 
   _damageHero(rawAttack, pushDir, skipImpulse = false) {
     const h = this.hero;
-    if (h.invulnTimer > 0 || this.finished) return;
+    if (h.invulnTimer > 0 || this.finished || h.dying) return;
 
     const dmg = calculateDamage(rawAttack, this.questState.defense);
     this.questState.hp = Math.max(0, this.questState.hp - dmg);
@@ -1711,11 +1811,7 @@ export class GrasslandGameScene {
     this._addPopup(h.x, h.y - 22, `-${dmg}`, "#ff7b89");
 
     if (this.questState.hp <= 0) {
-      this.finished = true;
-      this._emitHud();
-      if (this.onHeroDefeated) {
-        this.onHeroDefeated({ ...this.stageStats });
-      }
+      this._triggerHeroDefeat(pushDir);
     }
   }
 
@@ -4689,11 +4785,12 @@ export class GrasslandGameScene {
       heroSy,
       {
         facing: this.hero.facing,
-        action: this.hero.action,
+        action: this.hero.dying ? "ko" : this.hero.action,
         actionProgress: this.hero.actionDuration > 0 ? this.hero.actionTimer / this.hero.actionDuration : 0,
         invulnTimer: this.hero.invulnTimer,
         underwater: isOcean,
         winter: Boolean(this.stage.winterHero),
+        koTimer: this.hero.deathTimer || 0,
       },
       this.time,
       blooms,
@@ -4851,6 +4948,13 @@ export class GrasslandGameScene {
     vig.addColorStop(1, isMine ? "rgba(8, 7, 16, 0.48)" : "rgba(18, 22, 34, 0.24)");
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
+
+    // Gentle pre-dialog dim as Pip's KO beat settles right before the Game Over dialog fades in
+    if (this.hero.dying && this.hero.deathTimer >= 1.35) {
+      const dimAlpha = Math.min(1, (this.hero.deathTimer - 1.35) / 0.5) * 0.36;
+      ctx.fillStyle = `rgba(10, 14, 24, ${dimAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // Floating crisp RPG popups
     ctx.font = '800 18px "Trebuchet MS", system-ui, sans-serif';

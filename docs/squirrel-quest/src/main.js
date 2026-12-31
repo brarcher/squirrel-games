@@ -385,7 +385,7 @@ class SquirrelQuestApp {
   }
 
   _togglePause() {
-    if (this.mode !== "playing" || this.gameScene.finished) return;
+    if (this.mode !== "playing" || this.gameScene.finished || this.gameScene.hero?.dying) return;
     this._setPaused(!this.gameScene.paused);
   }
 
@@ -629,8 +629,8 @@ class SquirrelQuestApp {
     }
 
     if (this.mode === "playing" && !this.gameScene.finished) {
-      if (info.bossCleared) {
-        // After the Stage Boss falls, cut stage music cleanly to silence until Pip enters the portal!
+      if (info.bossCleared || info.heroDying) {
+        // After the Stage Boss falls or Pip is KO'd, cut stage music cleanly to silence!
         this.music.setSilent(true);
       } else {
         this.music.setSilent(false);
