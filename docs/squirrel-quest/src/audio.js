@@ -201,6 +201,41 @@ export const SFX_CATALOG = [
     description: "Deep echoing mountain bellow and frost stomp from the Snowy Peaks bosses.",
   },
   {
+    id: "fire_arrow",
+    method: "playFireArrow",
+    label: "Fire Arrow Shot",
+    category: "Combat",
+    description: "Crackling flame-whoosh bow release when Pip looses a Stage 7 Fire Arrow.",
+  },
+  {
+    id: "wood_burn",
+    method: "playWoodBurn",
+    label: "Swamp Wood & Tree Ignite",
+    category: "Combat",
+    description: "Sizzling timber ignition and rising fire crackle as swamp wood or dead trees turn to ash.",
+  },
+  {
+    id: "mud_squelch",
+    method: "playMudSquelch",
+    label: "Quagmire Mud Squelch",
+    category: "Movement",
+    description: "Thick wet marsh squelch as Pip sinks into or hops out of the Sinking Quagmire Bog.",
+  },
+  {
+    id: "turtle_snap",
+    method: "playTurtleSnap",
+    label: "Snapping Turtle Jaw Crunch",
+    category: "Combat",
+    description: "Heavy beak snap and shell thud from the Swamp Snapping Turtle miniboss.",
+  },
+  {
+    id: "frog_croak",
+    method: "playFrogCroak",
+    label: "Chad Frog Deep Croak",
+    category: "Combat",
+    description: "Deep resonant bass ribbit bellow when Chad Frog flexes or leaps across the boss arena.",
+  },
+  {
     id: "pickup",
     method: "playPickup",
     label: "Acorn / Chest Pickup",
@@ -483,6 +518,42 @@ export class QuestSfx {
     this._tone(142, 54, 0.38, "triangle", 0.15, 0.04);
     this._tone(260, 108, 0.26, "square", 0.08, 0.08);
     this._tone(88, 38, 0.32, "sine", 0.14, 0.16);
+  }
+
+  playFireArrow() {
+    // Tight bow release + crackling flame whoosh
+    this._tone(520, 290, 0.08, "triangle", 0.12);
+    this._tone(340, 820, 0.16, "sawtooth", 0.075, 0.03);
+    this._tone(680, 260, 0.18, "sine", 0.08, 0.06);
+  }
+
+  playWoodBurn() {
+    // Sizzling timber ignition + crackling flame spread
+    this._tone(220, 520, 0.14, "sawtooth", 0.08);
+    this._tone(920, 420, 0.07, "square", 0.045, 0.05);
+    this._tone(1280, 620, 0.06, "triangle", 0.05, 0.12);
+    this._tone(380, 740, 0.18, "sawtooth", 0.065, 0.16);
+  }
+
+  playMudSquelch() {
+    // Thick wet marsh mud squelch & suction pop
+    this._tone(165, 92, 0.12, "triangle", 0.13);
+    this._tone(110, 255, 0.11, "sine", 0.11, 0.07);
+    this._tone(230, 130, 0.08, "triangle", 0.08, 0.14);
+  }
+
+  playTurtleSnap() {
+    // Heavy jaw clamp crunch + hollow shell knock
+    this._tone(420, 95, 0.09, "square", 0.13);
+    this._tone(190, 68, 0.15, "sawtooth", 0.14, 0.03);
+    this._tone(280, 120, 0.11, "triangle", 0.1, 0.06);
+  }
+
+  playFrogCroak() {
+    // Deep resonant gigachad bullfrog bass ribbit bellow!
+    this._tone(98, 136, 0.16, "sawtooth", 0.14);
+    this._tone(136, 74, 0.24, "sawtooth", 0.14, 0.14);
+    this._tone(68, 54, 0.28, "triangle", 0.16, 0.1);
   }
 
   playPickup() {
