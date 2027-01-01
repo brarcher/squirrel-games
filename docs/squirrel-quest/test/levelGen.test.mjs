@@ -15,11 +15,14 @@ import {
   generateOceanStage,
   generateSnowyPeaksStage,
   generateStage,
+  generateSwampStage,
   generateVolcanoStage,
 } from "../src/levelGen.js";
 import { GrasslandGameScene } from "../src/gameScene.js";
 import {
   drawBreakableWall,
+  drawBurnableWood,
+  drawDeadBareTree,
   drawElevator,
   drawEnemySprite,
   drawHangingIcicle,
@@ -27,7 +30,10 @@ import {
   drawHotSpringPool,
   drawHotWaterJet,
   drawIceBlockWall,
+  drawQuagmireBog,
+  drawShallowBog,
   drawSnowdrift,
+  drawSwampCypress,
   drawTallPineTree,
   drawThinIceTile,
   drawTntPad,
@@ -1709,6 +1715,332 @@ test("Lethal damage plays Pip KO fall-over animation for ~1.85s before invoking 
     }
   }
 });
+
+test("Stage 7 Dreary Swamp has Volcano/Winter-scale length, procedural variation, Fire Arrow shrine, Quagmire, Dead Trees, Snapping Turtle Ruins, and Chad Frog Arena", () => {
+  const s1 = generateStage(7, 707);
+  const s2 = generateSwampStage(707);
+  const s3 = generateSwampStage(989);
+
+  assert.equal(s1.theme, "swamp");
+  assert.equal(s1.name, "The Dreary Swamp");
+  assert.equal(s1.noSurfaceGround, true);
+  assert.ok(s1.length >= 3000, `Expected Stage 7 length >= 3000px, got ${s1.length}`);
+  assert.deepEqual(s1.platforms, s2.platforms);
+  assert.notEqual(
+    JSON.stringify(s1.enemies.map((e) => [e.type, e.x, e.y])),
+    JSON.stringify(s3.enemies.map((e) => [e.type, e.x, e.y])),
+    "Expected procedural chunk variation across Stage 7 seeds",
+  );
+
+  // Fire Arrow Upgrade Shrine right near Start
+  const firePickup = s1.pickups.find((p) => p.type === "fire_arrows");
+  assert.ok(firePickup && firePickup.x < 120, "Expected Fire Arrow shrine right near Stage 7 start");
+
+  // Shallow wadeable bogs, deep bog water pits, sinking Quagmire, burnable wood & bare dead trees!
+  assert.ok((s1.shallowBogs || []).length >= 3);
+  assert.ok((s1.waterZones || []).length >= 2);
+  assert.equal((s1.quagmires || []).length, 1);
+  assert.ok((s1.burnableWoods || []).length >= 4);
+  assert.ok((s1.deadTrees || []).length >= 2);
+
+  // Every bare dead tree must have climbable branch platforms reachable with Pip's ~31px jump AND clear its trunk!
+  for (const dt of s1.deadTrees) {
+    assert.ok(dt.branches.length >= 3);
+    const leftBranches = dt.branches
+      .filter((b) => b.x < dt.x)
+      .sort((a, b) => b.y - a.y);
+    assert.ok(leftBranches.length >= 2);
+    let prevY = dt.y;
+    for (const br of leftBranches) {
+      const stepH = prevY - br.y;
+      assert.ok(stepH > 0 && stepH <= 26, `Dead tree branch step ${stepH}px exceeds comfortable jump height`);
+      prevY = br.y;
+    }
+    const topBranchY = leftBranches[leftBranches.length - 1].y;
+    const trunkTopY = dt.y - dt.h;
+    assert.ok(
+      topBranchY - trunkTopY <= 26,
+      `Top branch (${topBranchY}) must allow jumping cleanly over trunk top (${trunkTopY})`,
+    );
+  }
+
+  // Moss-Block Miniboss Ruins + Snapping Turtle + exit door unlocked on defeat
+  assert.equal(s1.templeZone.style, "moss_ruins");
+  const turtle = s1.enemies.find((e) => e.id === "temple_miniboss");
+  assert.equal(turtle.type, "snapping_turtle");
+  assert.equal(turtle.isMiniboss, true);
+  const exitDoor = s1.doors.find((d) => d.id === "temple_exit");
+  assert.equal(exitDoor.unlockOnEnemyId, "temple_miniboss");
+
+  // Chad Frog Boss Arena: Fire-Arrow-Only flag + 3 reachable jump platforms
+  const boss = s1.enemies.find((e) => e.id === "stage_boss");
+  assert.equal(boss.type, "chad_frog");
+  assert.equal(boss.isBoss, true);
+  assert.equal(boss.fireArrowOnly, true);
+  const bossPlats = s1.platforms.filter((p) => p.x >= s1.bossZone.x && p.x <= s1.bossZone.x + s1.bossZone.w);
+  assert.equal(bossPlats.length, 3);
+  for (const bp of bossPlats) {
+    const clearance = s1.bossZone.floorY - bp.y;
+    assert.ok(clearance >= 22 && clearance <= 30, `Boss arena platform clearance ${clearance}px out of range`);
+  }
+});
+
+test("Stage 7 Fire Arrows ignite wood & slow-burn dead trees to ash, Quagmire sinks/slows without drowning & pops up on jumps", () => {
+  const stage = generateSwampStage(707);
+  const qs = createInitialQuestState(707);
+  let burnSfx = 0;
+  let fireSfx = 0;
+  let squelchSfx = 0;
+
+  const sceneStub = {
+    stage,
+    questState: qs,
+    time: 0,
+    shakeTimer: 0,
+    finished: false,
+    projectiles: [],
+    input: { left: false, right: true, up: false, down: false, jumpPressed: false, swordPressed: false, bowPressed: false, potionPressed: false },
+    hero: {
+      ...GrasslandGameScene.prototype._createHeroRuntime.call({}),
+      x: stage.heroStartX,
+      y: stage.heroStartY,
+      onGround: true,
+    },
+    sfx: {
+      playPickup() {},
+      playFireArrow() { fireSfx += 1; },
+      playWoodBurn() { burnSfx += 1; },
+      playMudSquelch() { squelchSfx += 1; },
+      playJump() {},
+      playHit() {},
+      playEnemyDefeat() {},
+    },
+    stageStats: { enemiesDefeated: 0, xpEarned: 0, acornsEarned: 0, potionsUsed: 0 },
+    _getActiveSolids: GrasslandGameScene.prototype._getActiveSolids,
+    _isOverFloorGap: GrasslandGameScene.prototype._isOverFloorGap,
+    _isOverWater: GrasslandGameScene.prototype._isOverWater,
+    _isOverLava: GrasslandGameScene.prototype._isOverLava,
+    _addPopup() {},
+    _damageEnemy: GrasslandGameScene.prototype._damageEnemy,
+    _defeatEnemy: GrasslandGameScene.prototype._defeatEnemy,
+    _damageHero() {},
+  };
+
+  // 1. Collect Fire Arrow Upgrade Shrine near start!
+  const shrine = stage.pickups.find((p) => p.type === "fire_arrows");
+  sceneStub.hero.x = shrine.x;
+  sceneStub.hero.y = stage.heroStartY;
+  GrasslandGameScene.prototype._updatePickupsAndChests.call(sceneStub);
+  assert.equal(shrine.collected, true);
+  assert.equal(sceneStub.hero.hasFireArrows, true);
+  assert.ok(fireSfx >= 1);
+
+  // 2. Shooting a Fire Arrow into a Burnable Swamp Wood barricade ignites it and turns it to ash in ~2.5s!
+  const wood = stage.burnableWoods[0];
+  assert.equal(wood.state, "intact");
+  sceneStub.projectiles.push({
+    fromHero: true,
+    kind: "fire_arrow",
+    isFireArrow: true,
+    x: wood.x - 1,
+    y: wood.baseY - 12,
+    vx: 190,
+    vy: 0,
+    damage: 14,
+    life: 1.0,
+  });
+  GrasslandGameScene.prototype._updateProjectiles.call(sceneStub, 0.02);
+  assert.equal(wood.state, "burning");
+  assert.equal(burnSfx, 1);
+  // While burning, wood is still solid; after 2.6s it crumbles to ash and clears!
+  assert.ok(sceneStub._getActiveSolids().some((s) => s.x === wood.x && s.isBurnableWood));
+  GrasslandGameScene.prototype._updateSwampMechanics.call(sceneStub, 2.6);
+  assert.equal(wood.state, "ash");
+  assert.equal(sceneStub._getActiveSolids().some((s) => s.x === wood.x && s.isBurnableWood), false);
+
+  // 3. Shooting a Fire Arrow into a Bare Dead Tree triggers a slower ~5.0s burn to ash!
+  const tree = stage.deadTrees[0];
+  sceneStub.projectiles.push({
+    fromHero: true,
+    kind: "fire_arrow",
+    isFireArrow: true,
+    x: tree.trunkX - 1,
+    y: tree.y - 16,
+    vx: 190,
+    vy: 0,
+    damage: 14,
+    life: 1.0,
+  });
+  GrasslandGameScene.prototype._updateProjectiles.call(sceneStub, 0.02);
+  assert.equal(tree.state, "burning");
+  GrasslandGameScene.prototype._updateSwampMechanics.call(sceneStub, 2.5);
+  assert.equal(tree.state, "burning", "Dead tree should take longer (~5s) to burn than wood barricade");
+  GrasslandGameScene.prototype._updateSwampMechanics.call(sceneStub, 2.6);
+  assert.equal(tree.state, "ash");
+
+  // 4. Sinking Quagmire Bog: pulls Pip down up to max cap (never drowns!), slows walk speed, & jumps lift Pip out!
+  const quag = stage.quagmires[0];
+  sceneStub.hero.x = quag.x + 30;
+  sceneStub.hero.y = quag.y;
+  sceneStub.hero.onGround = true;
+  const hpBefore = qs.hp;
+  for (let i = 0; i < 40; i += 1) {
+    GrasslandGameScene.prototype._updateSwampMechanics.call(sceneStub, 0.1);
+  }
+  assert.equal(qs.hp, hpBefore, "Pip must never drown or take drowning damage in Quagmire");
+  assert.equal(sceneStub.hero.quagmireDepth, 10, "Pip sinks smoothly up to quagmireMaxSink cap");
+  assert.ok(squelchSfx >= 1);
+
+  // Verify walk speed slows sharply while deeply sunk!
+  GrasslandGameScene.prototype._updateHero.call(sceneStub, 0.02);
+  assert.ok(sceneStub.hero.vx < 30, `Expected slow wade speed in deep quagmire, got vx=${sceneStub.hero.vx}`);
+
+  // Jumping lifts Pip upward partway (takes multiple jumps when fully sunk -> free after 3 jumps!)
+  sceneStub.hero.onGround = true;
+  sceneStub.hero.coyoteTimer = 0.1;
+  sceneStub.input.jumpPressed = true;
+  GrasslandGameScene.prototype._updateHero.call(sceneStub, 0.02);
+  assert.ok(sceneStub.hero.quagmireDepth > 0 && sceneStub.hero.quagmireDepth < 10, "First jump should lift partway out");
+  sceneStub.hero.onGround = true;
+  sceneStub.hero.coyoteTimer = 0.1;
+  sceneStub.input.jumpPressed = true;
+  GrasslandGameScene.prototype._updateHero.call(sceneStub, 0.02);
+  sceneStub.hero.onGround = true;
+  sceneStub.hero.coyoteTimer = 0.1;
+  sceneStub.input.jumpPressed = true;
+  GrasslandGameScene.prototype._updateHero.call(sceneStub, 0.02);
+  assert.equal(sceneStub.hero.quagmireDepth, 0, "Repeated jumps should lift Pip completely free of the quagmire");
+});
+
+test("Stage 7 Snapping Turtle unlocks Moss Ruins door, Chad Frog resists sword/normal arrows & takes Fire Arrow + burn DoT across all 3 attacks", () => {
+  const stage = generateSwampStage(707);
+  const turtle = stage.enemies.find((e) => e.id === "temple_miniboss");
+  const frog = stage.enemies.find((e) => e.id === "stage_boss");
+  const qs = createInitialQuestState(707);
+  let clangSfx = 0;
+
+  const sceneStub = {
+    stage,
+    questState: qs,
+    time: 0,
+    shakeTimer: 0,
+    finished: false,
+    projectiles: [],
+    hero: {
+      ...GrasslandGameScene.prototype._createHeroRuntime.call({}),
+      x: frog.x - 60,
+      y: frog.homeY,
+    },
+    sfx: {
+      playShieldClang() { clangSfx += 1; },
+      playHit() {},
+      playTurtleSnap() {},
+      playFrogCroak() {},
+      playMudSquelch() {},
+      playBossSlam() {},
+      playBossFall() {},
+      playBossVictory() {},
+      playEnemyDefeat() {},
+      playPortal() {},
+    },
+    stageStats: { enemiesDefeated: 0, xpEarned: 0, acornsEarned: 0, potionsUsed: 0 },
+    _getActiveSolids: GrasslandGameScene.prototype._getActiveSolids,
+    _isBlockedForNormalMob: () => false,
+    _getSupportYForEnemy: (_x, y) => y,
+    _addPopup() {},
+    _damageHero() {},
+    _defeatEnemy: GrasslandGameScene.prototype._defeatEnemy,
+  };
+
+  // 1. Entering Moss-Block Ruins triggers Snapping Turtle; defeating it opens temple_exit door!
+  const tz = stage.templeZone;
+  sceneStub.hero.x = tz.x + 18;
+  sceneStub.hero.y = tz.floorY;
+  GrasslandGameScene.prototype._checkZoneTriggers.call(sceneStub);
+  assert.equal(tz.entered, true);
+  assert.equal(turtle.active, true);
+
+  GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, turtle);
+  assert.equal(turtle.persistDefeated, true);
+  GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.9);
+  assert.equal(turtle.defeated, true);
+  const exitDoor = stage.doors.find((d) => d.id === "temple_exit");
+  GrasslandGameScene.prototype._updateDoors.call(sceneStub, 0.1);
+  assert.equal(exitDoor.open, true);
+
+  // 2. Chad Frog is IMMUNE to melee sword & non-fire arrows, but takes damage + 5s burn DoT from Fire Arrows!
+  frog.active = true;
+  const frogFullHp = frog.hp;
+  GrasslandGameScene.prototype._damageEnemy.call(sceneStub, frog, 40, 20, false);
+  assert.equal(frog.hp, frogFullHp, "Chad Frog must ignore non-fire attacks");
+  assert.equal(clangSfx, 1);
+
+  GrasslandGameScene.prototype._damageEnemy.call(sceneStub, frog, 40, 14, true);
+  assert.ok(frog.hp < frogFullHp, "Chad Frog must take damage from Fire Arrows");
+  assert.ok(frog.burnTimer >= 4.5, "Fire Arrow must ignite Chad Frog with burn DoT");
+  const hpAfterHit = frog.hp;
+  GrasslandGameScene.prototype._updateSwampMechanics.call(sceneStub, 1.05);
+  assert.ok(frog.hp < hpAfterHit, "Burn DoT must tick fire damage on Chad Frog");
+
+  // 3. Chad Frog rotates all 3 attacks: tongue -> bubbles -> leap!
+  sceneStub.hero.x = frog.x - 64;
+  sceneStub.hero.y = frog.homeY;
+  const frogMoves = [];
+  for (let i = 0; i < 3; i += 1) {
+    frog.state = "stalk";
+    frog.stateTimer = 1.4;
+    GrasslandGameScene.prototype._updateChadFrog.call(sceneStub, frog, 0.05, -64, 64, frog.homeY);
+    frogMoves.push(frog.state);
+  }
+  assert.deepEqual(frogMoves, ["tongue", "bubbles", "leap"]);
+
+  // Bubble Volley fires bouncing bog_bubbles!
+  sceneStub.projectiles = [];
+  frog.state = "bubbles";
+  frog.stateTimer = 0.45;
+  frog.actionFired = false;
+  GrasslandGameScene.prototype._updateChadFrog.call(sceneStub, frog, 0.05, -64, 64, frog.homeY);
+  assert.ok(sceneStub.projectiles.filter((p) => p.kind === "bog_bubble").length >= 3);
+
+  // Belly-Flop landing spawns twin mud_wave shockwaves!
+  sceneStub.projectiles = [];
+  frog.state = "leap";
+  frog.leapStartX = frog.x;
+  frog.leapTargetX = sceneStub.hero.x;
+  frog.leapDur = 0.9;
+  frog.stateTimer = 0.92;
+  GrasslandGameScene.prototype._updateChadFrog.call(sceneStub, frog, 0.05, -64, 64, frog.homeY);
+  assert.equal(sceneStub.projectiles.filter((p) => p.kind === "mud_wave").length, 2);
+
+  // Smoke-check all Stage 7 Swamp prop renderers + Fire Arrow Pip render cleanly without errors!
+  const noop = () => {};
+  const ctx = {
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    globalAlpha: 1,
+    fillRect: noop,
+    strokeRect: noop,
+    save: noop,
+    restore: noop,
+    translate: noop,
+    scale: noop,
+    rotate: noop,
+  };
+  const blooms = [];
+  drawSwampCypress(ctx, { x: 40, y: 140, h: 80 }, 40, 140);
+  drawShallowBog(ctx, { x: 20, y: 140, w: 60 }, 20, 140, 1.0);
+  drawQuagmireBog(ctx, { x: 40, y: 140, w: 120, h: 24 }, 40, 140, 1.0, blooms);
+  drawBurnableWood(ctx, { x: 50, y: 100, baseY: 140, w: 18, h: 40, state: "intact" }, 50, 100, 1.0, blooms);
+  drawBurnableWood(ctx, { x: 50, y: 100, baseY: 140, w: 18, h: 40, state: "burning", burnTimer: 1.2, burnDuration: 2.5 }, 50, 100, 1.0, blooms);
+  drawBurnableWood(ctx, { x: 50, y: 100, baseY: 140, w: 18, h: 40, state: "ash" }, 50, 100, 1.0, blooms);
+  drawDeadBareTree(ctx, { x: 90, trunkX: 83, trunkW: 14, y: 140, h: 84, state: "intact" }, 90, 140, 1.0, blooms);
+  drawDeadBareTree(ctx, { x: 90, trunkX: 83, trunkW: 14, y: 140, h: 84, state: "burning", burnTimer: 2.5, burnDuration: 5.0 }, 90, 140, 1.0, blooms);
+  drawDeadBareTree(ctx, { x: 90, trunkX: 83, trunkW: 14, y: 140, h: 84, state: "ash" }, 90, 140, 1.0, blooms);
+  drawHeroSprite(ctx, 60, 120, { facing: 1, action: "bow", actionProgress: 0.25, fireArrows: true }, 1.2, blooms);
+  assert.ok(blooms.length > 0);
+});
+
 
 
 

@@ -282,6 +282,58 @@ export const PALETTE = {
   drakeWingHi: "#8ceeff",
   springWarm: "#56e6d8",
   springDeep: "#1da3a8",
+  // Stage 7: The Dreary Swamp
+  ashLight: "#9a9e9c",
+  ashMid: "#626866",
+  ashDark: "#383d3b",
+  swBarkDark: "#332922",
+  swBarkMid: "#4f4034",
+  swBarkHi: "#6e5a49",
+  swMossDark: "#24472c",
+  swMossMid: "#3e6e40",
+  swMossHi: "#699c58",
+  swMudDark: "#222921",
+  swMudMid: "#384232",
+  swBogWater: "#2d4d3e",
+  swBogHi: "#4f7a62",
+  axoBody: "#6d7b63",
+  axoHi: "#9ab089",
+  axoDark: "#45523d",
+  axoBelly: "#c9d4b4",
+  axoGill: "#c93b6b",
+  axoGillHi: "#ff7aa8",
+  axoEye: "#ffe047",
+  fungiStem: "#cfc9b8",
+  fungiStemShade: "#948f7e",
+  fungiCap: "#7e5e8a",
+  fungiCapHi: "#b08cc2",
+  fungiCapDark: "#4c3557",
+  sporeGlow: "#a9ff68",
+  skullEye: "#7dff8a",
+  snShellDark: "#263829",
+  snShellMid: "#3e593e",
+  snShellHi: "#648559",
+  snShellRim: "#8a9c65",
+  snSkin: "#596b47",
+  snSkinHi: "#829968",
+  snBeak: "#d9c896",
+  snBeakShade: "#9e8e62",
+  frogDark: "#234f2c",
+  frogMid: "#3c7d42",
+  frogHi: "#69b065",
+  frogBelly: "#c7db9e",
+  tonguePink: "#ff6b94",
+  tongueHi: "#ffa8c2",
+  skeeterDark: "#2b2a33",
+  skeeterMid: "#4d4c5c",
+  skeeterWing: "#b5d1cf",
+  skeeterRed: "#e84a5f",
+  gatorDark: "#203d2a",
+  gatorMid: "#346141",
+  gatorHi: "#588c5e",
+  gatorBelly: "#b4bd88",
+  marshWispOut: "#49d68b",
+  marshWispCore: "#d9ffe6",
 };
 
 const C = PALETTE;
@@ -354,6 +406,7 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
     invulnTimer = 0,
     underwater = false,
     winter = false,
+    fireArrows = false,
     koTimer = 0,
   } = state;
 
@@ -828,7 +881,23 @@ export function drawHeroSprite(ctx, sx, sy, state, time, blooms) {
       px(ctx, bowX - pull, bowY + 2, 1, 6, C.string);
       if (pull > 0) {
         px(ctx, bowX - pull - 1, bowY + 4, 8, 1, C.bowLight);
-        px(ctx, bowX + 7 - pull, bowY + 3, 2, 3, C.bladeHi);
+        if (fireArrows) {
+          const flick = Math.floor(time * 14) % 2;
+          px(ctx, bowX + 6 - pull, bowY + 2 - flick, 4, 4 + flick, C.flameOut);
+          px(ctx, bowX + 7 - pull, bowY + 3 - flick, 3, 3, C.flameMid);
+          px(ctx, bowX + 7 - pull, bowY + 4, 2, 1, C.flameCore);
+          if (blooms) {
+            blooms.push({
+              x: sx + facing * (bowX + 7),
+              y: sy - 9,
+              r: 16,
+              inner: "rgba(255, 196, 80, 0.72)",
+              outer: "rgba(255, 90, 20, 0)",
+            });
+          }
+        } else {
+          px(ctx, bowX + 7 - pull, bowY + 3, 2, 3, C.bladeHi);
+        }
       }
     } else if (armMode === "potion") {
       // Approved original clean ruby flask sip + rising emerald/gold heal sparkles!
@@ -2379,8 +2448,67 @@ export function drawEnemySprite(ctx, enemy, sx, sy, time, blooms) {
       break;
     }
 
+    case "evil_axolotl": {
+      drawEvilAxolotl(ctx, enemy, sx, sy, time, flash);
+      break;
+    }
+
+    case "living_fungi": {
+      drawLivingFungi(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
+    case "bog_skeleton": {
+      drawBogSkeleton(ctx, enemy, sx, sy, time, flash);
+      break;
+    }
+
+    case "swamp_mosquito": {
+      drawSwampMosquito(ctx, enemy, sx, sy, time, flash);
+      break;
+    }
+
+    case "bog_gator": {
+      drawBogGator(ctx, enemy, sx, sy, time, flash);
+      break;
+    }
+
+    case "marsh_wisp": {
+      drawMarshWisp(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
+    case "snapping_turtle": {
+      drawSnappingTurtle(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
+    case "chad_frog": {
+      drawChadFrog(ctx, enemy, sx, sy, time, flash, blooms);
+      break;
+    }
+
     default:
       break;
+  }
+
+  // Flickering Fire Arrow burn flames on ignited foes!
+  if ((enemy.burnTimer || 0) > 0 && !enemy.defeated) {
+    const fH = 5 + (Math.floor(time * 14 + enemy.x) % 3);
+    const fx = Math.round(sx + Math.sin(time * 11 + enemy.x) * 3);
+    const fy = Math.round(sy - Math.max(8, (enemy.h || 14) * 0.55));
+    px(ctx, fx - 3, fy - fH, 6, fH, C.flameOut);
+    px(ctx, fx - 2, fy - fH + 1, 4, Math.max(2, fH - 1), C.flameMid);
+    px(ctx, fx - 1, fy - Math.max(2, fH - 2), 2, 2, C.flameCore);
+    if (blooms) {
+      blooms.push({
+        x: fx,
+        y: fy - 3,
+        r: 16,
+        inner: "rgba(255, 175, 65, 0.55)",
+        outer: "rgba(255, 80, 20, 0)",
+      });
+    }
   }
 
   ctx.restore();
@@ -4421,6 +4549,30 @@ export function drawBubbleVent(ctx, sx, sy, time, blooms, height = 74) {
 export function drawPickup(ctx, p, sx, sy, time, blooms) {
   const bob = Math.round(Math.sin(time * 4.5 + p.x) * 1.5);
   const y = Math.round(sy) + bob;
+  if (p.type === "fire_arrows") {
+    // Mossy stone pedestal + hovering blazing Fire Arrow upgrade!
+    const baseY = Math.round(sy) + 12;
+    px(ctx, sx - 9, baseY - 6, 18, 6, C.ink);
+    px(ctx, sx - 8, baseY - 5, 16, 4, "#4b594f");
+    px(ctx, sx - 7, baseY - 5, 14, 1, C.swMossHi);
+    px(ctx, sx - 9, y - 3, 14, 3, C.ink);
+    px(ctx, sx - 8, y - 2, 12, 1, C.bowLight);
+    px(ctx, sx - 10, y - 3, 3, 4, C.scarf);
+    const fH = 5 + (Math.floor(time * 12) % 3);
+    px(ctx, sx + 3, y - fH + 1, 5, fH, C.flameOut);
+    px(ctx, sx + 4, y - fH + 2, 3, Math.max(2, fH - 2), C.flameMid);
+    px(ctx, sx + 4, y - 2, 2, 2, C.flameCore);
+    if (blooms) {
+      blooms.push({
+        x: sx + 4,
+        y: y - 2,
+        r: 24,
+        inner: "rgba(255, 200, 80, 0.72)",
+        outer: "rgba(255, 90, 20, 0)",
+      });
+    }
+    return;
+  }
   if (p.type === "c4") {
     const blink = Math.floor(time * 5) % 2 === 0;
     px(ctx, sx - 6, y - 8, 12, 9, C.ink);
@@ -4495,7 +4647,29 @@ export function drawStagePortal(ctx, sx, sy, unlocked, time, blooms) {
 export function drawProjectile(ctx, proj, sx, sy, blooms) {
   const x = Math.round(sx);
   const y = Math.round(sy);
-  if (proj.kind === "arrow") {
+  if (proj.kind === "fire_arrow") {
+    const dir = proj.vx >= 0 ? 1 : -1;
+    // Blazing ember trail behind Fire Arrow!
+    px(ctx, x - dir * 8, y + (x % 2 ? -1 : 1), 2, 1, C.flameOut);
+    px(ctx, x - dir * 5, y - (x % 2 ? 1 : 0), 2, 2, C.flameMid);
+    // Arrow shaft & scarlet fletching
+    px(ctx, x - 4, y, 8, 1, C.bowLight);
+    px(ctx, x - dir * 4, y - 1, 2, 3, C.scarf);
+    // Blazing flame arrowhead
+    const tipX = x + (dir > 0 ? 3 : -6);
+    px(ctx, tipX, y - 2, 4, 5, C.flameOut);
+    px(ctx, tipX + (dir > 0 ? 1 : 0), y - 1, 3, 3, C.flameMid);
+    px(ctx, tipX + (dir > 0 ? 1 : 1), y, 2, 1, C.flameCore);
+    if (blooms) {
+      blooms.push({
+        x: tipX + 2,
+        y,
+        r: 18,
+        inner: "rgba(255, 205, 85, 0.78)",
+        outer: "rgba(255, 85, 20, 0)",
+      });
+    }
+  } else if (proj.kind === "arrow") {
     const dir = proj.vx >= 0 ? 1 : -1;
     px(ctx, x - 3, y, 7, 1, C.bowLight);
     px(ctx, x + (dir > 0 ? 3 : -4), y - 1, 2, 3, C.bladeHi);
@@ -4507,6 +4681,51 @@ export function drawProjectile(ctx, proj, sx, sy, blooms) {
       inner: "rgba(255, 248, 180, 0.55)",
       outer: "rgba(255, 248, 180, 0)",
     });
+  } else if (proj.kind === "mud_glob") {
+    px(ctx, x - 3, y - 2, 6, 4, C.ink);
+    px(ctx, x - 2, y - 1, 4, 2, C.swBogHi);
+    px(ctx, x - 1, y - 1, 2, 1, C.sporeGlow);
+  } else if (proj.kind === "bone_spin") {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((proj.x || 0) * 0.18);
+    px(ctx, -4, -1, 8, 2, C.ink);
+    px(ctx, -3, -2, 2, 4, C.bone);
+    px(ctx, 2, -2, 2, 4, C.bone);
+    px(ctx, -2, -1, 4, 2, C.bone);
+    ctx.restore();
+  } else if (proj.kind === "marsh_orb") {
+    px(ctx, x - 3, y - 3, 6, 6, C.ink);
+    px(ctx, x - 2, y - 2, 4, 4, C.marshWispOut);
+    px(ctx, x - 1, y - 1, 2, 2, C.marshWispCore);
+    if (blooms) {
+      blooms.push({
+        x,
+        y,
+        r: 16,
+        inner: "rgba(73, 214, 139, 0.65)",
+        outer: "rgba(73, 214, 139, 0)",
+      });
+    }
+  } else if (proj.kind === "bog_bubble") {
+    px(ctx, x - 4, y - 4, 8, 8, C.ink);
+    px(ctx, x - 3, y - 3, 6, 6, C.marshWispOut);
+    px(ctx, x - 2, y - 2, 3, 3, C.sporeGlow);
+    px(ctx, x - 2, y - 2, 1, 1, C.white);
+    if (blooms) {
+      blooms.push({
+        x,
+        y,
+        r: 18,
+        inner: "rgba(169, 255, 104, 0.58)",
+        outer: "rgba(73, 214, 139, 0)",
+      });
+    }
+  } else if (proj.kind === "mud_wave") {
+    px(ctx, x - 6, y - 8, 12, 8, C.ink);
+    px(ctx, x - 5, y - 7, 10, 6, C.swBogWater);
+    px(ctx, x - 4, y - 7, 8, 3, C.swBogHi);
+    px(ctx, x - 3, y - 8, 6, 2, C.sporeGlow);
   } else if (proj.kind === "spore") {
     px(ctx, x - 2, y - 2, 4, 4, C.ink);
     px(ctx, x - 1, y - 1, 2, 2, "#b5ff80");
@@ -4771,6 +4990,45 @@ export function drawTempleBackdrop(ctx, zone, camX, camY, time, blooms) {
   const w = zone.w;
   const h = zone.h;
 
+  if (zone.style === "moss_ruins") {
+    // Dreary ancient moss-covered stone ruins interior for Snapping Turtle Miniboss!
+    px(ctx, sx + 6, sy + 10, w - 12, h - 10, "#14211c");
+    px(ctx, sx + 12, sy + 14, w - 24, h - 14, "#1d2f27");
+    ctx.fillStyle = "#101a16";
+    for (let row = 0; row < h - 14; row += 10) {
+      ctx.fillRect(sx + 12, sy + 14 + row, w - 24, 1);
+      const off = (row / 10) % 2 === 0 ? 0 : 8;
+      for (let col = off; col < w - 24; col += 16) {
+        ctx.fillRect(sx + 12 + col, sy + 14 + row, 1, 10);
+      }
+    }
+    // Draped mossy vines & dim swamp-gas braziers
+    for (let vx = 22; vx < w - 22; vx += 28) {
+      const vh = 8 + (vx % 14);
+      px(ctx, sx + vx, sy + 10, 2, vh, C.swMossMid);
+      px(ctx, sx + vx + 1, sy + 10, 1, Math.max(3, vh - 4), C.swMossHi);
+    }
+    const flicker = Math.floor(time * 7) % 2;
+    for (const bxOff of [54, w - 54]) {
+      const tx = sx + bxOff;
+      const ty = sy + 34;
+      px(ctx, tx - 2, ty + 2, 5, 6, C.ink);
+      px(ctx, tx - 1, ty + 3, 3, 4, C.swBarkMid);
+      px(ctx, tx - 2, ty - 2 - flicker, 5, 4 + flicker, C.marshWispOut);
+      px(ctx, tx - 1, ty - 1 - flicker, 3, 2, C.marshWispCore);
+      if (blooms) {
+        blooms.push({
+          x: tx,
+          y: ty,
+          r: 28,
+          inner: "rgba(110, 235, 165, 0.36)",
+          outer: "rgba(73, 214, 139, 0)",
+        });
+      }
+    }
+    return;
+  }
+
   if (zone.style === "lava_brick") {
     // Enclosed Lava Brick Miniboss Arena interior with glowing magma sconces!
     px(ctx, sx + 6, sy + 12, w - 12, h - 12, "#210e12");
@@ -4929,6 +5187,46 @@ export function drawSolidBlock(ctx, block, sx, sy) {
   const y = Math.round(sy);
   const w = Math.round(block.w);
   const h = Math.round(block.h);
+
+  if (block.style === "moss_ground") {
+    // Dreary olive-peat bog earth topped with lush wet swamp moss!
+    px(ctx, x, y, w, h, C.swMudDark);
+    px(ctx, x, y + 4, w, Math.min(12, Math.max(0, h - 4)), C.swMudMid);
+    for (let cx = 6; cx < w - 6; cx += 18) {
+      if (h > 14) {
+        px(ctx, x + cx, y + 10, 6, 2, "#2c362a");
+      }
+    }
+    px(ctx, x, y, w, Math.min(4, h), C.swMossMid);
+    px(ctx, x, y, w, Math.min(2, h), C.swMossHi);
+    for (let tx = 4; tx < w - 4; tx += 10) {
+      px(ctx, x + tx, y + 4, 4, 2, C.swMossDark);
+    }
+    return;
+  }
+
+  if (block.style === "moss_brick") {
+    // Ancient mossy swamp ruins masonry blocks (Snapping Turtle arena!)
+    px(ctx, x, y, w, h, "#2c3d32");
+    px(ctx, x, y, w, Math.min(3, h), C.swMossHi);
+    px(ctx, x, y + Math.max(0, h - 2), w, Math.min(2, h), "#1b2620");
+    ctx.fillStyle = "#19241e";
+    for (let row = 0; row < h; row += 8) {
+      ctx.fillRect(x, y + row, w, 1);
+      const off = (row / 8) % 2 === 0 ? 0 : 7;
+      for (let col = off; col < w; col += 14) {
+        ctx.fillRect(x + col, y + row, 1, Math.min(8, h - row));
+      }
+    }
+    for (let mx = 4; mx < w - 6; mx += 16) {
+      px(ctx, x + mx, y, 6, 3, C.swMossMid);
+      px(ctx, x + mx + 1, y, 3, 1, C.swMossHi);
+    }
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    return;
+  }
 
   if (block.style === "snow_ground" || block.style === "snow_vault_floor" || block.style === "ice_ceiling") {
     if (block.style === "ice_ceiling") {
@@ -5156,6 +5454,38 @@ export function drawWaterZone(ctx, water, sx, sy, time, blooms) {
   const w = Math.round(water.w);
   const h = Math.round(water.h);
 
+  if (water.style === "bog") {
+    // Murky dreary deep swamp bog pit with bubbling olive-green marsh film!
+    px(ctx, x, y + 2, w, Math.max(4, h - 2), "#1b3329");
+    px(ctx, x, y + 6, w, Math.max(2, h - 6), "#11211b");
+    px(ctx, x, y + 1, w, 3, C.swBogWater);
+    const shift = Math.floor(time * 4) % 8;
+    for (let wx = 0; wx < w; wx += 8) {
+      const waveY = ((wx + shift) % 16 < 8) ? 0 : 1;
+      px(ctx, x + wx, y + waveY, Math.min(6, w - wx), 2, C.swBogHi);
+      if ((wx / 8) % 2 === 0) {
+        px(ctx, x + wx + 1, y + waveY, Math.min(3, Math.max(0, w - wx - 1)), 1, C.swMossHi);
+      }
+    }
+    // Slow popping swamp gas bubbles
+    for (let bx = 8; bx < w - 8; bx += 22) {
+      const phase = (time * 0.8 + bx * 0.05) % 1;
+      if (phase < 0.65) {
+        px(ctx, x + bx, y + 3 - Math.round(phase * 3), 2, 2, C.sporeGlow);
+      }
+    }
+    if (blooms) {
+      blooms.push({
+        x: x + w / 2,
+        y: y + 3,
+        r: Math.min(26, Math.max(14, w * 0.35)),
+        inner: "rgba(110, 185, 115, 0.2)",
+        outer: "rgba(70, 130, 80, 0)",
+      });
+    }
+    return;
+  }
+
   // Shimmering deep forest creek/pond water with animated foam wave crest!
   px(ctx, x, y + 2, w, Math.max(4, h - 2), "#1a567d");
   px(ctx, x, y + 5, w, Math.max(2, h - 5), "#123b59");
@@ -5254,14 +5584,19 @@ export function drawTempleDoor(ctx, door, sx, sy, time, blooms) {
   const isCoral = door.style === "coral";
   const isLavaBrick = door.style === "lava_brick";
   const isMineIron = door.style === "mine_iron";
-  const outer = isMineIron ? "#1c1f29" : isLavaBrick ? "#361212" : isCoral ? "#153d54" : isWood ? "#472916" : "#4f4a45";
-  const mid = isMineIron ? "#434b5e" : isLavaBrick ? "#702822" : isCoral ? "#286e8c" : isWood ? "#7d4a28" : "#7a6f64";
-  const inner = isMineIron ? "#2b3140" : isLavaBrick ? "#4f1b19" : isCoral ? "#1b506b" : isWood ? "#5c341b" : "#595048";
+  const isMossGate = door.style === "moss_gate";
+  const outer = isMossGate ? "#19261f" : isMineIron ? "#1c1f29" : isLavaBrick ? "#361212" : isCoral ? "#153d54" : isWood ? "#472916" : "#4f4a45";
+  const mid = isMossGate ? "#35543e" : isMineIron ? "#434b5e" : isLavaBrick ? "#702822" : isCoral ? "#286e8c" : isWood ? "#7d4a28" : "#7a6f64";
+  const inner = isMossGate ? "#22382b" : isMineIron ? "#2b3140" : isLavaBrick ? "#4f1b19" : isCoral ? "#1b506b" : isWood ? "#5c341b" : "#595048";
 
   px(ctx, x, y, door.w, drawH, outer);
   px(ctx, x + 1, y + 1, door.w - 2, Math.max(0, drawH - 2), mid);
   px(ctx, x + 3, y + 2, door.w - 6, Math.max(0, drawH - 4), inner);
-  if (isMineIron && drawH > 8) {
+  if (isMossGate && drawH > 8) {
+    for (let by = y + 4; by < y + drawH - 3; by += 6) {
+      px(ctx, x + 2, by, door.w - 4, 1, C.swMossHi);
+    }
+  } else if (isMineIron && drawH > 8) {
     for (let by = y + 4; by < y + drawH - 3; by += 6) {
       px(ctx, x + 2, by, door.w - 4, 1, "#ff9b24");
     }
@@ -5275,7 +5610,7 @@ export function drawTempleDoor(ctx, door, sx, sy, time, blooms) {
       px(ctx, x + 2, by, door.w - 4, 1, C.lavaOrange);
     }
   }
-  // Glowing golden/cyan/lava lock seal in center while closed
+  // Glowing golden/cyan/lava/emerald lock seal in center while closed
   if (!door.open && drawH > 12) {
     const cy = y + Math.floor(drawH / 2) - 2;
     const lx = x + Math.max(1, Math.floor((door.w - 6) / 2));
@@ -5286,18 +5621,20 @@ export function drawTempleDoor(ctx, door, sx, sy, time, blooms) {
       cy + 1,
       Math.max(2, Math.min(4, door.w - 4)),
       3,
-      isMineIron ? "#ffe28a" : isLavaBrick ? C.lavaGold : isCoral ? C.zapArc : C.gold,
+      isMossGate ? C.sporeGlow : isMineIron ? "#ffe28a" : isLavaBrick ? C.lavaGold : isCoral ? C.zapArc : C.gold,
     );
     if (blooms) {
       blooms.push({
         x: x + door.w / 2,
         y: cy + 2,
         r: 14,
-        inner: isMineIron || isLavaBrick
-          ? "rgba(255, 165, 50, 0.52)"
-          : isCoral
-            ? "rgba(110, 240, 255, 0.5)"
-            : "rgba(255, 215, 100, 0.42)",
+        inner: isMossGate
+          ? "rgba(169, 255, 104, 0.48)"
+          : isMineIron || isLavaBrick
+            ? "rgba(255, 165, 50, 0.52)"
+            : isCoral
+              ? "rgba(110, 240, 255, 0.5)"
+              : "rgba(255, 215, 100, 0.42)",
         outer: "rgba(255, 165, 50, 0)",
       });
     }
@@ -5856,6 +6193,741 @@ export function drawHotWaterJet(ctx, jet, sx, sy, topSy, time, blooms) {
       inner: "rgba(139, 238, 255, 0.42)",
       outer: "rgba(86, 230, 216, 0)",
     });
+  }
+}
+
+/* ==================== STAGE 7: THE DREARY SWAMP ENEMIES & PROPS ==================== */
+
+function drawSwampFlameCluster(ctx, fx, fy, time, scale = 1) {
+  const flick = Math.floor(time * 14 + fx) % 3;
+  const h = Math.round((6 + flick) * scale);
+  const w = Math.round(5 * scale);
+  px(ctx, fx - Math.floor(w / 2), fy - h, w, h, C.flameOut);
+  px(ctx, fx - Math.floor(w / 2) + 1, fy - h + 1, Math.max(2, w - 2), Math.max(2, h - 1), C.flameMid);
+  px(ctx, fx - 1, fy - Math.max(2, Math.round(h * 0.45)), 2, 2, C.flameCore);
+}
+
+function drawEvilAxolotl(ctx, enemy, sx, sy, time, flash) {
+  drawFlipped(ctx, sx, enemy.facing || 1, () => {
+    const atk = enemy.state === "attack";
+    const f = Math.floor(time * 7) % 4;
+    const lunge = atk && Math.sin(time * 9) > 0.2 ? 3 : 0;
+    const x = -2 + lunge;
+    const y = Math.round(sy);
+    const body = flash ? C.white : C.axoBody;
+    const hi = flash ? C.white : C.axoHi;
+
+    // Long flat swimming fin tail
+    const tailWag = Math.round(Math.sin(time * (atk ? 14 : 6)) * 1.5);
+    px(ctx, x - 18, y - 8 + tailWag, 12, 6, C.ink);
+    px(ctx, x - 17, y - 7 + tailWag, 10, 4, body);
+    px(ctx, x - 16, y - 7 + tailWag, 8, 2, hi);
+    px(ctx, x - 19, y - 6 + tailWag, 3, 2, C.axoDark);
+
+    // Waddling amphibian legs
+    const step = f % 2 === 0 ? 1 : 0;
+    px(ctx, x - 6, y - 3 + step, 3, 3, C.ink);
+    px(ctx, x - 5, y - 2 + step, 1, 2, C.axoDark);
+    px(ctx, x + 2, y - 3 + (1 - step), 3, 3, C.ink);
+    px(ctx, x + 3, y - 2 + (1 - step), 1, 2, body);
+
+    // Plump swamp body
+    px(ctx, x - 8, y - 10, 14, 8, C.ink);
+    px(ctx, x - 7, y - 9, 12, 6, body);
+    px(ctx, x - 6, y - 9, 10, 2, hi);
+    px(ctx, x - 6, y - 4, 10, 1, C.axoBelly);
+
+    // 6 frilly crimson external gill tufts
+    const gx = x + 6;
+    const gillFlutter = Math.sin(time * 9) > 0 ? 0 : 1;
+    px(ctx, gx - 5, y - 14 - gillFlutter, 4, 3, C.ink);
+    px(ctx, gx - 4, y - 13 - gillFlutter, 2, 2, C.axoGill);
+    px(ctx, gx + 5, y - 14 + gillFlutter, 4, 3, C.ink);
+    px(ctx, gx + 6, y - 13 + gillFlutter, 2, 2, C.axoGillHi);
+    px(ctx, gx - 6, y - 10, 3, 3, C.ink);
+    px(ctx, gx - 5, y - 9, 2, 2, C.axoGillHi);
+    px(ctx, gx + 7, y - 10, 3, 3, C.ink);
+    px(ctx, gx + 7, y - 9, 2, 2, C.axoGill);
+    px(ctx, gx - 5, y - 6 + gillFlutter, 3, 3, C.ink);
+    px(ctx, gx - 4, y - 5 + gillFlutter, 2, 2, C.axoGill);
+    px(ctx, gx + 6, y - 6 - gillFlutter, 3, 3, C.ink);
+    px(ctx, gx + 6, y - 5 - gillFlutter, 2, 2, C.axoGillHi);
+
+    // Wide rounded head + evil slanted eyes & grumpy smirk
+    px(ctx, gx - 3, y - 13, 10, 9, C.ink);
+    px(ctx, gx - 2, y - 12, 8, 7, body);
+    px(ctx, gx - 1, y - 12, 6, 2, hi);
+    px(ctx, gx - 1, y - 10, 2, 2, C.ink);
+    px(ctx, gx, y - 9, 1, 1, C.axoEye);
+    px(ctx, gx + 3, y - 10, 2, 2, C.ink);
+    px(ctx, gx + 3, y - 9, 1, 1, C.axoEye);
+    px(ctx, gx, y - 7, 4, 1, C.ink);
+  });
+}
+
+function drawLivingFungi(ctx, enemy, sx, sy, time, flash, blooms) {
+  const puff = enemy.state === "attack";
+  const sway = Math.round(Math.sin(time * 4.5 + (enemy.x || 0) * 0.1) * 1.5);
+  const puffScale = puff && Math.sin(time * 8) > 0 ? 1 : 0;
+  const cx = Math.round(sx);
+  const gy = Math.round(sy);
+  const capCol = flash ? C.white : C.fungiCap;
+  const capHi = flash ? C.white : C.fungiCapHi;
+
+  const stalks = [
+    { dx: -5, h: 17, capW: 10 },
+    { dx: 5, h: 22, capW: 10 },
+  ];
+  for (const s of stalks) {
+    const pxX = cx + s.dx;
+    const topY = gy - s.h + (puffScale ? 1 : 0);
+    px(ctx, pxX - 2, topY + 4, 4, s.h - 4, C.ink);
+    px(ctx, pxX - 1, topY + 4, 2, s.h - 5, flash ? C.white : C.fungiStem);
+    px(ctx, pxX, topY + 5, 1, s.h - 6, C.fungiStemShade);
+
+    const cw = s.capW + puffScale * 2;
+    const cxCap = pxX - Math.floor(cw / 2) + sway;
+    px(ctx, cxCap, topY - 4, cw, 9, C.ink);
+    px(ctx, cxCap + 1, topY - 5, cw - 2, 1, C.ink);
+    px(ctx, cxCap + 1, topY - 4, cw - 2, 7, capCol);
+    px(ctx, cxCap + 2, topY - 4, cw - 4, 2, capHi);
+    px(ctx, cxCap + 1, topY + 2, cw - 2, 1, C.fungiCapDark);
+    px(ctx, cxCap + 2, topY - 1, 2, 2, C.ink);
+    px(ctx, cxCap + cw - 4, topY - 1, 2, 2, C.ink);
+    px(ctx, cxCap + 3, topY - 1, 1, 1, puff ? C.sporeGlow : C.white);
+    px(ctx, cxCap + cw - 3, topY - 1, 1, 1, puff ? C.sporeGlow : C.white);
+    px(ctx, cxCap + Math.floor(cw / 2) - 1, topY + 1, 2, 1, C.ink);
+  }
+
+  if (puff) {
+    for (let i = 0; i < 6; i += 1) {
+      const p = (time * 1.1 + i * 0.16) % 1;
+      const ang = i * 1.1 + time * 1.8;
+      const spX = cx + Math.cos(ang) * (5 + p * 14);
+      const spY = gy - 18 - p * 9 + Math.sin(ang * 2) * 3;
+      px(ctx, spX, spY, 2, 2, i % 2 === 0 ? C.sporeGlow : C.fungiCapHi);
+    }
+    if (blooms) {
+      blooms.push({
+        x: cx,
+        y: gy - 18,
+        r: 22,
+        inner: "rgba(169, 255, 104, 0.36)",
+        outer: "rgba(126, 94, 138, 0)",
+      });
+    }
+  }
+}
+
+function drawBogSkeleton(ctx, enemy, sx, sy, time, flash) {
+  drawFlipped(ctx, sx, enemy.facing || 1, () => {
+    const toss = enemy.state === "attack";
+    const step = Math.floor(time * 6.5) % 2;
+    const rattle = Math.sin(time * 16) > 0.7 ? 1 : 0;
+    const y = Math.round(sy);
+    const bone = flash ? C.white : C.bone;
+    const boneShade = flash ? C.white : C.boneShade;
+
+    // Bony legs & feet
+    px(ctx, -4, y - 9 + step, 3, 9 - step, C.ink);
+    px(ctx, -3, y - 8 + step, 1, 7 - step, bone);
+    px(ctx, 1, y - 9 + (1 - step), 3, 9 - (1 - step), C.ink);
+    px(ctx, 2, y - 8 + (1 - step), 1, 7 - (1 - step), boneShade);
+    px(ctx, -4, y - 2, 4, 2, bone);
+    px(ctx, 1, y - 2, 4, 2, boneShade);
+
+    // Pelvis, ribcage & dreary bog moss patch
+    px(ctx, -4, y - 18, 8, 9, C.ink);
+    px(ctx, -1, y - 17, 2, 8, boneShade);
+    px(ctx, -3, y - 16, 6, 1, bone);
+    px(ctx, -3, y - 14, 6, 1, bone);
+    px(ctx, -3, y - 12, 6, 1, boneShade);
+    px(ctx, -3, y - 10, 6, 2, bone);
+    px(ctx, -4, y - 18, 3, 2, C.swMossMid);
+
+    // Skull & glowing hollow sockets
+    const hy = y - 27 + rattle;
+    px(ctx, -4, hy, 8, 8, C.ink);
+    px(ctx, -3, hy - 1, 6, 1, C.ink);
+    px(ctx, -3, hy, 6, 5, bone);
+    px(ctx, -2, hy + 5, 4, 2, boneShade);
+    px(ctx, -2, hy + 2, 2, 2, C.ink);
+    px(ctx, 1, hy + 2, 2, 2, C.ink);
+    px(ctx, -1, hy + 2, 1, 1, C.skullEye);
+    px(ctx, 2, hy + 2, 1, 1, C.skullEye);
+    px(ctx, -2, hy + 6, 1, 1, C.ink);
+    px(ctx, 0, hy + 6, 1, 1, C.ink);
+    px(ctx, 2, hy + 6, 1, 1, C.ink);
+
+    // Arm winding up or tossing
+    if (toss) {
+      px(ctx, 3, y - 23, 3, 7, C.ink);
+      px(ctx, 4, y - 22, 1, 5, bone);
+    } else {
+      px(ctx, 3, y - 17, 6, 3, C.ink);
+      px(ctx, 4, y - 16, 4, 1, bone);
+    }
+  });
+}
+
+function drawSwampMosquito(ctx, enemy, sx, sy, time, flash) {
+  drawFlipped(ctx, sx, enemy.facing || 1, () => {
+    const oy = Math.round(sy - 8);
+    const flap = Math.floor(time * 24) % 2;
+
+    // Rapid buzzing translucent wings firmly attached to thorax
+    px(ctx, -3, oy - 7 + flap * 3, 7, 4, C.skeeterWing);
+    px(ctx, -1, oy - 8 + flap * 4, 5, 3, C.white);
+    // Striped red-swollen abdomen & thorax
+    px(ctx, -9, oy - 2, 10, 5, C.ink);
+    px(ctx, -8, oy - 1, 5, 3, flash ? C.white : C.skeeterRed);
+    px(ctx, -6, oy - 1, 1, 3, C.ink);
+    px(ctx, -3, oy - 1, 3, 3, flash ? C.white : C.skeeterMid);
+    // Head, glowing red eye & sharp proboscis needle
+    px(ctx, 1, oy - 3, 5, 5, C.ink);
+    px(ctx, 2, oy - 2, 3, 3, flash ? C.white : C.skeeterDark);
+    px(ctx, 3, oy - 2, 2, 2, C.skeeterRed);
+    px(ctx, 6, oy, 7, 2, C.ink);
+    px(ctx, 6, oy, 6, 1, C.white);
+    // Dangling legs
+    px(ctx, -2, oy + 3, 1, 4, C.ink);
+    px(ctx, 1, oy + 3, 1, 4, C.ink);
+  });
+}
+
+function drawBogGator(ctx, enemy, sx, sy, time, flash) {
+  drawFlipped(ctx, sx, enemy.facing || 1, () => {
+    const snap = enemy.state === "attack";
+    const jawOpen = snap && Math.sin(time * 10) > -0.15 ? 4 : 0;
+    const x = -2 + (snap && jawOpen === 0 ? 3 : 0);
+    const y = Math.round(sy);
+    const mid = flash ? C.white : C.gatorMid;
+    const hi = flash ? C.white : C.gatorHi;
+
+    // Shallow murky ripple beneath belly
+    px(ctx, x - 20, y - 2, 42, 3, C.swBogWater);
+    px(ctx, x - 18, y - 2, 10, 1, C.swBogHi);
+    px(ctx, x + 8, y - 2, 11, 1, C.swBogHi);
+
+    // Serrated armored tail & body
+    px(ctx, x - 18, y - 7, 26, 6, C.ink);
+    px(ctx, x - 17, y - 6, 24, 4, mid);
+    px(ctx, x - 14, y - 8, 3, 2, C.gatorDark);
+    px(ctx, x - 8, y - 9, 3, 3, C.gatorDark);
+    px(ctx, x - 2, y - 9, 3, 3, C.gatorDark);
+    px(ctx, x - 10, y - 3, 16, 2, C.gatorBelly);
+
+    // Head + glowing yellow eye ridge
+    px(ctx, x + 4, y - 11, 7, 6, C.ink);
+    px(ctx, x + 5, y - 10, 5, 4, hi);
+    px(ctx, x + 7, y - 10, 2, 2, C.axoEye);
+    px(ctx, x + 8, y - 10, 1, 2, C.ink);
+
+    // Hinged upper & lower jaws with rear hinge + mouth gape so jaws stay firmly attached!
+    if (jawOpen > 0) {
+      px(ctx, x + 9, y - 7 - jawOpen, 4, 4 + jawOpen, C.ink);
+      px(ctx, x + 10, y - 6 - jawOpen, 3, 2 + jawOpen, "#4a1f24");
+    }
+    px(ctx, x + 10, y - 8 - jawOpen, 11, 4, C.ink);
+    px(ctx, x + 10, y - 7 - jawOpen, 9, 2, mid);
+    px(ctx, x + 12, y - 5 - jawOpen, 1, 2, C.white);
+    px(ctx, x + 16, y - 5 - jawOpen, 1, 2, C.white);
+    px(ctx, x + 10, y - 4, 10, 3, C.ink);
+    px(ctx, x + 10, y - 3, 8, 1, C.gatorBelly);
+  });
+}
+
+function drawMarshWisp(ctx, enemy, sx, sy, time, flash, blooms) {
+  const ox = Math.round(sx);
+  const oy = Math.round(sy - 9 + Math.sin(time * 4.5 + (enemy.x || 0) * 0.1) * 2);
+  const flick = Math.floor(time * 10) % 2;
+
+  px(ctx, ox - 5, oy - 6, 10, 11, C.ink);
+  px(ctx, ox - 3, oy - 10 - flick, 6, 5, flash ? C.white : C.marshWispOut);
+  px(ctx, ox - 1, oy - 13 + flick, 2, 4, C.sporeGlow);
+  px(ctx, ox - 4, oy - 5, 8, 9, flash ? C.white : C.marshWispOut);
+  px(ctx, ox - 3, oy - 4, 6, 6, C.marshWispCore);
+  px(ctx, ox - 2, oy - 2, 2, 2, C.ink);
+  px(ctx, ox + 1, oy - 2, 2, 2, C.ink);
+
+  if (blooms) {
+    blooms.push({
+      x: ox,
+      y: oy,
+      r: 22,
+      inner: "rgba(73, 214, 139, 0.42)",
+      outer: "rgba(73, 214, 139, 0)",
+    });
+  }
+}
+
+function drawSnappingTurtle(ctx, enemy, sx, sy, time, flash, blooms) {
+  const y = Math.round(sy);
+  if (enemy.defeated) {
+    const x = Math.round(sx);
+    // Flipped upside-down dizzy shell so Pip can walk right past!
+    px(ctx, x - 14, y - 10, 28, 10, C.ink);
+    px(ctx, x - 13, y - 9, 26, 8, C.snShellMid);
+    px(ctx, x - 11, y - 3, 22, 2, C.snShellDark);
+    px(ctx, x - 12, y - 10, 24, 3, C.snBeakShade);
+    const wig = Math.sin(time * 8) > 0 ? 1 : 0;
+    px(ctx, x - 10, y - 14 + wig, 4, 4, C.snSkin);
+    px(ctx, x + 6, y - 14 - wig, 4, 4, C.snSkin);
+    for (let i = 0; i < 3; i += 1) {
+      const a = time * 4 + i * 2.1;
+      px(ctx, x + Math.cos(a) * 10, y - 18 + Math.sin(a) * 2, 2, 2, C.goldHi);
+    }
+    return;
+  }
+
+  drawFlipped(ctx, sx, enemy.facing || -1, () => {
+    const x = -4;
+    const shellCol = flash ? C.white : C.snShellMid;
+    const shellHi = flash ? C.white : C.snShellHi;
+
+    if (enemy.state === "shell") {
+      // Retracted armored shell spin / slide!
+      px(ctx, x - 15, y - 16, 30, 16, C.ink);
+      px(ctx, x - 14, y - 15, 28, 13, shellCol);
+      px(ctx, x - 12, y - 14, 24, 4, shellHi);
+      const spinOff = Math.floor(time * 18) % 6;
+      for (let gx = -10 + spinOff; gx <= 10; gx += 6) {
+        px(ctx, x + gx, y - 14, 1, 11, C.snShellDark);
+      }
+      px(ctx, x - 14, y - 9, 28, 3, C.snShellRim);
+      px(ctx, x - 14, y - 3, 28, 2, C.snBeakShade);
+      return;
+    }
+
+    const snap = enemy.state === "snap";
+    const step = Math.floor(time * 5) % 2;
+    const neckStretch = snap ? Math.round(Math.max(0, Math.sin(time * 9)) * 7) : 0;
+    const jawOpen = snap && neckStretch > 2 ? 3 : 0;
+
+    // Sturdy stubby feet
+    px(ctx, x - 11, y - 6 + step, 6, 6 - step, C.ink);
+    px(ctx, x - 10, y - 5 + step, 4, 4 - step, C.snSkin);
+    px(ctx, x + 3, y - 6 + (1 - step), 6, 6 - (1 - step), C.ink);
+    px(ctx, x + 4, y - 5 + (1 - step), 4, 4 - (1 - step), C.snSkinHi);
+
+    // Chunky domed grid-plated carapace + moss crest
+    px(ctx, x - 15, y - 22, 28, 17, C.ink);
+    px(ctx, x - 13, y - 24, 24, 3, C.ink);
+    px(ctx, x - 14, y - 21, 26, 15, shellCol);
+    px(ctx, x - 12, y - 23, 22, 5, shellHi);
+    px(ctx, x - 15, y - 13, 28, 4, C.ink);
+    px(ctx, x - 14, y - 12, 26, 2, C.snShellRim);
+    for (const gx of [-8, -2, 4, 9]) {
+      px(ctx, x + gx, y - 22, 1, 9, C.snShellDark);
+      px(ctx, x + gx, y - 9, 1, 4, C.snShellDark);
+    }
+    px(ctx, x - 13, y - 17, 24, 1, C.snShellDark);
+    px(ctx, x - 10, y - 24, 7, 2, C.swMossHi);
+    px(ctx, x + 1, y - 23, 5, 2, C.swMossMid);
+
+    // Extendable neck + hooked snapping beak head + firmly hinged lower jaw!
+    const hx = x + 13 + neckStretch;
+    const hy = y - 18;
+    px(ctx, x + 11, hy + 3, 4 + neckStretch, 6, C.ink);
+    px(ctx, x + 11, hy + 4, 3 + neckStretch, 4, flash ? C.white : C.snSkin);
+
+    if (jawOpen > 0) {
+      px(ctx, hx, hy + 5, 6, 4 + jawOpen, C.ink);
+      px(ctx, hx + 1, hy + 5, 3, 3 + jawOpen, C.snSkin);
+      px(ctx, hx + 4, hy + 6, 5, jawOpen + 1, "#4a1f24");
+      px(ctx, hx + 5, hy + 7 + Math.min(1, jawOpen - 1), 4, 2, C.tonguePink);
+    }
+
+    // Upper hooked beak head
+    px(ctx, hx, hy, 14, 7, C.ink);
+    px(ctx, hx + 1, hy + 1, 12, 5, flash ? C.white : C.snSkinHi);
+    px(ctx, hx + 9, hy + 2, 5, 5, C.ink);
+    px(ctx, hx + 10, hy + 2, 3, 4, C.snBeak);
+    px(ctx, hx + 5, hy + 2, 2, 2, C.ink);
+    px(ctx, hx + 6, hy + 2, 1, 1, C.axoEye);
+
+    // Firmly hinged lower jaw anchored at (hx, hy + 6)
+    if (jawOpen === 0) {
+      px(ctx, hx + 1, hy + 6, 12, 4, C.ink);
+      px(ctx, hx + 2, hy + 7, 10, 2, C.snBeakShade);
+    } else {
+      px(ctx, hx, hy + 6, 5, 4, C.ink);
+      px(ctx, hx + 1, hy + 7, 4, 2, C.snSkin);
+      px(ctx, hx + 4, hy + 7, 5, 4, C.ink);
+      px(ctx, hx + 5, hy + 8, 4, 2, C.snBeakShade);
+      px(ctx, hx + 8, hy + 6 + jawOpen, 5, 4, C.ink);
+      px(ctx, hx + 9, hy + 7 + jawOpen, 3, 2, C.snBeak);
+    }
+    if (snap && neckStretch > 5) {
+      px(ctx, hx + 15, hy + 4, 3, 3, C.white);
+    }
+  });
+
+  if (blooms && enemy.state === "shell") {
+    blooms.push({
+      x: sx,
+      y: y - 10,
+      r: 20,
+      inner: "rgba(169, 255, 104, 0.25)",
+      outer: "rgba(73, 214, 139, 0)",
+    });
+  }
+}
+
+function drawChadFrog(ctx, enemy, sx, sy, time, flash, blooms) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+
+  if (enemy.defeated) {
+    // Dramatic toasty charred swoon on his back, medallion askew, tongue poking out!
+    px(ctx, x - 20, y - 12, 40, 12, C.ink);
+    px(ctx, x - 19, y - 11, 38, 10, "#3b4738");
+    px(ctx, x - 14, y - 11, 24, 4, "#8a9978");
+    px(ctx, x - 4, y - 9, 8, 4, C.gold);
+    px(ctx, x - 1, y - 8, 2, 2, C.gem);
+    px(ctx, x - 24, y - 16, 13, 12, C.ink);
+    px(ctx, x - 23, y - 15, 11, 10, "#4c5c47");
+    px(ctx, x - 20, y - 12, 3, 3, C.ink);
+    px(ctx, x - 15, y - 12, 3, 3, C.ink);
+    px(ctx, x - 25, y - 8, 4, 3, C.tonguePink);
+    for (let i = 0; i < 3; i += 1) {
+      const sp = (time * 0.8 + i * 0.33) % 1;
+      px(ctx, x - 10 + i * 10, y - 14 - sp * 14, 3, 2, C.ashMid);
+    }
+    return;
+  }
+
+  const enraged = enemy.hp <= enemy.maxHp * 0.45;
+  const fMid = flash ? C.white : enraged ? "#4d8f44" : C.frogMid;
+  const fHi = flash ? C.white : enraged ? "#84d468" : C.frogHi;
+  const fDark = flash ? C.white : C.frogDark;
+  const facing = enemy.facing || -1;
+  const inAir = Boolean(enemy.inAir);
+  const flexBob = enemy.state === "stalk" || enemy.state === "flex"
+    ? -Math.round((Math.sin(time * (enraged ? 9 : 6)) + 1) * 1.0)
+    : 0;
+  const puffSac = Math.round(enemy.puffSac || 0);
+  const tongueExt = Math.round(enemy.tongueExtend || 0);
+  const footY = y;
+  const legStretch = inAir ? 3 : 0;
+  const hindFootY = footY - 1 + legStretch;
+  const kneeTopY = y - 16 + flexBob;
+  const haunchH = Math.max(10, hindFootY - 2 - kneeTopY);
+
+  // 1. BACK LEGS (Folded muscular frog haunches & calves continuously anchored down to outer webbed hind feet!)
+  px(ctx, x - 27, kneeTopY, 12, haunchH, C.ink);
+  px(ctx, x - 26, kneeTopY + 1, 10, haunchH - 2, fDark);
+  px(ctx, x - 25, kneeTopY + 1, 8, Math.min(6, haunchH - 3), fMid);
+  px(ctx, x - 24, kneeTopY + 2, 4, 2, fHi);
+  px(ctx, x - 22, kneeTopY + 5, 5, 1, C.ink);
+  px(ctx, x - 31, hindFootY - 3, 12, 4, C.ink);
+  px(ctx, x - 30, hindFootY - 2, 10, 2, fDark);
+  px(ctx, x - 31, hindFootY - 1, 3, 2, fHi);
+  px(ctx, x - 27, hindFootY - 1, 3, 2, fHi);
+  px(ctx, x - 23, hindFootY - 1, 2, 2, fMid);
+
+  px(ctx, x + 15, kneeTopY, 12, haunchH, C.ink);
+  px(ctx, x + 16, kneeTopY + 1, 10, haunchH - 2, fDark);
+  px(ctx, x + 17, kneeTopY + 1, 8, Math.min(6, haunchH - 3), fMid);
+  px(ctx, x + 20, kneeTopY + 2, 4, 2, fHi);
+  px(ctx, x + 17, kneeTopY + 5, 5, 1, C.ink);
+  px(ctx, x + 19, hindFootY - 3, 12, 4, C.ink);
+  px(ctx, x + 20, hindFootY - 2, 10, 2, fDark);
+  px(ctx, x + 21, hindFootY - 1, 2, 2, fMid);
+  px(ctx, x + 24, hindFootY - 1, 3, 2, fHi);
+  px(ctx, x + 28, hindFootY - 1, 3, 2, fHi);
+
+  // 2. Broad muscular frog torso (strictly above ground!)
+  px(ctx, x - 16, y - 23 + flexBob, 32, 19, C.ink);
+  px(ctx, x - 15, y - 22 + flexBob, 30, 17, fMid);
+  px(ctx, x - 13, y - 21 + flexBob, 26, 5, fHi);
+  px(ctx, x - 10, y - 17 + flexBob, 20, 11, flash ? C.white : C.frogBelly);
+  px(ctx, x - 7, y - 13 + flexBob, 14, 1, fMid);
+  px(ctx, x, y - 16 + flexBob, 1, 8, fMid);
+
+  // 3. FRONT LEGS (Muscular shoulders -> forelegs -> splayed webbed front feet planted forward!)
+  const armTopY = y - 17 + flexBob;
+  const armBotY = footY - 4;
+  const armH = Math.max(8, armBotY - armTopY + 2);
+  px(ctx, x - 18, armTopY, 8, armH, C.ink);
+  px(ctx, x - 17, armTopY + 1, 6, armH - 2, fHi);
+  px(ctx, x - 17, armBotY - 4, 6, 4, fMid);
+  px(ctx, x - 20, footY - 4, 12, 4, C.ink);
+  px(ctx, x - 19, footY - 3, 10, 2, fMid);
+  px(ctx, x - 21, footY - 2, 3, 2, fHi);
+  px(ctx, x - 16, footY - 2, 3, 2, fHi);
+  px(ctx, x - 11, footY - 2, 3, 2, fHi);
+
+  px(ctx, x + 10, armTopY, 8, armH, C.ink);
+  px(ctx, x + 11, armTopY + 1, 6, armH - 2, fHi);
+  px(ctx, x + 11, armBotY - 4, 6, 4, fMid);
+  px(ctx, x + 8, footY - 4, 12, 4, C.ink);
+  px(ctx, x + 9, footY - 3, 10, 2, fMid);
+  px(ctx, x + 8, footY - 2, 3, 2, fHi);
+  px(ctx, x + 13, footY - 2, 3, 2, fHi);
+  px(ctx, x + 18, footY - 2, 3, 2, fHi);
+
+  // Iconic Chunky Gold Beaded Medallion Necklace
+  for (let bx = -10; bx <= 10; bx += 4) {
+    const drop = Math.round((100 - bx * bx) * 0.03);
+    px(ctx, x + bx - 2, y - 22 + drop + flexBob, 4, 4, C.ink);
+    px(ctx, x + bx - 1, y - 21 + drop + flexBob, 2, 2, C.gold);
+    px(ctx, x + bx - 1, y - 21 + drop + flexBob, 1, 1, C.goldHi);
+  }
+  px(ctx, x - 3, y - 18 + flexBob, 6, 6, C.ink);
+  px(ctx, x - 2, y - 17 + flexBob, 4, 4, C.gold);
+  px(ctx, x - 1, y - 16 + flexBob, 2, 2, C.gem);
+
+  // Puffed glowing throat sac while charging Toxic Bubble Volley
+  if (puffSac > 0) {
+    px(ctx, x - 9 - puffSac, y - 24 - puffSac, 18 + puffSac * 2, 7 + puffSac, C.ink);
+    px(ctx, x - 8 - puffSac, y - 23 - puffSac, 16 + puffSac * 2, 5 + puffSac, C.sporeGlow);
+    px(ctx, x - 5, y - 22 - puffSac, 10, 2, C.marshWispCore);
+  }
+
+  // Sculpted GIGACHAD Frog Head with Cleft Chin & Smug Smirk!
+  const hy = y - 40 + flexBob;
+  px(ctx, x - 12, hy + 2, 24, 13, C.ink);
+  px(ctx, x - 9, hy + 14, 18, 6, C.ink);
+  px(ctx, x - 6, hy + 19, 12, 3, C.ink);
+  px(ctx, x - 11, hy + 3, 22, 11, fMid);
+  px(ctx, x - 10, hy + 3, 20, 4, fHi);
+  px(ctx, x - 8, hy + 14, 16, 5, fMid);
+  px(ctx, x - 5, hy + 18, 10, 3, fHi);
+  px(ctx, x - 9, hy + 12, 2, 5, fDark);
+  px(ctx, x + 7, hy + 12, 2, 5, fDark);
+  px(ctx, x, hy + 17, 1, 4, C.ink);
+
+  // Bulging half-lidded confident eyes + arched Chad eyebrows
+  px(ctx, x - 11, hy - 2, 9, 7, C.ink);
+  px(ctx, x - 10, hy - 1, 7, 5, fHi);
+  px(ctx, x - 9, hy + 1, 5, 3, enraged ? "#ffe699" : C.white);
+  px(ctx, x - 7 + (facing > 0 ? 1 : -1), hy + 2, 2, 2, C.ink);
+  px(ctx, x - 10, hy, 7, 2, fMid);
+
+  px(ctx, x + 2, hy - 2, 9, 7, C.ink);
+  px(ctx, x + 3, hy - 1, 7, 5, fHi);
+  px(ctx, x + 4, hy + 1, 5, 3, enraged ? "#ffe699" : C.white);
+  px(ctx, x + 5 + (facing > 0 ? 1 : -1), hy + 2, 2, 2, C.ink);
+  px(ctx, x + 3, hy, 7, 2, fMid);
+
+  px(ctx, x - 10, hy - 4, 5, 1, C.ink);
+  px(ctx, x - 5, hy - 3, 2, 1, C.ink);
+  px(ctx, x + 3, hy - 3, 2, 1, C.ink);
+  px(ctx, x + 5, hy - 4, 5, 1, C.ink);
+
+  // Mouth / Long Tongue Whip / Bubble Spit
+  if (enemy.state === "tongue") {
+    px(ctx, x - 6, hy + 12, 12, 4, C.ink);
+    if (tongueExt > 3) {
+      const startX = facing > 0 ? x + 3 : x - 3 - tongueExt;
+      const tipX = facing > 0 ? x + 3 + tongueExt - 3 : x - 3 - tongueExt - 1;
+      px(ctx, startX, hy + 13, tongueExt, 3, C.ink);
+      px(ctx, startX + 1, hy + 13, Math.max(1, tongueExt - 2), 2, C.tonguePink);
+      px(ctx, tipX, hy + 12, 4, 4, C.tongueHi);
+    }
+  } else if (enemy.state === "bubbles" && puffSac === 0) {
+    px(ctx, x - 4, hy + 11, 8, 5, C.ink);
+    px(ctx, x - 3, hy + 12, 6, 3, "#4a1f24");
+  } else {
+    px(ctx, x - 5, hy + 13, 10, 1, C.ink);
+    px(ctx, x + (facing > 0 ? 5 : -7), hy + 12, 2, 1, C.ink);
+  }
+
+  // Metallic clang spark when melee sword bounces harmlessly off Chad Frog!
+  if ((enemy.immuneFlash || 0) > 0) {
+    const sp = Math.floor(time * 16) % 2;
+    const cxSp = x + facing * 16;
+    px(ctx, cxSp - 2, y - 18, 4 + sp, 4 + sp, C.goldHi);
+    px(ctx, cxSp - 4, y - 16, 8, 1, C.white);
+    px(ctx, cxSp, y - 20, 1, 8, C.white);
+  }
+
+  if (blooms) {
+    blooms.push({
+      x,
+      y: y - 16,
+      r: enraged ? 32 : 22,
+      inner: enraged ? "rgba(169, 255, 104, 0.36)" : "rgba(255, 224, 110, 0.24)",
+      outer: "rgba(73, 214, 139, 0)",
+    });
+  }
+}
+
+/* ==================== STAGE 7 SWAMP PROPS ==================== */
+
+export function drawSwampCypress(ctx, tree, sx, sy) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const h = Math.round(tree.h || 78);
+  px(ctx, x - 7, y - 12, 14, 12, "#192622");
+  px(ctx, x - 5, y - h, 10, h, "#1e2e29");
+  px(ctx, x - 4, y - h + 4, 2, h - 8, "#293d36");
+  px(ctx, x - 24, y - h - 10, 48, 14, "#16241f");
+  px(ctx, x - 18, y - h - 16, 36, 9, "#1c2e27");
+  px(ctx, x - 12, y - h - 14, 24, 4, "#273d33");
+  for (let mx = -20; mx <= 18; mx += 8) {
+    const mh = 10 + (Math.abs(mx * 7) % 14);
+    px(ctx, x + mx, y - h + 2, 2, mh, "#2d4537");
+    px(ctx, x + mx, y - h + 2, 1, Math.max(4, mh - 4), "#3d5c48");
+  }
+}
+
+export function drawShallowBog(ctx, bog, sx, sy, time) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(bog.w);
+  px(ctx, x, y - 2, w, 4, C.swBogWater);
+  const shift = Math.floor(time * 4) % 10;
+  for (let wx = 2; wx < w - 4; wx += 12) {
+    px(ctx, x + ((wx + shift) % Math.max(4, w - 6)), y - 2, 5, 1, C.swBogHi);
+  }
+}
+
+export function drawQuagmireBog(ctx, q, sx, sy, time, blooms) {
+  const x = Math.round(sx);
+  const y = Math.round(sy);
+  const w = Math.round(q.w);
+  const h = Math.round(q.h || 24);
+  px(ctx, x, y - 3, w, h + 3, "#1b2119");
+  px(ctx, x + 1, y - 2, w - 2, Math.min(10, h), "#2d3826");
+  const shift = Math.floor(time * 3) % 12;
+  for (let wx = 2; wx < w - 6; wx += 10) {
+    const swirl = Math.round(Math.sin(time * 2.5 + wx * 0.15));
+    px(ctx, x + wx, y - 2 + swirl, 6, 2, "#465738");
+    if ((wx + shift) % 20 < 8) {
+      px(ctx, x + wx + 1, y - 3 + swirl, 3, 2, C.swMossHi);
+    }
+  }
+  for (let bx = 10; bx < w - 10; bx += 24) {
+    const bp = (time * 0.75 + bx * 0.04) % 1;
+    const rad = bp < 0.7 ? 2 : 3;
+    px(ctx, x + bx, y - 3 - Math.round(bp * 2), rad, 2, bp > 0.75 ? C.sporeGlow : C.swBogHi);
+  }
+  for (const rx of [x + 3, x + w - 5]) {
+    px(ctx, rx, y - 16, 1, 14, C.swMossDark);
+    px(ctx, rx - 1, y - 15, 3, 5, C.swBarkMid);
+  }
+  if (blooms) {
+    blooms.push({
+      x: x + w / 2,
+      y: y - 2,
+      r: 34,
+      inner: "rgba(130, 180, 95, 0.22)",
+      outer: "rgba(70, 100, 55, 0)",
+    });
+  }
+}
+
+export function drawBurnableWood(ctx, bw, sx, sy, time, blooms) {
+  const x = Math.round(sx);
+  const baseY = Math.round(sy + bw.h);
+  const w = Math.round(bw.w);
+  const h = Math.round(bw.h);
+
+  if (bw.state === "ash") {
+    px(ctx, x - 1, baseY - 5, w + 2, 5, C.ink);
+    px(ctx, x, baseY - 4, w, 4, C.ashDark);
+    px(ctx, x + 2, baseY - 4, Math.max(4, w - 4), 2, C.ashMid);
+    px(ctx, x + 4, baseY - 4, Math.max(2, w - 8), 1, C.ashLight);
+    if (Math.sin(time * 8 + bw.x) > 0) {
+      px(ctx, x + Math.floor(w * 0.4), baseY - 2, 2, 1, C.flameMid);
+    }
+    return;
+  }
+
+  if (bw.state === "burning") {
+    const bt = Math.min(1, (bw.burnTimer || 0) / (bw.burnDuration || 2.5));
+    const curH = Math.max(8, Math.round(h * (1 - bt * 0.55)));
+    px(ctx, x, baseY - curH, w, curH, C.ink);
+    px(ctx, x + 1, baseY - curH + 1, w - 2, curH - 2, bt > 0.5 ? C.ashDark : C.swBarkDark);
+    px(ctx, x + 2, baseY - curH + 3, Math.max(4, w - 4), 2, C.flameOut);
+    if (curH > 12) {
+      px(ctx, x + 3, baseY - curH + 8, Math.max(4, w - 6), 2, C.flameMid);
+    }
+    for (let i = 0; i < 3; i += 1) {
+      drawSwampFlameCluster(ctx, x + 3 + Math.round((i / 2) * (w - 6)), baseY - curH + 2, time + i * 0.35, 1.05);
+    }
+    if (blooms) {
+      blooms.push({
+        x: x + w / 2,
+        y: baseY - curH / 2,
+        r: 26,
+        inner: "rgba(255, 155, 50, 0.55)",
+        outer: "rgba(232, 72, 56, 0)",
+      });
+    }
+    return;
+  }
+
+  px(ctx, x, baseY - h, w, h, C.ink);
+  px(ctx, x + 1, baseY - h + 1, w - 2, h - 2, C.swBarkMid);
+  px(ctx, x + 2, baseY - h + 1, Math.min(4, w - 4), h - 2, C.swBarkHi);
+  px(ctx, x + Math.max(4, w - 5), baseY - h + 1, 3, h - 2, C.swBarkDark);
+  if (bw.isTree) {
+    px(ctx, x - 6, baseY - h - 10, w + 12, 12, C.ink);
+    px(ctx, x - 5, baseY - h - 9, w + 10, 10, C.swMossDark);
+    px(ctx, x - 3, baseY - h - 8, w + 6, 4, C.swMossMid);
+    px(ctx, x + 2, baseY - Math.round(h * 0.5), w - 4, 2, C.swBarkDark);
+  } else {
+    px(ctx, x + 1, baseY - Math.round(h * 0.65), w - 2, 4, C.ink);
+    px(ctx, x + 2, baseY - Math.round(h * 0.65) + 1, w - 4, 2, C.bowLight);
+    px(ctx, x + 1, baseY - Math.round(h * 0.25), w - 2, 4, C.ink);
+    px(ctx, x + 2, baseY - Math.round(h * 0.25) + 1, w - 4, 2, C.bowLight);
+    px(ctx, x + 2, baseY - h, Math.min(8, w - 4), 3, C.swMossMid);
+  }
+}
+
+export function drawDeadBareTree(ctx, dt, sx, sy, time, blooms) {
+  const cx = Math.round(sx);
+  const gy = Math.round(sy);
+  const treeH = Math.round(dt.h || 84);
+  const tw = Math.round(dt.trunkW || 14);
+  const tx = cx - Math.floor(tw / 2);
+
+  if (dt.state === "ash") {
+    px(ctx, cx - 16, gy - 5, 32, 5, C.ink);
+    px(ctx, cx - 14, gy - 4, 28, 4, C.ashDark);
+    px(ctx, cx - 10, gy - 5, 20, 3, C.ashMid);
+    px(ctx, cx - 6, gy - 5, 12, 1, C.ashLight);
+    if (Math.sin(time * 7 + dt.x) > 0) {
+      px(ctx, cx - 2, gy - 3, 2, 1, C.flameMid);
+    }
+    return;
+  }
+
+  const bt = dt.state === "burning" ? Math.min(1, (dt.burnTimer || 0) / (dt.burnDuration || 5.0)) : 0;
+  const bodyCol = bt > 0.55 ? C.ashDark : bt > 0.12 ? C.swBarkDark : C.swBarkMid;
+  const hiCol = bt > 0.55 ? C.ashMid : C.swBarkHi;
+
+  px(ctx, tx, gy - treeH, tw, treeH, C.ink);
+  px(ctx, tx + 1, gy - treeH + 1, tw - 2, treeH - 1, bodyCol);
+  px(ctx, tx + 2, gy - treeH + 1, 3, treeH - 2, hiCol);
+  px(ctx, tx - 5, gy - 5, 6, 5, C.ink);
+  px(ctx, tx - 4, gy - 4, 5, 4, bodyCol);
+  px(ctx, tx + tw - 1, gy - 5, 6, 5, C.ink);
+  px(ctx, tx + tw - 1, gy - 4, 5, 4, bodyCol);
+
+  px(ctx, cx - 9, gy - treeH - 6, 2, 7, C.ink);
+  px(ctx, cx - 8, gy - treeH - 5, 1, 5, bodyCol);
+  px(ctx, cx + 6, gy - treeH - 7, 2, 8, C.ink);
+  px(ctx, cx + 7, gy - treeH - 6, 1, 6, bodyCol);
+  px(ctx, cx - 1, gy - treeH - 9, 2, 9, C.ink);
+
+  if (dt.state === "burning") {
+    const climbY = gy - Math.round(Math.min(1, bt / 0.85) * treeH);
+    for (let fy = gy - 4; fy >= climbY; fy -= 12) {
+      drawSwampFlameCluster(ctx, cx - 4 + ((fy * 3) % 9), fy, time + fy * 0.12, 1.05);
+    }
+    if (blooms) {
+      blooms.push({
+        x: cx,
+        y: Math.round((gy + climbY) / 2),
+        r: 36,
+        inner: "rgba(255, 148, 45, 0.46)",
+        outer: "rgba(232, 72, 56, 0)",
+      });
+    }
   }
 }
 

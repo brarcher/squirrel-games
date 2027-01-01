@@ -44,6 +44,7 @@ function spawnEnemy(specId, x, y, extra = {}) {
     kind: spec.kind,
     isMiniboss: Boolean(spec.isMiniboss),
     isBoss: Boolean(spec.isBoss),
+    fireArrowOnly: Boolean(spec.fireArrowOnly),
     x,
     y,
     homeX: x,
@@ -64,6 +65,8 @@ function spawnEnemy(specId, x, y, extra = {}) {
     aiTimer: 0.4,
     attackCooldown: 1.2,
     hurtTimer: 0,
+    burnTimer: 0,
+    burnTickTimer: 0,
     state: spec.isBoss ? "normal" : spec.isMiniboss ? "hover" : "patrol",
     stateTimer: 0,
     fallProgress: 0,
@@ -3606,6 +3609,441 @@ export function generateSnowyPeaksStage(seed = 6) {
   };
 }
 
+/**
+ * Stage 7: The Dreary Swamp / Bog (~3,400 px, Volcano/Snowy-Peaks length!)
+ * Faithfully expands Branden's stitched swamp sketch with procedural variation:
+ * 1. Misty Bog Entrance & Fire Arrow Upgrade Shrine (permanent for Stage 7 only!)
+ * 2. Sunken Marshland (4 shuffled procedural chunks: burnable swamp trees, mossy hillocks,
+ *    shallow Gator marshes, bog water pit + floating platform chest)
+ * 3. Moss-Block Miniboss Ruins (Snapping Turtle miniboss + exit door opening on defeat)
+ * 4. Signature Sinking Quagmire Bog (pulls Pip down & slows walk speed without drowning; jump to pop out!)
+ *    + Tall Bare Dead Swamp Tree (jumpable leafless branch platforms OR slow-burnable to ash!)
+ * 5. Deep Dreary Mire (3 shuffled procedural chunks with 2nd bare dead tree, burnable wood, & bog foes)
+ * 6. Chad Frog's Boss Arena (3 jump platforms; Chad Frog can ONLY be damaged by Fire Arrows!) + Portal
+ */
+export function generateSwampStage(seed = 7) {
+  const rng = createSeededRng(seed);
+  const BASE_Y = 148;
+  const WORLD_MAX_Y = 232;
+  const solids = [];
+  const platforms = [];
+  const waterZones = [];
+  const shallowBogs = [];
+  const quagmires = [];
+  const burnableWoods = [];
+  const deadTrees = [];
+  const oneWayWalls = [];
+  const doors = [];
+  const pickups = [];
+  const chests = [];
+  const enemies = [];
+  const scenery = [];
+  const cypressTrees = [];
+
+  let uid = 1;
+  const nextUid = () => (uid += 1);
+
+  const addGround = (x, w, y = BASE_Y) => {
+    solids.push({ x, y, w, h: WORLD_MAX_Y - y + 40, style: "moss_ground" });
+  };
+
+  const addCypress = (x, y = BASE_Y, h = 76) => {
+    cypressTrees.push({ x, y, h });
+  };
+
+  const addAcorns = (startX, y, count, spacing = 18) => {
+    for (let i = 0; i < count; i += 1) {
+      pickups.push({
+        id: `sw_ac_${nextUid()}`,
+        type: "acorn",
+        x: startX + i * spacing,
+        y: y - 10,
+        collected: false,
+      });
+    }
+  };
+
+  const addBurnableWood = (x, y, w, h, opts = {}) => {
+    burnableWoods.push({
+      id: `sw_wood_${nextUid()}`,
+      x,
+      y: y - h,
+      baseY: y,
+      w,
+      h,
+      isTree: Boolean(opts.isTree),
+      state: "intact", // "intact" | "burning" | "ash"
+      burnTimer: 0,
+      burnDuration: opts.burnDuration || WORLD_CONFIG.woodBurnDuration || 2.5,
+    });
+  };
+
+  const addDeadBareTree = (centerX, groundY, h = 88, branches = []) => {
+    const trunkW = 14;
+    const id = `sw_dtree_${nextUid()}`;
+    const branchPlats = branches.map((b, bi) => ({
+      id: `${id}_br_${bi}`,
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: 5,
+      style: "dead_branch",
+      deadTreeId: id,
+    }));
+    for (const bp of branchPlats) platforms.push(bp);
+    deadTrees.push({
+      id,
+      x: centerX,
+      trunkX: centerX - Math.floor(trunkW / 2),
+      trunkW,
+      y: groundY,
+      h,
+      branches: branchPlats,
+      state: "intact", // "intact" | "burning" | "ash"
+      burnTimer: 0,
+      burnDuration: WORLD_CONFIG.deadTreeBurnDuration || 5.0,
+    });
+  };
+
+  let cursorX = 0;
+  const heroStartX = 28;
+  const heroStartY = BASE_Y;
+
+  // ==================== 1. MISTY BOG START & FIRE ARROW SHRINE ====================
+  addGround(0, 224, BASE_Y);
+  addCypress(54, BASE_Y, 82);
+  addCypress(148, BASE_Y, 74);
+
+  // Permanent-for-Stage-7 Fire Arrow Upgrade Pickup right near Start (impossible to miss!)
+  pickups.push({
+    id: "swamp_fire_arrows_upgrade",
+    type: "fire_arrows",
+    x: 82,
+    y: BASE_Y - 12,
+    collected: false,
+  });
+
+  // First shallow ankle-deep wading bog puddle + practice Burnable Wood barricade!
+  shallowBogs.push({ x: 118, y: BASE_Y, w: 60 });
+  addBurnableWood(190, BASE_Y, 18, 38);
+  cursorX = 224;
+
+  // First Deep Bog Water Pit (from sketch!) with comfortable mossy stepping platform
+  waterZones.push({ x: cursorX, y: BASE_Y + 6, w: 64, h: 48, style: "bog" });
+  platforms.push({ x: cursorX + 14, y: BASE_Y - 22, w: 36, h: 6, style: "moss" });
+  addAcorns(cursorX + 24, BASE_Y - 22, 2, 16);
+  cursorX += 64;
+
+  // ==================== 2. SUNKEN MARSHLAND — PROCEDURAL SEGMENT A ====================
+  const segA = shuffle(rng, [
+    "twin_burn_trees",
+    "mossy_hillock_skeleton",
+    "shallow_gator_marsh",
+    "bog_pit_chest",
+  ]);
+  for (const chunk of segA) {
+    if (chunk === "twin_burn_trees") {
+      // Twin Burnable Swamp Trees directly from Branden's sketch + Evil Axolotl & Living Fungi!
+      addGround(cursorX, 276, BASE_Y);
+      addCypress(cursorX + 68, BASE_Y, 86);
+      addCypress(cursorX + 216, BASE_Y, 78);
+      shallowBogs.push({ x: cursorX + 24, y: BASE_Y, w: 80 });
+      enemies.push(spawnEnemy("evil_axolotl", cursorX + 74, BASE_Y, { uid: nextUid(), patrolRange: 34 }));
+      addBurnableWood(cursorX + 132, BASE_Y, 18, 46, { isTree: true });
+      addBurnableWood(cursorX + 158, BASE_Y, 18, 42, { isTree: true });
+      enemies.push(spawnEnemy("living_fungi", cursorX + 220, BASE_Y, { uid: nextUid(), patrolRange: 26 }));
+      addAcorns(cursorX + 196, BASE_Y, 3, 18);
+      cursorX += 276;
+    } else if (chunk === "mossy_hillock_skeleton") {
+      // Rolling mossy hillock + Bog Skeleton + Swamp Mosquito + Wood-Sealed Chest!
+      addGround(cursorX, 86, BASE_Y);
+      addGround(cursorX + 86, 118, BASE_Y - 14);
+      addGround(cursorX + 204, 100, BASE_Y);
+      addCypress(cursorX + 44, BASE_Y, 74);
+      addCypress(cursorX + 260, BASE_Y, 82);
+      enemies.push(spawnEnemy("bog_skeleton", cursorX + 144, BASE_Y - 14, { uid: nextUid(), patrolRange: 34 }));
+      enemies.push(spawnEnemy("swamp_mosquito", cursorX + 64, BASE_Y - 46, { uid: nextUid(), patrolRange: 38 }));
+      addBurnableWood(cursorX + 224, BASE_Y, 16, 36);
+      chests.push({ id: `sw_ch_${nextUid()}`, x: cursorX + 272, y: BASE_Y, opened: false, reward: "potion_bundle", style: "wood" });
+      addAcorns(cursorX + 114, BASE_Y - 14, 3, 20);
+      cursorX += 304;
+    } else if (chunk === "shallow_gator_marsh") {
+      // Shallow wadeable bog marsh with Bog Gators + raised cypress platforms + Marsh Will-o'-Wisp!
+      addGround(cursorX, 280, BASE_Y);
+      shallowBogs.push({ x: cursorX + 34, y: BASE_Y, w: 204 });
+      addCypress(cursorX + 138, BASE_Y, 90);
+      enemies.push(spawnEnemy("bog_gator", cursorX + 98, BASE_Y, { uid: nextUid(), patrolRange: 36 }));
+      enemies.push(spawnEnemy("bog_gator", cursorX + 186, BASE_Y, { uid: nextUid(), patrolRange: 36 }));
+      platforms.push({ x: cursorX + 62, y: BASE_Y - 26, w: 46, h: 6, style: "moss" });
+      platforms.push({ x: cursorX + 150, y: BASE_Y - 28, w: 46, h: 6, style: "moss" });
+      enemies.push(spawnEnemy("marsh_wisp", cursorX + 134, BASE_Y - 52, { uid: nextUid(), patrolRange: 30 }));
+      addAcorns(cursorX + 74, BASE_Y - 26, 2, 18);
+      addAcorns(cursorX + 162, BASE_Y - 28, 2, 18);
+      cursorX += 280;
+    } else {
+      // Bog Water Pit + Floating Platform Chest directly from Branden's sketch!
+      addGround(cursorX, 58, BASE_Y);
+      waterZones.push({ x: cursorX + 58, y: BASE_Y + 6, w: 90, h: 48, style: "bog" });
+      platforms.push({ x: cursorX + 76, y: BASE_Y - 26, w: 54, h: 6, style: "moss" });
+      chests.push({ id: `sw_ch_${nextUid()}`, x: cursorX + 103, y: BASE_Y - 26, opened: false, reward: "acorn_cache", style: "wood" });
+      addGround(cursorX + 148, 126, BASE_Y);
+      addCypress(cursorX + 220, BASE_Y, 80);
+      enemies.push(spawnEnemy("evil_axolotl", cursorX + 196, BASE_Y, { uid: nextUid(), patrolRange: 30 }));
+      enemies.push(spawnEnemy("living_fungi", cursorX + 242, BASE_Y, { uid: nextUid(), patrolRange: 22 }));
+      cursorX += 274;
+    }
+  }
+
+  // ==================== 3. MOSS-BLOCK MINIBOSS RUINS (SNAPPING TURTLE!) ====================
+  addGround(cursorX, 56, BASE_Y);
+  addCypress(cursorX + 24, BASE_Y, 76);
+  cursorX += 56;
+
+  const miniX = cursorX;
+  const miniW = 252;
+  const miniCeilY = BASE_Y - 82;
+  addGround(miniX, miniW, BASE_Y);
+  // Tall mossy stone entrance column + Moss-Block ceiling directly from Branden's sketch!
+  solids.push({ x: miniX, y: miniCeilY - 46, w: 12, h: 56, style: "moss_brick" });
+  solids.push({ x: miniX, y: miniCeilY, w: miniW, h: 10, style: "moss_brick" });
+
+  oneWayWalls.push({
+    id: "temple_entry_wall",
+    x: miniX,
+    y: miniCeilY + 10,
+    w: 8,
+    h: BASE_Y - (miniCeilY + 10),
+    allowDir: 1,
+    style: "moss_gate",
+  });
+
+  // Two interior dodge platforms for jumping over Snapping Turtle's shell slide & snap!
+  platforms.push({ x: miniX + 46, y: BASE_Y - 26, w: 46, h: 6, style: "moss" });
+  platforms.push({ x: miniX + 152, y: BASE_Y - 26, w: 46, h: 6, style: "moss" });
+
+  const minibossMarkerX = miniX + 178;
+  enemies.push(
+    spawnEnemy("snapping_turtle", minibossMarkerX, BASE_Y, {
+      id: "temple_miniboss",
+      active: false,
+      state: "lumber",
+      patrolRange: 66,
+      arenaMinX: miniX + 36,
+      arenaMaxX: miniX + miniW - 36,
+    }),
+  );
+
+  doors.push({
+    id: "temple_exit",
+    x: miniX + miniW - 10,
+    y: miniCeilY + 10,
+    w: 10,
+    h: BASE_Y - (miniCeilY + 10),
+    open: false,
+    openProgress: 0,
+    style: "moss_gate",
+    unlockOnEnemyId: "temple_miniboss",
+  });
+
+  const templeZone = {
+    x: miniX,
+    y: miniCeilY,
+    w: miniW,
+    h: BASE_Y - miniCeilY,
+    floorY: BASE_Y,
+    ceilY: miniCeilY,
+    entered: false,
+    style: "moss_ruins",
+  };
+  cursorX = miniX + miniW;
+
+  // Post-miniboss shallow puddle & rolling mossy mound (from sketch!)
+  addGround(cursorX, 58, BASE_Y);
+  shallowBogs.push({ x: cursorX + 6, y: BASE_Y, w: 44 });
+  addGround(cursorX + 58, 92, BASE_Y - 14);
+  addGround(cursorX + 150, 56, BASE_Y);
+  addCypress(cursorX + 102, BASE_Y - 14, 78);
+  addAcorns(cursorX + 76, BASE_Y - 14, 3, 20);
+  cursorX += 206;
+
+  // ==================== 4. SIGNATURE SINKING QUAGMIRE BOG & BARE DEAD TREE ====================
+  addGround(cursorX, 42, BASE_Y);
+  cursorX += 42;
+
+  const quagX = cursorX;
+  const quagW = 166;
+  // Solid ground sits beneath the quagmire so Pip sinks cleanly up to quagmireMaxSink (head always above mud!)
+  addGround(quagX, quagW, BASE_Y);
+  quagmires.push({
+    id: "swamp_quagmire_main",
+    x: quagX,
+    y: BASE_Y,
+    w: quagW,
+    h: 24,
+  });
+  addCypress(quagX + 80, BASE_Y, 84);
+  enemies.push(spawnEnemy("swamp_mosquito", quagX + 58, BASE_Y - 48, { uid: nextUid(), patrolRange: 40 }));
+  enemies.push(spawnEnemy("marsh_wisp", quagX + 124, BASE_Y - 52, { uid: nextUid(), patrolRange: 30 }));
+  cursorX = quagX + quagW;
+
+  // Tall Leafless Bare Dead Tree (Jump up staggered branch platforms OR burn slowly to ash with Fire Arrows!)
+  addGround(cursorX, 206, BASE_Y);
+  const deadTree1X = cursorX + 102;
+  addDeadBareTree(deadTree1X, BASE_Y, 86, [
+    { x: deadTree1X - 44, y: BASE_Y - 24, w: 36 },
+    { x: deadTree1X - 24, y: BASE_Y - 48, w: 34 },
+    { x: deadTree1X - 42, y: BASE_Y - 72, w: 34 },
+    { x: deadTree1X + 8, y: BASE_Y - 56, w: 38 },
+  ]);
+  chests.push({ id: `sw_ch_${nextUid()}`, x: deadTree1X + 26, y: BASE_Y - 56, opened: false, reward: "potion_bundle", style: "wood" });
+  addAcorns(cursorX + 18, BASE_Y, 2, 18);
+  cursorX += 206;
+
+  // ==================== 5. DEEP DREARY MIRE — PROCEDURAL SEGMENT B ====================
+  const segB = shuffle(rng, [
+    "gator_timber_crossing",
+    "bog_pit_mound",
+    "second_bare_tree_cache",
+  ]);
+  for (const chunk of segB) {
+    if (chunk === "gator_timber_crossing") {
+      addGround(cursorX, 276, BASE_Y);
+      shallowBogs.push({ x: cursorX + 28, y: BASE_Y, w: 118 });
+      addCypress(cursorX + 84, BASE_Y, 82);
+      enemies.push(spawnEnemy("bog_gator", cursorX + 88, BASE_Y, { uid: nextUid(), patrolRange: 38 }));
+      addBurnableWood(cursorX + 158, BASE_Y, 18, 40);
+      platforms.push({ x: cursorX + 194, y: BASE_Y - 26, w: 48, h: 6, style: "moss" });
+      enemies.push(spawnEnemy("bog_skeleton", cursorX + 216, BASE_Y, { uid: nextUid(), patrolRange: 32 }));
+      addAcorns(cursorX + 204, BASE_Y - 26, 2, 18);
+      cursorX += 276;
+    } else if (chunk === "bog_pit_mound") {
+      addGround(cursorX, 56, BASE_Y);
+      waterZones.push({ x: cursorX + 56, y: BASE_Y + 6, w: 68, h: 48, style: "bog" });
+      platforms.push({ x: cursorX + 70, y: BASE_Y - 22, w: 40, h: 6, style: "moss" });
+      addGround(cursorX + 124, 158, BASE_Y - 12);
+      addCypress(cursorX + 214, BASE_Y - 12, 86);
+      enemies.push(spawnEnemy("living_fungi", cursorX + 170, BASE_Y - 12, { uid: nextUid(), patrolRange: 26 }));
+      enemies.push(spawnEnemy("evil_axolotl", cursorX + 236, BASE_Y - 12, { uid: nextUid(), patrolRange: 32 }));
+      enemies.push(spawnEnemy("marsh_wisp", cursorX + 204, BASE_Y - 58, { uid: nextUid(), patrolRange: 32 }));
+      cursorX += 282;
+    } else {
+      addGround(cursorX, 276, BASE_Y);
+      const t2X = cursorX + 106;
+      addDeadBareTree(t2X, BASE_Y, 70, [
+        { x: t2X - 42, y: BASE_Y - 24, w: 35 },
+        { x: t2X - 38, y: BASE_Y - 48, w: 31 },
+        { x: t2X + 8, y: BASE_Y - 38, w: 36 },
+      ]);
+      addBurnableWood(cursorX + 188, BASE_Y, 16, 36);
+      chests.push({ id: `sw_ch_${nextUid()}`, x: cursorX + 236, y: BASE_Y, opened: false, reward: "acorn_cache", style: "wood" });
+      enemies.push(spawnEnemy("bog_skeleton", cursorX + 46, BASE_Y, { uid: nextUid(), patrolRange: 24 }));
+      enemies.push(spawnEnemy("swamp_mosquito", cursorX + 152, BASE_Y - 52, { uid: nextUid(), patrolRange: 36 }));
+      cursorX += 276;
+    }
+  }
+
+  // Final Mossy Mound leading into Chad Frog's Boss Arena (from sketch!)
+  addGround(cursorX, 74, BASE_Y - 16);
+  addGround(cursorX + 74, 48, BASE_Y);
+  addCypress(cursorX + 36, BASE_Y - 16, 82);
+  pickups.push({ id: `sw_pot_${nextUid()}`, type: "potion", x: cursorX + 94, y: BASE_Y - 10, collected: false });
+  cursorX += 122;
+
+  // ==================== 6. CHAD FROG'S BOSS ARENA (FIRE ARROWS ONLY!) + PORTAL ====================
+  const bossX = cursorX;
+  const bossW = 314;
+  addGround(bossX, bossW, BASE_Y);
+  shallowBogs.push({ x: bossX + 34, y: BASE_Y, w: 224 });
+  addCypress(bossX + 76, BASE_Y, 92);
+  addCypress(bossX + 236, BASE_Y, 88);
+
+  oneWayWalls.push({
+    id: "boss_arena_entry",
+    x: bossX,
+    y: BASE_Y - 82,
+    w: 8,
+    h: 82,
+    allowDir: 1,
+    style: "moss_gate",
+  });
+
+  // 3 jump platforms spaced across Chad Frog's arena directly from Branden's sketch!
+  platforms.push({ x: bossX + 44, y: BASE_Y - 26, w: 44, h: 6, style: "moss" });
+  platforms.push({ x: bossX + 132, y: BASE_Y - 30, w: 46, h: 6, style: "moss" });
+  platforms.push({ x: bossX + 220, y: BASE_Y - 26, w: 44, h: 6, style: "moss" });
+
+  const bossZone = {
+    x: bossX,
+    y: BASE_Y - 94,
+    w: bossW,
+    h: 100,
+    floorY: BASE_Y,
+    entered: false,
+  };
+
+  const bossMarkerX = bossX + 204;
+  enemies.push(
+    spawnEnemy("chad_frog", bossMarkerX, BASE_Y, {
+      id: "stage_boss",
+      active: false,
+      state: "stalk",
+      patrolRange: 96,
+      arenaMinX: bossX + 34,
+      arenaMaxX: bossX + bossW - 44,
+    }),
+  );
+
+  const portal = {
+    x: bossX + bossW - 22,
+    y: BASE_Y,
+    unlocked: false,
+    visible: false,
+  };
+
+  const stageLength = bossX + bossW + 44;
+  const maxHeroX = bossX + bossW - 8;
+
+  return {
+    stage: 7,
+    theme: "swamp",
+    name: "The Dreary Swamp",
+    noSurfaceGround: true,
+    seed: seed >>> 0,
+    length: stageLength,
+    maxHeroX,
+    heroStartX,
+    heroStartY,
+    groundY: BASE_Y,
+    worldMinY: -24,
+    worldMaxY: WORLD_MAX_Y,
+    minibossMarkerX,
+    bossMarkerX,
+    templeZone,
+    bossZone,
+    platforms,
+    solids,
+    waterZones,
+    shallowBogs,
+    quagmires,
+    burnableWoods,
+    deadTrees,
+    cypressTrees,
+    floorGaps: [],
+    lavaZones: [],
+    ladders: [],
+    ghostBlocks: [],
+    oneWayWalls,
+    doors,
+    springs: [],
+    spikes: [],
+    pickups,
+    chests,
+    enemies,
+    scenery,
+    portal,
+  };
+}
+
 export function generateStage(stageNum = 1, seed = 1) {
   if (stageNum === 2) {
     return generateForestStage(seed);
@@ -3621,6 +4059,9 @@ export function generateStage(stageNum = 1, seed = 1) {
   }
   if (stageNum === 6) {
     return generateSnowyPeaksStage(seed);
+  }
+  if (stageNum === 7) {
+    return generateSwampStage(seed);
   }
   return generateGrasslandStage(seed);
 }

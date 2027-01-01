@@ -34,6 +34,7 @@ const STAGE_ICONS = {
   4: "🌋",
   5: "⛏️",
   6: "❄️",
+  7: "🐸",
 };
 
 class SquirrelQuestApp {
@@ -515,17 +516,19 @@ class SquirrelQuestApp {
     this.questState.location = stageData.name;
     this.music.setSilent(false);
     const exploreTheme =
-      stageData.theme === "snowy_peaks"
-        ? "snowy_peaks"
-        : stageData.theme === "mine"
-          ? "mine"
-          : stageData.theme === "volcano"
-            ? "volcano"
-            : stageData.theme === "ocean"
-              ? "ocean"
-              : stageData.theme === "forest"
-                ? "forest"
-                : "grassland";
+      stageData.theme === "swamp"
+        ? "swamp"
+        : stageData.theme === "snowy_peaks"
+          ? "snowy_peaks"
+          : stageData.theme === "mine"
+            ? "mine"
+            : stageData.theme === "volcano"
+              ? "volcano"
+              : stageData.theme === "ocean"
+                ? "ocean"
+                : stageData.theme === "forest"
+                  ? "forest"
+                  : "grassland";
     this.music.setTheme(exploreTheme);
     this.gameScene.loadStage(this.questState, stageData);
     this._syncAudioUi();
@@ -609,12 +612,19 @@ class SquirrelQuestApp {
     this.dom.hudTrailBoss.style.left = `${Math.round(info.bossPos * 100)}%`;
     this.dom.hudTrailBoss.classList.toggle("hud-trail-marker--done", info.bossDefeated);
 
-    // Bow cooldown indicator & underwater sword-only lock
+    // Bow cooldown indicator, underwater sword-only lock & Stage 7 Fire Arrows indicator!
     const underwater = Boolean(info.underwater);
+    const hasFireArrows = Boolean(info.hasFireArrows);
     this.dom.btnActBow.classList.toggle("action-slot--disabled", underwater);
+    const bowLabelSpan = this.dom.btnActBow.querySelector("span");
+    if (bowLabelSpan) {
+      bowLabelSpan.textContent = hasFireArrows ? "🔥 Fire Bow" : "🏹 Bow";
+    }
     this.dom.btnActBow.title = underwater
       ? "Bow cannot be fired underwater — use your Sword!"
-      : "Shoot Bow & Arrow (K or X)";
+      : hasFireArrows
+        ? "Shoot Fire Arrows (K or X) — ignites swamp wood, trees & Chad Frog!"
+        : "Shoot Bow & Arrow (K or X)";
     this.dom.bowCdOverlay.style.width = underwater ? "100%" : `${Math.round(info.bowCooldownPct * 100)}%`;
 
     // Boss / Miniboss banner & dynamic music theme switch
@@ -636,17 +646,19 @@ class SquirrelQuestApp {
         this.music.setSilent(false);
         const curTheme = this.gameScene.stage?.theme;
         const exploreTheme =
-          curTheme === "snowy_peaks"
-            ? "snowy_peaks"
-            : curTheme === "mine"
-              ? "mine"
-              : curTheme === "volcano"
-                ? "volcano"
-                : curTheme === "ocean"
-                  ? "ocean"
-                  : curTheme === "forest"
-                    ? "forest"
-                    : "grassland";
+          curTheme === "swamp"
+            ? "swamp"
+            : curTheme === "snowy_peaks"
+              ? "snowy_peaks"
+              : curTheme === "mine"
+                ? "mine"
+                : curTheme === "volcano"
+                  ? "volcano"
+                  : curTheme === "ocean"
+                    ? "ocean"
+                    : curTheme === "forest"
+                      ? "forest"
+                      : "grassland";
         const targetTheme =
           info.activeBoss && info.activeBoss.kind === "boss"
             ? "boss"

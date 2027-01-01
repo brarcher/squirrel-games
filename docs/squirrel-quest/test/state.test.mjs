@@ -190,9 +190,15 @@ test("end-of-stage checkpoint advances and persists next stage so mid-stage relo
   assert.equal(stage6Res.location, "The Snowy Peaks");
   assert.equal(stage6Res.implemented, true);
 
-  // End of Stage 6 (last implemented stage): advances to Stage 7 ("Coming Soon") checkpoint!
+  // End of Stage 6: advances to Stage 7 ("The Dreary Swamp") implemented checkpoint!
+  const stage7Res = advanceToNextStage(state);
+  assert.equal(stage7Res.stage, 7);
+  assert.equal(stage7Res.location, "The Dreary Swamp");
+  assert.equal(stage7Res.implemented, true);
+
+  // End of Stage 7 (last implemented stage): advances to Stage 8 ("Coming Soon") checkpoint!
   const nextRes = advanceToNextStage(state);
-  assert.equal(nextRes.stage, 7);
+  assert.equal(nextRes.stage, 8);
   assert.equal(nextRes.location, "Coming Soon");
   assert.equal(nextRes.implemented, false);
   assert.equal(isStageImplemented(1), true);
@@ -201,12 +207,13 @@ test("end-of-stage checkpoint advances and persists next stage so mid-stage relo
   assert.equal(isStageImplemented(4), true);
   assert.equal(isStageImplemented(5), true);
   assert.equal(isStageImplemented(6), true);
-  assert.equal(isStageImplemented(7), false);
+  assert.equal(isStageImplemented(7), true);
+  assert.equal(isStageImplemented(8), false);
 
   saveQuest(state, storage);
-  const stage7Reload = loadSavedQuest(storage);
-  assert.equal(stage7Reload.stage, 7);
-  assert.equal(stage7Reload.location, "Coming Soon");
+  const stage8Reload = loadSavedQuest(storage);
+  assert.equal(stage8Reload.stage, 8);
+  assert.equal(stage8Reload.location, "Coming Soon");
 });
 
 test("sanitizes corrupted save data and handles throwing storage gracefully", () => {
