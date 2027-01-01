@@ -368,9 +368,11 @@ export class GrasslandGameScene {
         miniTag =
           activeMiniboss.state === "snap"
             ? "BEAK SNAP!"
-            : activeMiniboss.state === "shell"
-              ? "SHELL SLIDE!"
-              : "MOSS RUINS GUARDIAN";
+            : activeMiniboss.state === "spit"
+              ? "BOG VOLLEY!"
+              : activeMiniboss.state === "shell"
+                ? "SHELL SLIDE!"
+                : "MOSS RUINS GUARDIAN";
       } else if (activeMiniboss.type === "frosthorn_yeti") {
         miniTag =
           activeMiniboss.state === "stomp"
@@ -4254,15 +4256,16 @@ export class GrasslandGameScene {
     }
   }
 
-  /** Stage 7 Miniboss: Snapping Turtle inside Moss-Block Ruins (Lumber -> Beak Snap -> Shell Slide!). */
+  /** Stage 7 Miniboss: Snapping Turtle inside Moss-Block Ruins (Lumber -> Beak Snap / Bog Volley / Shell Slide!). */
   _updateSnappingTurtle(mb, dt, distToHero, absDist, arenaFloorY) {
     mb.stateTimer += dt;
     mb.y = arenaFloorY;
     const minX = mb.arenaMinX ?? mb.homeX - 96;
     const maxX = mb.arenaMaxX ?? mb.homeX + 54;
     const h = this.hero;
+    const heroElevated = h.y < arenaFloorY - 12;
 
-    if (mb.state !== "lumber" && mb.state !== "snap" && mb.state !== "shell") {
+    if (mb.state !== "lumber" && mb.state !== "snap" && mb.state !== "spit" && mb.state !== "shell") {
       mb.state = "lumber";
       mb.stateTimer = 0;
     }
@@ -4272,20 +4275,91 @@ export class GrasslandGameScene {
       if (absDist > 26) {
         mb.x = Math.max(minX, Math.min(maxX, mb.x + mb.facing * mb.speed * dt));
       }
-      if (mb.stateTimer >= 1.35) {
+      const lumberWait = heroElevated ? 0.88 : 1.22;
+      if (mb.stateTimer >= lumberWait) {
         mb.attackIndex = (mb.attackIndex || 0) + 1;
         mb.stateTimer = 0;
         mb.snapHitDone = false;
-        if (mb.attackIndex % 2 === 1 && absDist < 84) {
+        mb.spitFired = false;
+        const cycle = mb.attackIndex % 3;
+        if (heroElevated && (mb.consecutiveSpits || 0) < 2) {
+          // Punish platform campers directly with an aimed Bog Volley!
+          mb.state = "spit";
+          mb.consecutiveSpits = (mb.consecutiveSpits || 0) + 1;
+          if (typeof this.sfx.playTurtleSnap === "function") this.sfx.playTurtleSnap();
+          this._addPopup(mb.x, mb.y - 30, "BOG VOLLEY!", "#a9ff68");
+        } else if (cycle === 1 && absDist < 84 && !heroElevated) {
           mb.state = "snap";
+          mb.consecutiveSpits = 0;
           if (typeof this.sfx.playTurtleSnap === "function") this.sfx.playTurtleSnap();
           this._addPopup(mb.x, mb.y - 30, "BEAK SNAP!", "#a9ff68");
+        } else if (cycle === 2) {
+          mb.state = "spit";
+          mb.consecutiveSpits = (mb.consecutiveSpits || 0) + 1;
+          if (typeof this.sfx.playTurtleSnap === "function") this.sfx.playTurtleSnap();
+          this._addPopup(mb.x, mb.y - 30, "BOG VOLLEY!", "#a9ff68");
         } else {
           mb.state = "shell";
+          mb.consecutiveSpits = 0;
           mb.chargeDir = distToHero < 0 ? -1 : 1;
           mb.facing = mb.chargeDir;
           this._addPopup(mb.x, mb.y - 30, "SHELL SLIDE!", "#ffe07a");
         }
+      }
+    } else if (mb.state === "spit") {
+      // Aimed 3-glob Swamp Bog Volley that reaches high onto BOTH floating platforms!
+      mb.facing = distToHero < 0 ? -1 : 1;
+      if (!mb.spitFired && mb.stateTimer >= 0.34) {
+        mb.spitFired = true;
+        if (typeof this.sfx.playMudSquelch === "function") this.sfx.playMudSquelch();
+        const mouthX = mb.x + mb.facing * 16;
+        const mouthY = mb.y - 19;
+        const dx = h.x - mouthX;
+        const dy = h.y - 9 - mouthY;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const aimVx = (dx / len) * 116;
+        const aimVy = (dy / len) * 116;
+
+        // 1. Direct aimed shot straight at Pip's current position (hits platform campers head-on!)
+        this.projectiles.push({
+          fromHero: false,
+          kind: "mud_glob",
+          x: mouthX,
+          y: mouthY,
+          vx: aimVx,
+          vy: aimVy,
+          gravity: 38,
+          damage: mb.attack - 2,
+          life: 2.3,
+        });
+        // 2. Higher lobbed arc catching jumps above the platform!
+        this.projectiles.push({
+          fromHero: false,
+          kind: "mud_glob",
+          x: mouthX,
+          y: mouthY - 2,
+          vx: aimVx * 0.92,
+          vy: aimVy - 48,
+          gravity: 135,
+          damage: mb.attack - 2,
+          life: 2.4,
+        });
+        // 3. Slightly wider sweeping arc across the platform lip / floor!
+        this.projectiles.push({
+          fromHero: false,
+          kind: "mud_glob",
+          x: mouthX,
+          y: mouthY,
+          vx: aimVx * 0.72 + mb.facing * 18,
+          vy: aimVy - 24,
+          gravity: 105,
+          damage: mb.attack - 2,
+          life: 2.4,
+        });
+      }
+      if (mb.stateTimer >= 0.88) {
+        mb.state = "lumber";
+        mb.stateTimer = 0;
       }
     } else if (mb.state === "snap") {
       // Extend neck forward & snap hinged beak!
@@ -4317,6 +4391,23 @@ export class GrasslandGameScene {
         mb.facing = mb.chargeDir;
         this.shakeTimer = Math.max(this.shakeTimer || 0, 0.16);
         if (typeof this.sfx.playTurtleSnap === "function") this.sfx.playTurtleSnap();
+        // Wall-impact launches 2 upward mud-splash globs threatening the elevated platforms!
+        for (const arc of [
+          { vx: mb.chargeDir * 56, vy: -116 },
+          { vx: mb.chargeDir * 98, vy: -96 },
+        ]) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "mud_glob",
+            x: mb.x + mb.chargeDir * 8,
+            y: mb.y - 12,
+            vx: arc.vx,
+            vy: arc.vy,
+            gravity: 155,
+            damage: mb.attack - 3,
+            life: 2.2,
+          });
+        }
       } else {
         mb.x = nx;
       }

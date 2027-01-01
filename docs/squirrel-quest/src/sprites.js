@@ -6500,9 +6500,10 @@ function drawSnappingTurtle(ctx, enemy, sx, sy, time, flash, blooms) {
     }
 
     const snap = enemy.state === "snap";
+    const spit = enemy.state === "spit";
     const step = Math.floor(time * 5) % 2;
-    const neckStretch = snap ? Math.round(Math.max(0, Math.sin(time * 9)) * 7) : 0;
-    const jawOpen = snap && neckStretch > 2 ? 3 : 0;
+    const neckStretch = snap ? Math.round(Math.max(0, Math.sin(time * 9)) * 7) : spit ? 3 : 0;
+    const jawOpen = (snap && neckStretch > 2) || spit ? 3 : 0;
 
     // Sturdy stubby feet
     px(ctx, x - 11, y - 6 + step, 6, 6 - step, C.ink);
@@ -6527,15 +6528,15 @@ function drawSnappingTurtle(ctx, enemy, sx, sy, time, flash, blooms) {
 
     // Extendable neck + hooked snapping beak head + firmly hinged lower jaw!
     const hx = x + 13 + neckStretch;
-    const hy = y - 18;
-    px(ctx, x + 11, hy + 3, 4 + neckStretch, 6, C.ink);
-    px(ctx, x + 11, hy + 4, 3 + neckStretch, 4, flash ? C.white : C.snSkin);
+    const hy = spit ? y - 21 : y - 18;
+    px(ctx, x + 11, hy + 3, 4 + neckStretch, spit ? 8 : 6, C.ink);
+    px(ctx, x + 11, hy + 4, 3 + neckStretch, spit ? 6 : 4, flash ? C.white : C.snSkin);
 
     if (jawOpen > 0) {
       px(ctx, hx, hy + 5, 6, 4 + jawOpen, C.ink);
       px(ctx, hx + 1, hy + 5, 3, 3 + jawOpen, C.snSkin);
       px(ctx, hx + 4, hy + 6, 5, jawOpen + 1, "#4a1f24");
-      px(ctx, hx + 5, hy + 7 + Math.min(1, jawOpen - 1), 4, 2, C.tonguePink);
+      px(ctx, hx + 5, hy + 7 + Math.min(1, jawOpen - 1), 4, 2, spit ? C.sporeGlow : C.tonguePink);
     }
 
     // Upper hooked beak head
@@ -6544,7 +6545,7 @@ function drawSnappingTurtle(ctx, enemy, sx, sy, time, flash, blooms) {
     px(ctx, hx + 9, hy + 2, 5, 5, C.ink);
     px(ctx, hx + 10, hy + 2, 3, 4, C.snBeak);
     px(ctx, hx + 5, hy + 2, 2, 2, C.ink);
-    px(ctx, hx + 6, hy + 2, 1, 1, C.axoEye);
+    px(ctx, hx + 6, hy + 2, 1, 1, spit ? C.sporeGlow : C.axoEye);
 
     // Firmly hinged lower jaw anchored at (hx, hy + 6)
     if (jawOpen === 0) {
@@ -6561,14 +6562,18 @@ function drawSnappingTurtle(ctx, enemy, sx, sy, time, flash, blooms) {
     if (snap && neckStretch > 5) {
       px(ctx, hx + 15, hy + 4, 3, 3, C.white);
     }
+    if (spit) {
+      const pulse = Math.floor(time * 12) % 2;
+      px(ctx, hx + 11, hy + 6, 3 + pulse, 3, C.sporeGlow);
+    }
   });
 
-  if (blooms && enemy.state === "shell") {
+  if (blooms && (enemy.state === "shell" || enemy.state === "spit")) {
     blooms.push({
-      x: sx,
-      y: y - 10,
-      r: 20,
-      inner: "rgba(169, 255, 104, 0.25)",
+      x: sx + (enemy.state === "spit" ? (enemy.facing || -1) * 18 : 0),
+      y: y - (enemy.state === "spit" ? 16 : 10),
+      r: 22,
+      inner: enemy.state === "spit" ? "rgba(169, 255, 104, 0.45)" : "rgba(169, 255, 104, 0.25)",
       outer: "rgba(73, 214, 139, 0)",
     });
   }

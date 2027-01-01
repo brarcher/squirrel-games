@@ -1952,7 +1952,7 @@ test("Stage 7 Snapping Turtle unlocks Moss Ruins door, Chad Frog resists sword/n
     _defeatEnemy: GrasslandGameScene.prototype._defeatEnemy,
   };
 
-  // 1. Entering Moss-Block Ruins triggers Snapping Turtle; defeating it opens temple_exit door!
+  // 1. Entering Moss-Block Ruins triggers Snapping Turtle; standing on a floating platform triggers aimed Bog Volley!
   const tz = stage.templeZone;
   sceneStub.hero.x = tz.x + 18;
   sceneStub.hero.y = tz.floorY;
@@ -1960,6 +1960,30 @@ test("Stage 7 Snapping Turtle unlocks Moss Ruins door, Chad Frog resists sword/n
   assert.equal(tz.entered, true);
   assert.equal(turtle.active, true);
 
+  // Perch Pip on the left floating moss platform (y = tz.floorY - 26) -> Snapping Turtle fires 3 aimed Bog Volley globs upward!
+  sceneStub.hero.x = tz.x + 68;
+  sceneStub.hero.y = tz.floorY - 26;
+  turtle.state = "lumber";
+  turtle.stateTimer = 1.0;
+  GrasslandGameScene.prototype._updateSnappingTurtle.call(sceneStub, turtle, 0.05, sceneStub.hero.x - turtle.x, Math.abs(sceneStub.hero.x - turtle.x), turtle.homeY);
+  assert.equal(turtle.state, "spit", "Snapping Turtle should counter platform camping with Bog Volley");
+  sceneStub.projectiles = [];
+  turtle.stateTimer = 0.36;
+  GrasslandGameScene.prototype._updateSnappingTurtle.call(sceneStub, turtle, 0.05, sceneStub.hero.x - turtle.x, Math.abs(sceneStub.hero.x - turtle.x), turtle.homeY);
+  const volleyGlobs = sceneStub.projectiles.filter((p) => p.kind === "mud_glob");
+  assert.equal(volleyGlobs.length, 3, "Bog Volley should launch 3 aimed mud globs");
+  assert.ok(volleyGlobs.every((g) => g.vy < 0), "Bog Volley globs should arc upward toward elevated platforms");
+
+  // Shell Slide wall impact also splashes 2 upward mud globs toward the floating platforms!
+  sceneStub.projectiles = [];
+  turtle.state = "shell";
+  turtle.stateTimer = 0.2;
+  turtle.chargeDir = -1;
+  turtle.x = turtle.arenaMinX + 1;
+  GrasslandGameScene.prototype._updateSnappingTurtle.call(sceneStub, turtle, 0.05, sceneStub.hero.x - turtle.x, Math.abs(sceneStub.hero.x - turtle.x), turtle.homeY);
+  assert.equal(sceneStub.projectiles.filter((p) => p.kind === "mud_glob").length, 2, "Shell Slide wall slam should splash 2 upward mud globs");
+
+  // Defeating Snapping Turtle opens temple_exit door!
   GrasslandGameScene.prototype._defeatEnemy.call(sceneStub, turtle);
   assert.equal(turtle.persistDefeated, true);
   GrasslandGameScene.prototype._updateEnemies.call(sceneStub, 0.9);
