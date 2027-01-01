@@ -1858,8 +1858,10 @@ test("Stage 7 Fire Arrows ignite wood & slow-burn dead trees to ash, Quagmire si
   assert.equal(wood.state, "ash");
   assert.equal(sceneStub._getActiveSolids().some((s) => s.x === wood.x && s.isBurnableWood), false);
 
-  // 3. Shooting a Fire Arrow into a Bare Dead Tree triggers a slower ~5.0s burn to ash!
+  // 3. Shooting a Fire Arrow into a Bare Dead Tree triggers a slower ~5.0s burn to ash & drops its tree chest to the ground!
   const tree = stage.deadTrees[0];
+  const treeChest = stage.chests.find((c) => Math.abs(c.x - (tree.x + 26)) < 6);
+  assert.ok(treeChest && treeChest.y < tree.y, "Expected a treasure chest perched high on deadTrees[0]");
   sceneStub.projectiles.push({
     fromHero: true,
     kind: "fire_arrow",
@@ -1875,8 +1877,16 @@ test("Stage 7 Fire Arrows ignite wood & slow-burn dead trees to ash, Quagmire si
   assert.equal(tree.state, "burning");
   GrasslandGameScene.prototype._updateSwampMechanics.call(sceneStub, 2.5);
   assert.equal(tree.state, "burning", "Dead tree should take longer (~5s) to burn than wood barricade");
-  GrasslandGameScene.prototype._updateSwampMechanics.call(sceneStub, 2.6);
+  GrasslandGameScene.prototype._updateSwampMechanics.call(sceneStub, 2.45);
+  assert.equal(tree.state, "burning");
+  GrasslandGameScene.prototype._updateSwampMechanics.call(sceneStub, 0.1);
   assert.equal(tree.state, "ash");
+  assert.equal(treeChest.falling, true, "Chest perched in burned-down tree should start falling");
+  for (let i = 0; i < 30; i += 1) {
+    GrasslandGameScene.prototype._updateSwampMechanics.call(sceneStub, 0.05);
+  }
+  assert.equal(treeChest.falling, false);
+  assert.equal(treeChest.y, tree.y, "Burned-tree chest must land cleanly on the ground below");
 
   // 4. Sinking Quagmire Bog: pulls Pip down up to max cap (never drowns!), slows walk speed, & jumps lift Pip out!
   const quag = stage.quagmires[0];

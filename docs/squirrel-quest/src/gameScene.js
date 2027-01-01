@@ -1166,7 +1166,56 @@ export class GrasslandGameScene {
           dtTree.state = "ash";
           this.shakeTimer = Math.max(this.shakeTimer || 0, 0.2);
           this._addPopup(dtTree.x, dtTree.y - 24, "TREE TURNED TO ASH!", "#c9d4b4");
+          // Any chests or pickups perched on this tree's branches fall down to the ground!
+          const branches = dtTree.branches || [];
+          for (const ch of this.stage.chests || []) {
+            const onBranch = branches.some(
+              (br) => ch.x >= br.x - 4 && ch.x <= br.x + br.w + 4 && Math.abs(ch.y - br.y) <= 8,
+            );
+            if (onBranch && ch.y < dtTree.y) {
+              ch.falling = true;
+              ch.vy = 0;
+              ch.fallTargetY = dtTree.y;
+            }
+          }
+          for (const pk of this.stage.pickups || []) {
+            if (pk.collected) continue;
+            const onBranch = branches.some(
+              (br) => pk.x >= br.x - 4 && pk.x <= br.x + br.w + 4 && pk.y <= br.y + 4 && pk.y >= br.y - 20,
+            );
+            if (onBranch && pk.y < dtTree.y - 10) {
+              pk.falling = true;
+              pk.vy = 0;
+              pk.fallTargetY = dtTree.y - 10;
+            }
+          }
         }
+      }
+    }
+
+    // 2b. Gravity fall for chests/pickups dropped from burned-down swamp trees!
+    for (const ch of this.stage.chests || []) {
+      if (!ch.falling) continue;
+      ch.vy = Math.min(260, (ch.vy || 0) + WORLD_CONFIG.gravity * dt);
+      ch.y += ch.vy * dt;
+      const targetY = ch.fallTargetY ?? this.stage.groundY;
+      if (ch.y >= targetY) {
+        ch.y = targetY;
+        ch.vy = 0;
+        ch.falling = false;
+        this.shakeTimer = Math.max(this.shakeTimer || 0, 0.12);
+        if (typeof this.sfx.playHit === "function") this.sfx.playHit();
+      }
+    }
+    for (const pk of this.stage.pickups || []) {
+      if (!pk.falling || pk.collected) continue;
+      pk.vy = Math.min(260, (pk.vy || 0) + WORLD_CONFIG.gravity * dt);
+      pk.y += pk.vy * dt;
+      const targetY = pk.fallTargetY ?? this.stage.groundY - 10;
+      if (pk.y >= targetY) {
+        pk.y = targetY;
+        pk.vy = 0;
+        pk.falling = false;
       }
     }
 
