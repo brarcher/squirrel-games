@@ -54,6 +54,12 @@ export const MUSIC_THEMES = [
     description: "Sparkling D-major/B-minor alpine trek with crystalline frost celesta, cascading snow-harp arpeggios, shimmering aurora pads, soft sleigh-bell dust, and highland breeze.",
   },
   {
+    id: "swamp",
+    label: "Stage 7 — Dreary Swamp / Bog",
+    mood: "Dreary & Haunting",
+    description: "Mournful E-Phrygian bog dirge with hollow marsh-reed melody, murky plucked mud-harp, heavy slogging bass, misty minor pads, hollow log taps, and distant bullfrog croaks.",
+  },
+  {
     id: "miniboss",
     label: "Miniboss — Guardian Encounter",
     mood: "Dark & Ominous",
@@ -659,6 +665,60 @@ const SNOW_PADS = {
   56: ["D3", "A3", "Fs4"],
 };
 
+/* ==================== THEME 11: STAGE 7 DREARY SWAMP / BOG ==================== */
+
+// 64 slow dreary E-Phrygian / E-minor steps (~0.275s each) —
+// mournful hollow marsh-reed melody, murky plucked mud-harp, heavy slogging bass,
+// dreary misty pads, damp hollow log taps, and distant bullfrog croak echoes!
+const SWAMP_LEAD = [
+  // Phrase A: Fog creeping over still dark water (Em -> Fmaj7 -> Em -> Dm7)
+  "E4", null, null, "F4", "E4", null, "B3", null,
+  "C4", null, null, "B3", "A3", null, null, null,
+  "E4", null, "G4", null, "F4", null, "E4", "D4",
+  "C4", null, "B3", null, "E4", null, null, null,
+
+  // Phrase B: Deep sinking quagmire sigh (Am7 -> Fmaj7 -> B7sus4 -> Em)
+  "A4", null, null, "G4", "F4", null, "E4", null,
+  "D4", null, "F4", null, "E4", null, "C4", null,
+  "B3", null, "C4", "D4", "F4", null, "E4", "D4",
+  "C4", null, "B3", null, "E3", null, null, null,
+];
+
+const SWAMP_ARP = [
+  "E3", null, "B3", null, "G3", null, "F3", null,
+  "F3", null, "C4", null, "A3", null, "E3", null,
+  "E3", null, "B3", null, "D4", null, "B3", null,
+  "D3", null, "A3", null, "F3", null, "E3", null,
+
+  "A2", null, "E3", null, "C4", null, "G3", null,
+  "F2", null, "C3", null, "A3", null, "E3", null,
+  "B2", null, "F3", null, "A3", null, "F3", null,
+  "E2", null, "B2", null, "G3", null, null, null,
+];
+
+const SWAMP_BASS = [
+  "E2", null, null, null, "B1", null, null, null,
+  "F2", null, null, null, "C2", null, null, null,
+  "E2", null, null, null, "G2", null, null, null,
+  "D2", null, null, null, "A1", null, null, null,
+
+  "A1", null, null, null, "E2", null, null, null,
+  "F2", null, null, null, "C2", null, null, null,
+  "B1", null, null, null, "F2", null, null, null,
+  "E2", null, null, null, "B1", null, "E2", null,
+];
+
+const SWAMP_PADS = {
+  0: ["E2", "B2", "G3"],
+  8: ["F2", "C3", "A3"],
+  16: ["E2", "B2", "G3"],
+  24: ["D2", "A2", "F3"],
+  32: ["A2", "E3", "C4"],
+  40: ["F2", "C3", "A3"],
+  48: ["B2", "F3", "A3"],
+  56: ["E2", "B2", "G3"],
+};
+
 export class QuestMusic {
   constructor() {
     this.ctx = null;
@@ -774,6 +834,7 @@ export class QuestMusic {
     if (this.theme === "volcano") return 2950;
     if (this.theme === "mine") return 1850;
     if (this.theme === "snowy_peaks") return 3850;
+    if (this.theme === "swamp") return 1550;
     if (this.theme === "boss") return 3500;
     if (this.theme === "intermission") return 2600;
     if (this.theme === "miniboss") return 1350;
@@ -801,9 +862,11 @@ export class QuestMusic {
                   ? 0.022
                   : this.theme === "snowy_peaks"
                     ? 0.038
-                    : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
-                      ? 0.0001
-                      : 0.055;
+                    : this.theme === "swamp"
+                      ? 0.034
+                      : this.theme === "miniboss" || this.theme === "boss" || this.theme === "intermission"
+                        ? 0.0001
+                        : 0.055;
     this._setWindLevel(windLevel);
   }
 
@@ -928,13 +991,15 @@ export class QuestMusic {
                 ? 0.25
                 : this.theme === "snowy_peaks"
                   ? 0.215
-                  : this.theme === "miniboss"
-                    ? 0.225
-                    : this.theme === "boss"
-                      ? 0.155
-                      : this.theme === "intermission"
-                        ? 0.28
-                        : 0.44;
+                  : this.theme === "swamp"
+                    ? 0.275
+                    : this.theme === "miniboss"
+                      ? 0.225
+                      : this.theme === "boss"
+                        ? 0.155
+                        : this.theme === "intermission"
+                          ? 0.28
+                          : 0.44;
     const loopLen =
       this.theme === "grassland"
         ? GRASS_LEAD.length
@@ -948,13 +1013,15 @@ export class QuestMusic {
                 ? MINE_LEAD.length
                 : this.theme === "snowy_peaks"
                   ? SNOW_LEAD.length
-                  : this.theme === "miniboss"
-                    ? MINIBOSS_LEAD.length
-                    : this.theme === "boss"
-                      ? BOSS_LEAD.length
-                      : this.theme === "intermission"
-                        ? INTERMISSION_LEAD.length
-                        : TITLE_FLUTE.length;
+                  : this.theme === "swamp"
+                    ? SWAMP_LEAD.length
+                    : this.theme === "miniboss"
+                      ? MINIBOSS_LEAD.length
+                      : this.theme === "boss"
+                        ? BOSS_LEAD.length
+                        : this.theme === "intermission"
+                          ? INTERMISSION_LEAD.length
+                          : TITLE_FLUTE.length;
 
     while (this.nextStepTime < this.ctx.currentTime + 0.18) {
       if (this.theme === "grassland") {
@@ -969,6 +1036,8 @@ export class QuestMusic {
         this._scheduleMineStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "snowy_peaks") {
         this._scheduleSnowyPeaksStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
+      } else if (this.theme === "swamp") {
+        this._scheduleSwampStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "miniboss") {
         this._scheduleMinibossStep(this.stepIndex % loopLen, this.nextStepTime, stepDuration);
       } else if (this.theme === "boss") {
@@ -981,6 +1050,113 @@ export class QuestMusic {
       this.stepIndex = (this.stepIndex + 1) % loopLen;
       this.nextStepTime += stepDuration;
     }
+  }
+
+  _scheduleSwampStep(idx, time, dur) {
+    // 1. Dreary misty E-Phrygian minor pads hanging over the bog
+    const chord = SWAMP_PADS[idx];
+    if (chord) {
+      for (const note of chord) {
+        if (NOTE_FREQ[note]) {
+          this._playPadVoice(NOTE_FREQ[note], time, dur * 9.5, 0.068);
+        }
+      }
+    }
+
+    // 2. Mournful hollow marsh-reed / bog ocarina lead with subtle misty echo
+    const lead = SWAMP_LEAD[idx];
+    if (lead && NOTE_FREQ[lead]) {
+      const hz = NOTE_FREQ[lead];
+      this._playSwampReed(hz, time, dur * 2.8, 0.155);
+      this._playSwampReed(hz, time + 0.24, dur * 2.0, 0.042);
+    }
+
+    // 3. Murky hollow mud-harp / damp marimba pluck
+    const arp = SWAMP_ARP[idx];
+    if (arp && NOTE_FREQ[arp]) {
+      this._playPluck(NOTE_FREQ[arp], time, dur * 1.8, "triangle", 0.072);
+    }
+
+    // 4. Heavy slogging bog bass (matches wading through thick murky water!)
+    const bass = SWAMP_BASS[idx];
+    if (bass && NOTE_FREQ[bass]) {
+      this._playOminousBass(NOTE_FREQ[bass], time, dur * 3.8, 0.175);
+    }
+
+    // 5. Sparse damp hollow log drum + occasional distant resonant bullfrog croak!
+    const beat = idx % 16;
+    if (beat === 0 || beat === 10) {
+      this._playLowDrum(time, beat === 0 ? 0.13 : 0.08, beat === 0 ? 74 : 64);
+    }
+    if (beat === 6) {
+      this._playShaker(time, 0.02);
+    }
+    if (idx === 14 || idx === 46) {
+      this._playBogCroak(time, 0.055);
+    }
+  }
+
+  _playSwampReed(freq, startTime, duration, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    const gain = ctx.createGain();
+
+    osc1.type = "triangle";
+    osc1.frequency.setValueAtTime(freq, startTime);
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(freq * 0.5, startTime);
+
+    // Subtle melancholic reed vibrato
+    lfo.type = "sine";
+    lfo.frequency.setValueAtTime(4.2, startTime);
+    lfoGain.gain.setValueAtTime(freq * 0.012, startTime);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc1.frequency);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.09);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    const subGain = ctx.createGain();
+    subGain.gain.setValueAtTime(0.26, startTime);
+
+    osc1.connect(gain);
+    osc2.connect(subGain);
+    subGain.connect(gain);
+    gain.connect(this.filter);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    lfo.start(startTime);
+    osc1.stop(startTime + duration + 0.05);
+    osc2.stop(startTime + duration + 0.05);
+    lfo.stop(startTime + duration + 0.05);
+  }
+
+  _playBogCroak(startTime, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(86, startTime);
+    osc.frequency.linearRampToValueAtTime(112, startTime + 0.09);
+    osc.frequency.linearRampToValueAtTime(72, startTime + 0.24);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.28);
+
+    osc.connect(gain);
+    gain.connect(this.filter);
+    osc.start(startTime);
+    osc.stop(startTime + 0.3);
   }
 
   _scheduleSnowyPeaksStep(idx, time, dur) {

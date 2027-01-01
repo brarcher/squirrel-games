@@ -668,6 +668,34 @@ body {
     0 14px 32px rgba(0, 0, 0, 0.58);
 }
 
+#defeat-modal:not(.hidden) {
+  animation: defeatOverlayFadeIn 0.45s ease-out both;
+}
+
+#defeat-modal:not(.hidden) .modal-card {
+  animation: defeatCardRise 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes defeatOverlayFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes defeatCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .modal-card--wide {
   width: min(680px, 100%);
 }

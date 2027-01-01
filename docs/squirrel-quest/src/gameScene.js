@@ -16,7 +16,9 @@ import {
 import {
   drawBreakableWall,
   drawBubbleVent,
+  drawBurnableWood,
   drawChest,
+  drawDeadBareTree,
   drawElevator,
   drawEnemySprite,
   drawFallingLavaRock,
@@ -31,13 +33,16 @@ import {
   drawOneWayWall,
   drawPickup,
   drawProjectile,
+  drawQuagmireBog,
   drawSceneryProp,
   drawSecretRoomBackdrop,
+  drawShallowBog,
   drawSnowdrift,
   drawSolidBlock,
   drawSpikes,
   drawSpringShroom,
   drawStagePortal,
+  drawSwampCypress,
   drawTallPineTree,
   drawTempleBackdrop,
   drawTempleDoor,
@@ -116,6 +121,9 @@ export class GrasslandGameScene {
       onLadder: false,
       ladderStepTimer: 0,
       hasC4: false,
+      hasFireArrows: false,
+      quagmireDepth: 0,
+      quagmireSfxCd: 0,
       coyoteTimer: 0,
       invulnTimer: 0,
       swordCooldown: 0,
@@ -123,6 +131,8 @@ export class GrasslandGameScene {
       action: "idle",
       actionTimer: 0,
       actionDuration: 0.25,
+      dying: false,
+      deathTimer: 0,
       swordHitIds: new Set(),
       bowShotFired: false,
     };
@@ -242,6 +252,22 @@ export class GrasslandGameScene {
     for (const el of this.stage.elevators || []) {
       list.push({ x: el.x, y: el.y, w: el.w, h: el.h || 6, isElevator: true });
     }
+    for (const bw of this.stage.burnableWoods || []) {
+      if (bw.state !== "ash") {
+        list.push({ x: bw.x, y: bw.y, w: bw.w, h: bw.h, isBurnableWood: true });
+      }
+    }
+    for (const dtTree of this.stage.deadTrees || []) {
+      if (dtTree.state !== "ash") {
+        list.push({
+          x: dtTree.trunkX,
+          y: dtTree.y - dtTree.h,
+          w: dtTree.trunkW,
+          h: dtTree.h,
+          isDeadTree: true,
+        });
+      }
+    }
     return list;
   }
 
@@ -258,7 +284,18 @@ export class GrasslandGameScene {
     let activeBoss = null;
     if (boss && boss.active && !boss.defeated && !boss.dying) {
       let bossTag = "BOSS";
-      if (boss.type === "borealis_dragon") {
+      if (boss.type === "chad_frog") {
+        bossTag =
+          boss.state === "tongue"
+            ? "TONGUE WHIP!"
+            : boss.state === "leap"
+              ? "BELLY FLOP!"
+              : boss.state === "bubbles"
+                ? "BUBBLE VOLLEY!"
+                : boss.hp <= boss.maxHp * 0.45
+                  ? "PEAK CHAD! (FIRE ARROWS)"
+                  : "FIRE ARROWS ONLY";
+      } else if (boss.type === "borealis_dragon") {
         bossTag =
           boss.state === "breath"
             ? "AURORA BREATH!"
@@ -327,7 +364,16 @@ export class GrasslandGameScene {
       };
     } else if (activeMiniboss) {
       let miniTag = "MINIBOSS";
-      if (activeMiniboss.type === "frosthorn_yeti") {
+      if (activeMiniboss.type === "snapping_turtle") {
+        miniTag =
+          activeMiniboss.state === "snap"
+            ? "BEAK SNAP!"
+            : activeMiniboss.state === "spit"
+              ? "BOG VOLLEY!"
+              : activeMiniboss.state === "shell"
+                ? "SHELL SLIDE!"
+                : "MOSS RUINS GUARDIAN";
+      } else if (activeMiniboss.type === "frosthorn_yeti") {
         miniTag =
           activeMiniboss.state === "stomp"
             ? "ICICLE STOMP!"
@@ -376,11 +422,13 @@ export class GrasslandGameScene {
     this.onHudUpdate({
       progress,
       underwater: Boolean(this.stage.underwater),
+      hasFireArrows: Boolean(this.hero.hasFireArrows),
       minibossPos: this.stage.minibossMarkerX / this.stage.portal.x,
       bossPos: this.stage.bossMarkerX / this.stage.portal.x,
       minibossDefeated: allMinibossesDefeated,
       bossDefeated: Boolean(boss && boss.defeated),
       bossCleared: Boolean(boss && (boss.dying || boss.defeated)),
+      heroDying: Boolean(this.hero && this.hero.dying),
       portalUnlocked: this.stage.portal.unlocked,
       bowCooldownPct:
         this.hero.bowCooldown > 0
@@ -390,23 +438,7 @@ export class GrasslandGameScene {
     });
   }
 
-  update(dt) {
-    if (!this.stage || !this.questState || this.paused || this.finished) return;
-
-    this.time += dt;
-    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-
-    this._updateDoors(dt);
-    this._updateMineMechanics(dt);
-    this._updateSnowyPeaksMechanics(dt);
-    this._updateHero(dt);
-    this._checkZoneTriggers();
-    this._updateEnemies(dt);
-    this._updateProjectiles(dt);
-    this._updateFallingLavaRocks(dt);
-    this._updatePickupsAndChests();
-    this._updatePopups(dt);
-
+  _updateCamera(dt) {
     // Smooth 2D camera tracking (full 2D follow underwater, 3-floor Mine, & Snowy Peaks mountain slopes!)
     const targetCamX = Math.max(
       0,
@@ -415,8 +447,14 @@ export class GrasslandGameScene {
     let targetCamY = 0;
     const minCamY = this.stage.worldMinY ?? WORLD_CONFIG.worldMinY;
     const maxCamY = (this.stage.worldMaxY ?? WORLD_CONFIG.worldMaxY) - PH;
-    if (this.stage.underwater || this.stage.multiFloor || this.stage.theme === "snowy_peaks") {
-      const yAnchor = this.stage.theme === "snowy_peaks" ? 0.68 : 0.58;
+    if (
+      this.stage.underwater ||
+      this.stage.multiFloor ||
+      this.stage.theme === "snowy_peaks" ||
+      this.stage.theme === "swamp"
+    ) {
+      const yAnchor =
+        this.stage.theme === "swamp" ? 0.78 : this.stage.theme === "snowy_peaks" ? 0.68 : 0.58;
       targetCamY = Math.max(minCamY, Math.min(maxCamY, this.hero.y - PH * yAnchor));
     } else if (this.hero.y > this.stage.groundY + 12) {
       // Smoothly pan down into the underground secret chamber!
@@ -428,6 +466,135 @@ export class GrasslandGameScene {
 
     this.cameraX += (targetCamX - this.cameraX) * Math.min(1, dt * 8.0);
     this.cameraY += (targetCamY - this.cameraY) * Math.min(1, dt * 6.5);
+  }
+
+  _triggerHeroDefeat(pushDir = 0) {
+    const h = this.hero;
+    if (this.finished || h.dying) return;
+    h.dying = true;
+    h.deathTimer = 0;
+    h.action = "ko";
+    h.invulnTimer = 0;
+    h.onLadder = false;
+    h.knockbackTimer = 0;
+    h.knockbackVx = 0;
+    const dir = pushDir || -h.facing || -1;
+    h.vx = dir * 24;
+    h.vy = this.stage && this.stage.underwater ? -14 : Math.min(h.vy || 0, -44);
+    h.onGround = false;
+    this.shakeTimer = Math.max(this.shakeTimer || 0, 0.28);
+    if (typeof this.clearInputs === "function") this.clearInputs();
+    if (this.sfx && typeof this.sfx.playHeroDefeat === "function") {
+      this.sfx.playHeroDefeat();
+    }
+    this._emitHud();
+  }
+
+  _updateHeroDying(dt) {
+    const h = this.hero;
+    h.deathTimer += dt;
+    h.action = "ko";
+
+    const maxHeroX = this.stage.maxHeroX ?? this.stage.length - 12;
+    const halfW = (h.w || 10) / 2;
+    const activeSolids = this._getActiveSolids();
+
+    // Gentle horizontal recoil glide with quick settling friction
+    if (Math.abs(h.vx) > 0.5) {
+      const nextX = Math.max(12, Math.min(maxHeroX, h.x + h.vx * dt));
+      let blockedX = false;
+      for (const s of activeSolids) {
+        if (nextX + halfW > s.x && nextX - halfW < s.x + s.w && h.y > s.y + 2 && h.y - (h.h || 17) < s.y + s.h - 2) {
+          blockedX = true;
+          break;
+        }
+      }
+      if (!blockedX) {
+        h.x = nextX;
+      } else {
+        h.vx = 0;
+      }
+      h.vx *= Math.pow(0.04, dt);
+    } else {
+      h.vx = 0;
+    }
+
+    // Settle smoothly onto the floor/seabed beneath Pip so KO pose always rests on solid ground
+    const prevY = h.y;
+    const grav = this.stage.underwater ? 75 : 460;
+    const maxVy = this.stage.underwater ? 32 : 260;
+    h.vy = Math.min(maxVy, h.vy + grav * dt);
+    h.y += h.vy * dt;
+
+    let landed = false;
+    if (h.vy >= 0) {
+      for (const s of activeSolids) {
+        if (h.x + halfW > s.x && h.x - halfW < s.x + s.w && prevY <= s.y + 4 && h.y >= s.y) {
+          h.y = s.y;
+          h.vy = 0;
+          landed = true;
+          break;
+        }
+      }
+      if (!landed) {
+        for (const p of this.stage.platforms || []) {
+          if (h.x + halfW > p.x && h.x - halfW < p.x + p.w && prevY <= p.y + 4 && h.y >= p.y) {
+            h.y = p.y;
+            h.vy = 0;
+            landed = true;
+            break;
+          }
+        }
+      }
+      if (!landed && !this.stage.noSurfaceGround && !this._isOverFloorGap(h.x) && h.y >= this.stage.groundY && prevY <= this.stage.groundY + 6) {
+        h.y = this.stage.groundY;
+        h.vy = 0;
+        landed = true;
+      }
+    }
+    const maxWorldY = (this.stage.worldMaxY ?? WORLD_CONFIG.worldMaxY) - 6;
+    if (h.y > maxWorldY) {
+      h.y = maxWorldY;
+      h.vy = 0;
+      landed = true;
+    }
+    h.onGround = landed;
+  }
+
+  update(dt) {
+    if (!this.stage || !this.questState || this.paused || this.finished) return;
+
+    this.time += dt;
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+
+    // Let Pip's KO recoil, fall-over, and dizzy stars beat play out (~1.85s) before showing the Defeat dialog!
+    if (this.hero.dying) {
+      this._updateHeroDying(dt);
+      this._updatePopups(dt);
+      this._updateCamera(dt);
+      this._emitHud();
+      if (this.hero.deathTimer >= 1.85) {
+        this.finished = true;
+        this._emitHud();
+        if (this.onHeroDefeated) {
+          this.onHeroDefeated({ ...this.stageStats });
+        }
+      }
+      return;
+    }
+
+    this._updateDoors(dt);
+    this._updateMineMechanics(dt);
+    this._updateSnowyPeaksMechanics(dt);
+    this._updateSwampMechanics(dt);
+    this._updateHero(dt);
+    this._checkZoneTriggers();
+    this._updateEnemies(dt);
+    this._updateProjectiles(dt);
+    this._updateFallingLavaRocks(dt);
+    this._updatePickupsAndChests();
+    this._updatePopups(dt);
+    this._updateCamera(dt);
 
     // Check Stage Exit Portal (appears & unlocks after Stage Boss falls over!)
     const portal = this.stage.portal;
@@ -736,20 +903,17 @@ export class GrasslandGameScene {
           // Safe if Pip is on a platform above, jumped ~1/2 jump upward (> 14px), or moved away horizontally!
           const inHorizBlast = h.x >= pad.x - 16 && h.x <= pad.x + pad.w + 16;
           const inVertBlast = heightAboveFloor <= 14 && heightAboveFloor >= -10;
-          if (!this.finished && inHorizBlast && inVertBlast) {
+          if (!this.finished && !h.dying && inHorizBlast && inVertBlast) {
             // Flat 50 HP TNT blast damage!
+            const pushDir = h.x < cx ? -1 : 1;
             this.questState.hp = Math.max(0, this.questState.hp - tntDamage);
             h.invulnTimer = WORLD_CONFIG.invulnDuration;
             h.vy = -108;
-            h.knockbackVx = (h.x < cx ? -1 : 1) * 76;
+            h.knockbackVx = pushDir * 76;
             h.knockbackTimer = 0.24;
             this._addPopup(h.x, h.y - 26, `-${tntDamage} HP!`, "#ff5964");
             if (this.questState.hp <= 0) {
-              this.finished = true;
-              this._emitHud();
-              if (this.onHeroDefeated) {
-                this.onHeroDefeated({ ...this.stageStats });
-              }
+              this._triggerHeroDefeat(pushDir);
             }
           }
         }
@@ -979,6 +1143,121 @@ export class GrasslandGameScene {
     }
   }
 
+  _updateSwampMechanics(dt) {
+    const h = this.hero;
+
+    // 1. Burning Swamp Wood Barricades & Dry Trees -> crumble cleanly to ash!
+    for (const bw of this.stage.burnableWoods || []) {
+      if (bw.state === "burning") {
+        bw.burnTimer = (bw.burnTimer || 0) + dt;
+        if (bw.burnTimer >= (bw.burnDuration || WORLD_CONFIG.woodBurnDuration || 2.5)) {
+          bw.state = "ash";
+          this.shakeTimer = Math.max(this.shakeTimer || 0, 0.14);
+          this._addPopup(bw.x + bw.w / 2, bw.baseY - 14, "ASH!", "#c9d4b4");
+        }
+      }
+    }
+
+    // 2. Slow-burning Bare Dead Swamp Trees -> fire spreads up trunk until tree collapses to ash!
+    for (const dtTree of this.stage.deadTrees || []) {
+      if (dtTree.state === "burning") {
+        dtTree.burnTimer = (dtTree.burnTimer || 0) + dt;
+        if (dtTree.burnTimer >= (dtTree.burnDuration || WORLD_CONFIG.deadTreeBurnDuration || 5.0)) {
+          dtTree.state = "ash";
+          this.shakeTimer = Math.max(this.shakeTimer || 0, 0.2);
+          this._addPopup(dtTree.x, dtTree.y - 24, "TREE TURNED TO ASH!", "#c9d4b4");
+          // Any chests or pickups perched on this tree's branches fall down to the ground!
+          const branches = dtTree.branches || [];
+          for (const ch of this.stage.chests || []) {
+            const onBranch = branches.some(
+              (br) => ch.x >= br.x - 4 && ch.x <= br.x + br.w + 4 && Math.abs(ch.y - br.y) <= 8,
+            );
+            if (onBranch && ch.y < dtTree.y) {
+              ch.falling = true;
+              ch.vy = 0;
+              ch.fallTargetY = dtTree.y;
+            }
+          }
+          for (const pk of this.stage.pickups || []) {
+            if (pk.collected) continue;
+            const onBranch = branches.some(
+              (br) => pk.x >= br.x - 4 && pk.x <= br.x + br.w + 4 && pk.y <= br.y + 4 && pk.y >= br.y - 20,
+            );
+            if (onBranch && pk.y < dtTree.y - 10) {
+              pk.falling = true;
+              pk.vy = 0;
+              pk.fallTargetY = dtTree.y - 10;
+            }
+          }
+        }
+      }
+    }
+
+    // 2b. Gravity fall for chests/pickups dropped from burned-down swamp trees!
+    for (const ch of this.stage.chests || []) {
+      if (!ch.falling) continue;
+      ch.vy = Math.min(260, (ch.vy || 0) + WORLD_CONFIG.gravity * dt);
+      ch.y += ch.vy * dt;
+      const targetY = ch.fallTargetY ?? this.stage.groundY;
+      if (ch.y >= targetY) {
+        ch.y = targetY;
+        ch.vy = 0;
+        ch.falling = false;
+        this.shakeTimer = Math.max(this.shakeTimer || 0, 0.12);
+        if (typeof this.sfx.playHit === "function") this.sfx.playHit();
+      }
+    }
+    for (const pk of this.stage.pickups || []) {
+      if (!pk.falling || pk.collected) continue;
+      pk.vy = Math.min(260, (pk.vy || 0) + WORLD_CONFIG.gravity * dt);
+      pk.y += pk.vy * dt;
+      const targetY = pk.fallTargetY ?? this.stage.groundY - 10;
+      if (pk.y >= targetY) {
+        pk.y = targetY;
+        pk.vy = 0;
+        pk.falling = false;
+      }
+    }
+
+    // 3. Sinking Quagmire Bog (pulls Pip down & slows walk speed, NEVER drowns, jump pops Pip up!)
+    const maxSink = WORLD_CONFIG.quagmireMaxSink || 10;
+    const sinkRate = WORLD_CONFIG.quagmireSinkRate || 4.8;
+    const inQuagmire = (this.stage.quagmires || []).some(
+      (q) => h.x >= q.x + 2 && h.x <= q.x + q.w - 2 && Math.abs(h.y - q.y) <= 4,
+    );
+    if (h.quagmireSfxCd > 0) h.quagmireSfxCd = Math.max(0, h.quagmireSfxCd - dt);
+    if (inQuagmire && h.onGround) {
+      const prevDepth = h.quagmireDepth || 0;
+      h.quagmireDepth = Math.min(maxSink, prevDepth + sinkRate * dt);
+      if (prevDepth < 0.8 && h.quagmireDepth >= 0.8 && h.quagmireSfxCd <= 0) {
+        h.quagmireSfxCd = 0.65;
+        if (typeof this.sfx.playMudSquelch === "function") this.sfx.playMudSquelch();
+        this._addPopup(h.x, h.y - 22, "QUAGMIRE! JUMP!", "#a9ff68");
+      }
+    } else if (!inQuagmire) {
+      h.quagmireDepth = 0;
+    }
+
+    // 4. Fire Arrow Burn DoT ticking on ignited foes!
+    const tickInterval = WORLD_CONFIG.fireBurnTickInterval || 1.0;
+    const burnDmg = WORLD_CONFIG.fireBurnDamage || 7;
+    for (const e of this.stage.enemies || []) {
+      if ((e.immuneFlash || 0) > 0) e.immuneFlash = Math.max(0, e.immuneFlash - dt);
+      if (!e.active || e.defeated || e.dying || !(e.burnTimer > 0)) continue;
+      e.burnTimer = Math.max(0, e.burnTimer - dt);
+      e.burnTickTimer = (e.burnTickTimer || 0) + dt;
+      if (e.burnTickTimer >= tickInterval) {
+        e.burnTickTimer -= tickInterval;
+        e.hp = Math.max(0, e.hp - burnDmg);
+        e.hurtTimer = Math.max(e.hurtTimer || 0, 0.12);
+        this._addPopup(e.x, e.y - e.h - 8, `-${burnDmg} 🔥`, "#ff9b38");
+        if (e.hp <= 0) {
+          this._defeatEnemy(e);
+        }
+      }
+    }
+  }
+
   _updateHero(dt) {
     const h = this.hero;
     const qs = this.questState;
@@ -996,10 +1275,14 @@ export class GrasslandGameScene {
       h.knockbackVx = 0;
     }
 
-    // Horizontal movement (with gentle slippery glacier ice glide & alpine blizzard breeze!)
+    // Horizontal movement (with gentle slippery glacier ice glide, blizzard breeze & quagmire drag!)
     const moveDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
     const baseSpeed = isOcean ? WORLD_CONFIG.swimSpeed : WORLD_CONFIG.heroSpeed;
-    const speed = baseSpeed * (qs.speedMul || 1);
+    const maxSink = WORLD_CONFIG.quagmireMaxSink || 10;
+    const minQuagFactor = WORLD_CONFIG.quagmireMinSpeedFactor || 0.28;
+    const quagFrac = Math.max(0, Math.min(1, (h.quagmireDepth || 0) / maxSink));
+    const quagSlow = 1 - quagFrac * (1 - minQuagFactor);
+    const speed = baseSpeed * (qs.speedMul || 1) * quagSlow;
     const slowForPotion = h.action === "potion" ? 0.35 : 1;
     const onIce =
       h.onGround &&
@@ -1063,7 +1346,7 @@ export class GrasslandGameScene {
       h.onLadder = false;
     }
 
-    // Jump (land coyote-time) OR Mario-style Underwater Swim Kick OR Climb/Hop off Ladder!
+    // Jump (land coyote-time) OR Quagmire Hop-Up Escape OR Mario-style Underwater Swim Kick OR Ladder Hop!
     if (h.onGround) h.coyoteTimer = 0.1;
     else h.coyoteTimer = Math.max(0, h.coyoteTimer - dt);
 
@@ -1083,6 +1366,26 @@ export class GrasslandGameScene {
         if (typeof this.sfx.playSwimKick === "function") {
           this.sfx.playSwimKick();
         } else {
+          this.sfx.playJump();
+        }
+      } else if ((h.quagmireDepth || 0) > 0.5 && h.coyoteTimer > 0) {
+        // Jumping inside the Sinking Quagmire pulls Pip up partway — takes a few jumps when fully sunk!
+        const lift = WORLD_CONFIG.quagmireJumpLift || 4.6;
+        h.quagmireDepth = Math.max(0, h.quagmireDepth - lift);
+        if (typeof this.sfx.playMudSquelch === "function") {
+          this.sfx.playMudSquelch();
+        } else {
+          this.sfx.playJump();
+        }
+        if (h.quagmireDepth > 0.5) {
+          h.vy = WORLD_CONFIG.jumpVelocity * 0.36;
+          h.onGround = false;
+          h.coyoteTimer = 0;
+        } else {
+          h.quagmireDepth = 0;
+          h.vy = WORLD_CONFIG.jumpVelocity * 0.92;
+          h.onGround = false;
+          h.coyoteTimer = 0;
           this.sfx.playJump();
         }
       } else if (h.coyoteTimer > 0) {
@@ -1136,7 +1439,11 @@ export class GrasslandGameScene {
         h.actionTimer = 0;
         h.bowCooldown = getHeroBowCooldown(qs);
         h.bowShotFired = false;
-        this.sfx.playBow();
+        if (h.hasFireArrows && typeof this.sfx.playFireArrow === "function") {
+          this.sfx.playFireArrow();
+        } else {
+          this.sfx.playBow();
+        }
       }
     }
 
@@ -1148,14 +1455,19 @@ export class GrasslandGameScene {
       }
       if (h.action === "bow" && !h.bowShotFired && prog >= 0.35) {
         h.bowShotFired = true;
+        const isFire = Boolean(h.hasFireArrows);
+        const dmg = isFire
+          ? Math.round(getHeroBowDamage(qs) * (WORLD_CONFIG.fireArrowDamageMul || 1.45))
+          : getHeroBowDamage(qs);
         this.projectiles.push({
           fromHero: true,
-          kind: "arrow",
+          kind: isFire ? "fire_arrow" : "arrow",
+          isFireArrow: isFire,
           x: h.x + h.facing * 9,
           y: h.y - 9,
-          vx: h.facing * 180,
+          vx: h.facing * (isFire ? 195 : 180),
           vy: 0,
-          damage: getHeroBowDamage(qs),
+          damage: dmg,
           life: 1.5,
         });
       }
@@ -1248,9 +1560,13 @@ export class GrasslandGameScene {
         }
       }
 
-      // One-way jump-through platforms (also covers Secret Room return cap!)
+      // One-way jump-through platforms (also covers Secret Room return cap & non-ash dead tree branches!)
       if (h.vy >= 0 && !this.input.down) {
         for (const plat of this.stage.platforms) {
+          if (plat.deadTreeId) {
+            const parentTree = (this.stage.deadTrees || []).find((t) => t.id === plat.deadTreeId);
+            if (parentTree && parentTree.state === "ash") continue;
+          }
           if (
             h.x + halfW >= plat.x &&
             h.x - halfW <= plat.x + plat.w &&
@@ -1381,11 +1697,7 @@ export class GrasslandGameScene {
             this.sfx.playHeroHurt();
             this._addPopup(h.x, h.y - 24, `TRAP! -${dmg}`, "#ff7b89");
             if (this.questState.hp <= 0) {
-              this.finished = true;
-              this._emitHud();
-              if (this.onHeroDefeated) {
-                this.onHeroDefeated({ ...this.stageStats });
-              }
+              this._triggerHeroDefeat(-h.facing);
             }
           }
           break;
@@ -1406,7 +1718,7 @@ export class GrasslandGameScene {
       }
     }
 
-    if (h.action !== "attack" && h.action !== "bow" && h.action !== "potion") {
+    if (h.action !== "attack" && h.action !== "bow" && h.action !== "potion" && !h.dying) {
       if (h.onLadder) h.action = Math.abs(h.vy) > 2 ? "walk" : "idle";
       else if (!h.onGround) h.action = "jump";
       else if (Math.abs(h.vx) > 2) h.action = "walk";
@@ -1430,7 +1742,7 @@ export class GrasslandGameScene {
 
   _handleLavaFall(lz) {
     const h = this.hero;
-    if (this.finished) return;
+    if (this.finished || h.dying) return;
     if (typeof this.sfx.playLavaSplash === "function") {
       this.sfx.playLavaSplash();
     } else {
@@ -1456,17 +1768,13 @@ export class GrasslandGameScene {
     this._addPopup(h.x, h.y - 22, `-${dmg}`, "#ff7a45");
 
     if (this.questState.hp <= 0) {
-      this.finished = true;
-      this._emitHud();
-      if (this.onHeroDefeated) {
-        this.onHeroDefeated({ ...this.stageStats });
-      }
+      this._triggerHeroDefeat(-h.facing);
     }
   }
 
   _handleWaterFall(wz) {
     const h = this.hero;
-    if (this.finished) return;
+    if (this.finished || h.dying) return;
     if (typeof this.sfx.playWaterSplash === "function") {
       this.sfx.playWaterSplash();
     } else {
@@ -1491,11 +1799,7 @@ export class GrasslandGameScene {
     this._addPopup(h.x, h.y - 22, `-${dmg}`, "#7ceeff");
 
     if (this.questState.hp <= 0) {
-      this.finished = true;
-      this._emitHud();
-      if (this.onHeroDefeated) {
-        this.onHeroDefeated({ ...this.stageStats });
-      }
+      this._triggerHeroDefeat(-h.facing);
     }
   }
 
@@ -1560,8 +1864,17 @@ export class GrasslandGameScene {
     }
   }
 
-  _damageEnemy(enemy, rawAttack, knockbackX) {
+  _damageEnemy(enemy, rawAttack, knockbackX, isFireArrow = false) {
     if (!enemy.active || enemy.defeated || enemy.dying) return;
+
+    // Stage 7 Boss Chad Frog can ONLY be damaged by Fire Arrows!
+    if (enemy.fireArrowOnly && !isFireArrow) {
+      enemy.immuneFlash = 0.42;
+      enemy.hurtTimer = 0.1;
+      this.sfx.playShieldClang();
+      this._addPopup(enemy.x, enemy.y - enemy.h - 6, "IMMUNE! USE FIRE ARROWS!", "#ffe07a");
+      return;
+    }
 
     if (enemy.isBoss && enemy.state === "defense") {
       enemy.hp = Math.max(1, enemy.hp - 1);
@@ -1587,7 +1900,12 @@ export class GrasslandGameScene {
     enemy.hp = Math.max(0, enemy.hp - dmg);
     enemy.hurtTimer = 0.2;
     this.sfx.playHit();
-    this._addPopup(enemy.x, enemy.y - enemy.h - 4, `-${dmg}`, "#fff6b0");
+    this._addPopup(enemy.x, enemy.y - enemy.h - 4, isFireArrow ? `-${dmg} 🔥` : `-${dmg}`, isFireArrow ? "#ffca3a" : "#fff6b0");
+
+    if (isFireArrow && enemy.hp > 0) {
+      enemy.burnTimer = WORLD_CONFIG.fireBurnDuration || 5.0;
+      enemy.burnTickTimer = 0;
+    }
 
     if (enemy.kind === "mimic" && enemy.state === "disguised") {
       enemy.state = "attack";
@@ -1630,6 +1948,16 @@ export class GrasslandGameScene {
       enemy.enraged = true;
       this.shakeTimer = 0.3;
       this._addPopup(enemy.x, enemy.y - 46, "SIZZLING FURY!", "#ff9eb0");
+    } else if (
+      enemy.type === "chad_frog" &&
+      !enemy.enraged &&
+      enemy.hp > 0 &&
+      enemy.hp <= enemy.maxHp * 0.45
+    ) {
+      enemy.enraged = true;
+      this.shakeTimer = 0.34;
+      if (typeof this.sfx.playFrogCroak === "function") this.sfx.playFrogCroak();
+      this._addPopup(enemy.x, enemy.y - 46, "PEAK CHAD!", "#a9ff68");
     }
 
     if (enemy.hp <= 0) {
@@ -1640,6 +1968,7 @@ export class GrasslandGameScene {
   _defeatEnemy(enemy) {
     enemy.dying = true;
     enemy.deathTimer = 0;
+    enemy.burnTimer = 0;
     awardEnemyRewards(this.questState, enemy.xp, enemy.acorns);
     this.stageStats.enemiesDefeated += 1;
     this.stageStats.xpEarned += enemy.xp;
@@ -1654,9 +1983,16 @@ export class GrasslandGameScene {
         enemy.type === "gulper" ||
         enemy.type === "big_rock" ||
         enemy.type === "squirrel_god" ||
-        enemy.type === "borealis_dragon"
+        enemy.type === "borealis_dragon" ||
+        enemy.type === "chad_frog"
       ) {
         enemy.persistDefeated = true;
+      }
+      if (enemy.type === "chad_frog") {
+        enemy.y = enemy.homeY;
+        enemy.inAir = false;
+        enemy.tongueExtend = 0;
+        enemy.puffSac = 0;
       }
       this.shakeTimer = 0.45;
       this.sfx.playBossFall();
@@ -1666,7 +2002,8 @@ export class GrasslandGameScene {
       enemy.type === "zap_barnacle" ||
       enemy.type === "bigback_lava_worm" ||
       enemy.type === "wiggle_worm" ||
-      enemy.type === "frosthorn_yeti"
+      enemy.type === "frosthorn_yeti" ||
+      enemy.type === "snapping_turtle"
     ) {
       enemy.state = "defeated";
       enemy.fallProgress = 0;
@@ -1680,13 +2017,15 @@ export class GrasslandGameScene {
         enemy.x,
         enemy.y - 30,
         `+${enemy.xp} XP!`,
-        enemy.type === "frosthorn_yeti"
-          ? "#8beeff"
-          : enemy.type === "wiggle_worm" || enemy.type === "bigback_lava_worm"
-            ? "#ffca3a"
-            : enemy.type === "zap_barnacle"
-              ? "#7ceeff"
-              : "#86ff70",
+        enemy.type === "snapping_turtle"
+          ? "#a9ff68"
+          : enemy.type === "frosthorn_yeti"
+            ? "#8beeff"
+            : enemy.type === "wiggle_worm" || enemy.type === "bigback_lava_worm"
+              ? "#ffca3a"
+              : enemy.type === "zap_barnacle"
+                ? "#7ceeff"
+                : "#86ff70",
       );
     } else {
       this.sfx.playEnemyDefeat();
@@ -1696,7 +2035,7 @@ export class GrasslandGameScene {
 
   _damageHero(rawAttack, pushDir, skipImpulse = false) {
     const h = this.hero;
-    if (h.invulnTimer > 0 || this.finished) return;
+    if (h.invulnTimer > 0 || this.finished || h.dying) return;
 
     const dmg = calculateDamage(rawAttack, this.questState.defense);
     this.questState.hp = Math.max(0, this.questState.hp - dmg);
@@ -1711,11 +2050,7 @@ export class GrasslandGameScene {
     this._addPopup(h.x, h.y - 22, `-${dmg}`, "#ff7b89");
 
     if (this.questState.hp <= 0) {
-      this.finished = true;
-      this._emitHud();
-      if (this.onHeroDefeated) {
-        this.onHeroDefeated({ ...this.stageStats });
-      }
+      this._triggerHeroDefeat(pushDir);
     }
   }
 
@@ -1736,7 +2071,8 @@ export class GrasslandGameScene {
         s.style === "mine_rock" ||
         s.style === "mine_boss" ||
         s.style === "snow_ground" ||
-        s.style === "snow_vault_floor";
+        s.style === "snow_vault_floor" ||
+        s.style === "moss_ground";
       if (walkable && x >= s.x + 2 && x <= s.x + s.w - 2) {
         if (Math.abs(s.y - currentY) <= 16 && (!found || s.y < bestY)) {
           bestY = s.y;
@@ -1768,6 +2104,35 @@ export class GrasslandGameScene {
         }
       }
       return false;
+    }
+    if (this.stage.theme === "swamp" && enemy && enemy.kind !== "swamp_mosquito" && enemy.kind !== "swamp_wisp") {
+      const eyMid = enemy.y - Math.max(4, enemy.h * 0.5);
+      for (const bw of this.stage.burnableWoods || []) {
+        if (bw.state !== "ash" && x + enemy.w * 0.45 > bw.x && x - enemy.w * 0.45 < bw.x + bw.w) {
+          return true;
+        }
+      }
+      for (const dtTree of this.stage.deadTrees || []) {
+        if (
+          dtTree.state !== "ash" &&
+          x + enemy.w * 0.45 > dtTree.trunkX &&
+          x - enemy.w * 0.45 < dtTree.trunkX + dtTree.trunkW
+        ) {
+          return true;
+        }
+      }
+      const hitStepWall = (this.stage.solids || []).some(
+        (s) => x + enemy.w * 0.35 > s.x && x - enemy.w * 0.35 < s.x + s.w && eyMid > s.y + 4 && eyMid < s.y + s.h,
+      );
+      if (hitStepWall) return true;
+      const onMoss = (this.stage.solids || []).some(
+        (s) =>
+          s.style === "moss_ground" &&
+          x >= s.x + 2 &&
+          x <= s.x + s.w - 2 &&
+          Math.abs(s.y - enemy.y) <= 14,
+      );
+      if (!onMoss) return true;
     }
     if (this.stage.theme === "snowy_peaks" && enemy && enemy.kind !== "flying" && enemy.kind !== "snow_wisp") {
       const eyMid = enemy.y - Math.max(4, enemy.h * 0.5);
@@ -1875,7 +2240,8 @@ export class GrasslandGameScene {
           e.type === "zap_barnacle" ||
           e.type === "bigback_lava_worm" ||
           e.type === "wiggle_worm" ||
-          e.type === "frosthorn_yeti"
+          e.type === "frosthorn_yeti" ||
+          e.type === "snapping_turtle"
         ) {
           e.y = e.homeY;
           e.fallProgress = Math.min(1, e.deathTimer / 0.72);
@@ -1903,7 +2269,9 @@ export class GrasslandGameScene {
       }
 
       if (e.isMiniboss) {
-        if (e.type === "frosthorn_yeti") {
+        if (e.type === "snapping_turtle") {
+          this._updateSnappingTurtle(e, dt, distToHero, absDist, e.homeY);
+        } else if (e.type === "frosthorn_yeti") {
           this._updateFrosthornYeti(e, dt, distToHero, absDist, e.homeY);
         } else if (e.type === "wiggle_worm") {
           this._updateWiggleWorm(e, dt, distToHero, absDist, e.homeY);
@@ -1917,7 +2285,9 @@ export class GrasslandGameScene {
           this._updateLostRobot(e, dt, distToHero, absDist, groundY);
         }
       } else if (e.isBoss) {
-        if (e.type === "borealis_dragon") {
+        if (e.type === "chad_frog") {
+          this._updateChadFrog(e, dt, distToHero, absDist, e.homeY);
+        } else if (e.type === "borealis_dragon") {
           this._updateBorealisDragon(e, dt, distToHero, absDist, e.homeY);
         } else if (e.type === "squirrel_god") {
           this._updateSquirrelGod(e, dt, distToHero, absDist, e.homeY);
@@ -1929,6 +2299,166 @@ export class GrasslandGameScene {
           this._updateSausageAssassin(e, dt, distToHero, absDist, e.homeY);
         } else {
           this._updateGrasslandBoss(e, dt, distToHero, absDist, e.homeY);
+        }
+      } else if (e.kind === "swamp_axolotl") {
+        // Evil Axolotl: waddles through the bog & spits arcing mud globs when spotting Pip!
+        e.stateTimer += dt;
+        e.attackCooldown -= dt;
+        if (absDist < 115 && Math.abs(h.y - e.y) < 34 && e.attackCooldown <= 0) {
+          e.facing = distToHero < 0 ? -1 : 1;
+          e.state = "attack";
+          e.stateTimer = 0;
+          e.attackCooldown = 2.15;
+          this.projectiles.push({
+            fromHero: false,
+            kind: "mud_glob",
+            x: e.x + e.facing * 10,
+            y: e.y - 8,
+            vx: e.facing * 82,
+            vy: -56,
+            gravity: 165,
+            damage: e.attack - 2,
+            life: 2.0,
+          });
+        } else if (e.stateTimer > 0.45) {
+          e.state = "patrol";
+          if (!e.patrolDir) e.patrolDir = -1;
+          const nx = e.x + e.patrolDir * e.speed * dt;
+          if (Math.abs(nx - e.homeX) > (e.patrolRange || 32) || this._isBlockedForNormalMob(nx, e)) {
+            e.patrolDir *= -1;
+          } else {
+            e.x = nx;
+          }
+          e.facing = e.patrolDir;
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
+      } else if (e.kind === "swamp_fungi") {
+        // Living Fungi: sways along bog floor & puffs toxic spore bursts when Pip nears!
+        e.stateTimer += dt;
+        e.attackCooldown -= dt;
+        if (absDist < 72 && Math.abs(h.y - e.y) < 38 && e.attackCooldown <= 0) {
+          e.state = "attack";
+          e.stateTimer = 0;
+          e.attackCooldown = 2.4;
+          for (const dir of [-1, 1]) {
+            this.projectiles.push({
+              fromHero: false,
+              kind: "spore",
+              x: e.x + dir * 6,
+              y: e.y - 16,
+              vx: dir * 56,
+              vy: -34,
+              gravity: 95,
+              damage: e.attack - 2,
+              life: 1.6,
+            });
+          }
+        } else if (e.stateTimer > 0.7) {
+          e.state = "patrol";
+          if (!e.patrolDir) e.patrolDir = -1;
+          const nx = e.x + e.patrolDir * e.speed * dt;
+          if (Math.abs(nx - e.homeX) > (e.patrolRange || 24) || this._isBlockedForNormalMob(nx, e)) {
+            e.patrolDir *= -1;
+          } else {
+            e.x = nx;
+          }
+          e.facing = e.patrolDir;
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
+      } else if (e.kind === "swamp_skeleton") {
+        // Bog Skeleton: patrols mossy ground & hurls high-arcing spinning bones!
+        e.stateTimer += dt;
+        e.attackCooldown -= dt;
+        if (absDist < 126 && Math.abs(h.y - e.y) < 44 && e.attackCooldown <= 0) {
+          e.facing = distToHero < 0 ? -1 : 1;
+          e.state = "attack";
+          e.stateTimer = 0;
+          e.attackCooldown = 2.25;
+          this.projectiles.push({
+            fromHero: false,
+            kind: "bone_spin",
+            x: e.x + e.facing * 8,
+            y: e.y - 16,
+            vx: e.facing * 88,
+            vy: -76,
+            gravity: 175,
+            damage: e.attack - 2,
+            life: 2.1,
+          });
+        } else if (e.stateTimer > 0.42) {
+          e.state = "patrol";
+          if (!e.patrolDir) e.patrolDir = -1;
+          const nx = e.x + e.patrolDir * e.speed * dt;
+          if (Math.abs(nx - e.homeX) > (e.patrolRange || 30) || this._isBlockedForNormalMob(nx, e)) {
+            e.patrolDir *= -1;
+          } else {
+            e.x = nx;
+          }
+          e.facing = e.patrolDir;
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
+      } else if (e.kind === "swamp_mosquito") {
+        // Swamp Mosquito: darts & swoops down over the quagmire & marshes!
+        e.stateTimer += dt;
+        e.facing = distToHero < 0 ? -1 : 1;
+        if (absDist < 118 && Math.abs(h.y - e.y) < 62) {
+          e.state = "attack";
+          const dx = h.x - e.x;
+          const dy = h.y - 10 - e.y;
+          const len = Math.max(1, Math.hypot(dx, dy));
+          e.x += (dx / len) * e.speed * 0.95 * dt;
+          e.y += (dy / len) * e.speed * 0.65 * dt;
+        } else {
+          e.state = "patrol";
+          e.x = e.homeX + Math.sin(this.time * 1.9 + e.homeX * 0.08) * (e.patrolRange || 36);
+          e.y = e.homeY + Math.sin(this.time * 3.8 + e.homeX) * 8;
+        }
+      } else if (e.kind === "swamp_gator") {
+        // Bog Gator: stalks shallow bog water & lunges forward snapping its hinged jaws!
+        e.stateTimer += dt;
+        const aggro = absDist < 74 && Math.abs(h.y - e.y) < 28;
+        e.state = aggro ? "attack" : "patrol";
+        if (aggro) {
+          e.facing = distToHero < 0 ? -1 : 1;
+          const nx = e.x + e.facing * e.speed * 1.55 * dt;
+          if (!this._isBlockedForNormalMob(nx, e)) e.x = nx;
+        } else {
+          if (!e.patrolDir) e.patrolDir = -1;
+          const nx = e.x + e.patrolDir * e.speed * dt;
+          if (Math.abs(nx - e.homeX) > (e.patrolRange || 36) || this._isBlockedForNormalMob(nx, e)) {
+            e.patrolDir *= -1;
+          } else {
+            e.x = nx;
+          }
+          e.facing = e.patrolDir;
+        }
+        e.y = this._getSupportYForEnemy(e.x, e.y);
+      } else if (e.kind === "swamp_wisp") {
+        // Marsh Will-o'-Wisp: floats above bog waters & fires eerie emerald marsh orbs!
+        e.stateTimer += dt;
+        e.facing = distToHero < 0 ? -1 : 1;
+        e.x = e.homeX + Math.sin(this.time * 1.4 + e.homeX * 0.1) * Math.min(28, e.patrolRange || 26);
+        e.y = e.homeY + Math.sin(this.time * 2.5 + e.homeX) * 7;
+        e.attackCooldown -= dt;
+        if (absDist < 135 && Math.abs(h.y - e.y) < 62 && e.attackCooldown <= 0) {
+          e.attackCooldown = 2.3;
+          e.state = "attack";
+          e.stateTimer = 0;
+          const dx = h.x - e.x;
+          const dy = h.y - 10 - (e.y - 8);
+          const len = Math.max(1, Math.hypot(dx, dy));
+          this.projectiles.push({
+            fromHero: false,
+            kind: "marsh_orb",
+            x: e.x + e.facing * 6,
+            y: e.y - 8,
+            vx: (dx / len) * 82,
+            vy: (dy / len) * 82,
+            damage: e.attack - 2,
+            life: 2.3,
+          });
+        } else if (e.stateTimer > 0.45) {
+          e.state = "patrol";
         }
       } else if (e.kind === "frost_slime") {
         e.stateTimer += dt;
@@ -3775,6 +4305,332 @@ export class GrasslandGameScene {
     }
   }
 
+  /** Stage 7 Miniboss: Snapping Turtle inside Moss-Block Ruins (Lumber -> Beak Snap / Bog Volley / Shell Slide!). */
+  _updateSnappingTurtle(mb, dt, distToHero, absDist, arenaFloorY) {
+    mb.stateTimer += dt;
+    mb.y = arenaFloorY;
+    const minX = mb.arenaMinX ?? mb.homeX - 96;
+    const maxX = mb.arenaMaxX ?? mb.homeX + 54;
+    const h = this.hero;
+    const heroElevated = h.y < arenaFloorY - 12;
+
+    if (mb.state !== "lumber" && mb.state !== "snap" && mb.state !== "spit" && mb.state !== "shell") {
+      mb.state = "lumber";
+      mb.stateTimer = 0;
+    }
+
+    if (mb.state === "lumber") {
+      mb.facing = distToHero < 0 ? -1 : 1;
+      if (absDist > 26) {
+        mb.x = Math.max(minX, Math.min(maxX, mb.x + mb.facing * mb.speed * dt));
+      }
+      const lumberWait = heroElevated ? 0.88 : 1.22;
+      if (mb.stateTimer >= lumberWait) {
+        mb.attackIndex = (mb.attackIndex || 0) + 1;
+        mb.stateTimer = 0;
+        mb.snapHitDone = false;
+        mb.spitFired = false;
+        const cycle = mb.attackIndex % 3;
+        if (heroElevated && (mb.consecutiveSpits || 0) < 2) {
+          // Punish platform campers directly with an aimed Bog Volley!
+          mb.state = "spit";
+          mb.consecutiveSpits = (mb.consecutiveSpits || 0) + 1;
+          if (typeof this.sfx.playTurtleSnap === "function") this.sfx.playTurtleSnap();
+          this._addPopup(mb.x, mb.y - 30, "BOG VOLLEY!", "#a9ff68");
+        } else if (cycle === 1 && absDist < 84 && !heroElevated) {
+          mb.state = "snap";
+          mb.consecutiveSpits = 0;
+          if (typeof this.sfx.playTurtleSnap === "function") this.sfx.playTurtleSnap();
+          this._addPopup(mb.x, mb.y - 30, "BEAK SNAP!", "#a9ff68");
+        } else if (cycle === 2) {
+          mb.state = "spit";
+          mb.consecutiveSpits = (mb.consecutiveSpits || 0) + 1;
+          if (typeof this.sfx.playTurtleSnap === "function") this.sfx.playTurtleSnap();
+          this._addPopup(mb.x, mb.y - 30, "BOG VOLLEY!", "#a9ff68");
+        } else {
+          mb.state = "shell";
+          mb.consecutiveSpits = 0;
+          mb.chargeDir = distToHero < 0 ? -1 : 1;
+          mb.facing = mb.chargeDir;
+          this._addPopup(mb.x, mb.y - 30, "SHELL SLIDE!", "#ffe07a");
+        }
+      }
+    } else if (mb.state === "spit") {
+      // Aimed 3-glob Swamp Bog Volley that reaches high onto BOTH floating platforms!
+      mb.facing = distToHero < 0 ? -1 : 1;
+      if (!mb.spitFired && mb.stateTimer >= 0.34) {
+        mb.spitFired = true;
+        if (typeof this.sfx.playMudSquelch === "function") this.sfx.playMudSquelch();
+        const mouthX = mb.x + mb.facing * 16;
+        const mouthY = mb.y - 19;
+        const dx = h.x - mouthX;
+        const dy = h.y - 9 - mouthY;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const aimVx = (dx / len) * 116;
+        const aimVy = (dy / len) * 116;
+
+        // 1. Direct aimed shot straight at Pip's current position (hits platform campers head-on!)
+        this.projectiles.push({
+          fromHero: false,
+          kind: "mud_glob",
+          x: mouthX,
+          y: mouthY,
+          vx: aimVx,
+          vy: aimVy,
+          gravity: 38,
+          damage: mb.attack - 2,
+          life: 2.3,
+        });
+        // 2. Higher lobbed arc catching jumps above the platform!
+        this.projectiles.push({
+          fromHero: false,
+          kind: "mud_glob",
+          x: mouthX,
+          y: mouthY - 2,
+          vx: aimVx * 0.92,
+          vy: aimVy - 48,
+          gravity: 135,
+          damage: mb.attack - 2,
+          life: 2.4,
+        });
+        // 3. Slightly wider sweeping arc across the platform lip / floor!
+        this.projectiles.push({
+          fromHero: false,
+          kind: "mud_glob",
+          x: mouthX,
+          y: mouthY,
+          vx: aimVx * 0.72 + mb.facing * 18,
+          vy: aimVy - 24,
+          gravity: 105,
+          damage: mb.attack - 2,
+          life: 2.4,
+        });
+      }
+      if (mb.stateTimer >= 0.88) {
+        mb.state = "lumber";
+        mb.stateTimer = 0;
+      }
+    } else if (mb.state === "snap") {
+      // Extend neck forward & snap hinged beak!
+      if (mb.stateTimer >= 0.25 && mb.stateTimer <= 0.65) {
+        mb.x = Math.max(minX, Math.min(maxX, mb.x + mb.facing * mb.speed * 1.15 * dt));
+        const reachX1 = mb.facing > 0 ? mb.x + 8 : mb.x - 34;
+        const reachX2 = mb.facing > 0 ? mb.x + 34 : mb.x - 8;
+        if (
+          !mb.snapHitDone &&
+          h.x + 5 >= reachX1 &&
+          h.x - 5 <= reachX2 &&
+          h.y > mb.y - 24 &&
+          h.y - h.h < mb.y
+        ) {
+          mb.snapHitDone = true;
+          this._damageHero(mb.attack, mb.facing);
+        }
+      }
+      if (mb.stateTimer >= 0.92) {
+        mb.state = "lumber";
+        mb.stateTimer = 0;
+      }
+    } else if (mb.state === "shell") {
+      const dir = mb.chargeDir || mb.facing || -1;
+      const nx = mb.x + dir * mb.speed * 3.1 * dt;
+      if (nx <= minX || nx >= maxX) {
+        mb.x = Math.max(minX, Math.min(maxX, nx));
+        mb.chargeDir = -dir;
+        mb.facing = mb.chargeDir;
+        this.shakeTimer = Math.max(this.shakeTimer || 0, 0.16);
+        if (typeof this.sfx.playTurtleSnap === "function") this.sfx.playTurtleSnap();
+        // Wall-impact launches 2 upward mud-splash globs threatening the elevated platforms!
+        for (const arc of [
+          { vx: mb.chargeDir * 56, vy: -116 },
+          { vx: mb.chargeDir * 98, vy: -96 },
+        ]) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "mud_glob",
+            x: mb.x + mb.chargeDir * 8,
+            y: mb.y - 12,
+            vx: arc.vx,
+            vy: arc.vy,
+            gravity: 155,
+            damage: mb.attack - 3,
+            life: 2.2,
+          });
+        }
+      } else {
+        mb.x = nx;
+      }
+      if (mb.stateTimer >= 1.45) {
+        mb.state = "lumber";
+        mb.stateTimer = 0;
+      }
+    }
+  }
+
+  /** Stage 7 Boss: Chad Frog (Fire Arrows ONLY! Rotates Tongue Whip, Gap-Closing Belly-Flop, & Toxic Bubble Volley!). */
+  _updateChadFrog(boss, dt, distToHero, absDist, arenaFloorY) {
+    boss.stateTimer += dt;
+    const minX = boss.arenaMinX ?? boss.homeX - 160;
+    const maxX = boss.arenaMaxX ?? boss.homeX + 64;
+    const enraged = boss.hp <= boss.maxHp * 0.45;
+    const h = this.hero;
+
+    if (
+      boss.state !== "stalk" &&
+      boss.state !== "tongue" &&
+      boss.state !== "leap" &&
+      boss.state !== "bubbles"
+    ) {
+      boss.state = "stalk";
+      boss.stateTimer = 0;
+    }
+
+    if (boss.state === "stalk") {
+      boss.y = arenaFloorY;
+      boss.inAir = false;
+      boss.tongueExtend = 0;
+      boss.puffSac = 0;
+      boss.facing = distToHero < 0 ? -1 : 1;
+      // Stride confidently toward Pip to pressure distance campers!
+      if (absDist > 54) {
+        boss.x = Math.max(minX, Math.min(maxX, boss.x + boss.facing * boss.speed * (enraged ? 1.25 : 0.95) * dt));
+      }
+      if (boss.stateTimer >= (enraged ? 0.95 : 1.32)) {
+        boss.attackIndex = (boss.attackIndex || 0) + 1;
+        boss.stateTimer = 0;
+        boss.actionFired = false;
+        const cycle = boss.attackIndex % 3;
+        if (cycle === 1 && absDist <= 132) {
+          boss.state = "tongue";
+          boss.facing = distToHero < 0 ? -1 : 1;
+          if (typeof this.sfx.playFrogCroak === "function") this.sfx.playFrogCroak();
+          this._addPopup(boss.x, boss.y - 46, "TONGUE WHIP!", "#ff85b3");
+        } else if (cycle === 2) {
+          boss.state = "bubbles";
+          boss.facing = distToHero < 0 ? -1 : 1;
+          if (typeof this.sfx.playFrogCroak === "function") this.sfx.playFrogCroak();
+          this._addPopup(boss.x, boss.y - 46, "BUBBLE VOLLEY!", "#a9ff68");
+        } else {
+          boss.state = "leap";
+          boss.inAir = true;
+          boss.leapStartX = boss.x;
+          boss.leapTargetX = Math.max(minX, Math.min(maxX, h.x));
+          boss.leapDur = enraged ? 0.82 : 0.96;
+          boss.facing = boss.leapTargetX < boss.x ? -1 : 1;
+          if (typeof this.sfx.playFrogCroak === "function") this.sfx.playFrogCroak();
+          this._addPopup(boss.x, boss.y - 46, "BELLY FLOP!", "#ffe07a");
+        }
+      }
+    } else if (boss.state === "tongue") {
+      boss.y = arenaFloorY;
+      boss.inAir = false;
+      const windup = enraged ? 0.28 : 0.36;
+      const strikeEnd = windup + 0.36;
+      const total = strikeEnd + 0.26;
+      if (boss.stateTimer < windup) {
+        boss.tongueExtend = 0;
+      } else if (boss.stateTimer < strikeEnd) {
+        const p = (boss.stateTimer - windup) / (strikeEnd - windup);
+        const ext = Math.sin(p * Math.PI) * 104;
+        boss.tongueExtend = ext;
+        if (ext > 12) {
+          const tx1 = boss.facing > 0 ? boss.x + 4 : boss.x - 4 - ext;
+          const tx2 = boss.facing > 0 ? boss.x + 4 + ext : boss.x - 4;
+          const ty = boss.y - 26;
+          if (h.x + 5 >= tx1 && h.x - 5 <= tx2 && h.y >= ty - 5 && h.y - h.h <= ty + 6) {
+            this._damageHero(boss.attack, boss.facing);
+          }
+        }
+      } else {
+        boss.tongueExtend = 0;
+      }
+      if (boss.stateTimer >= total) {
+        boss.tongueExtend = 0;
+        boss.state = "stalk";
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "leap") {
+      // Gap-closing Belly-Flop directly onto Pip's position + twin mud shockwaves!
+      const dur = boss.leapDur || 0.92;
+      const t = Math.min(1, boss.stateTimer / dur);
+      boss.x = (boss.leapStartX ?? boss.x) + ((boss.leapTargetX ?? boss.x) - (boss.leapStartX ?? boss.x)) * t;
+      boss.y = arenaFloorY - Math.sin(t * Math.PI) * 58;
+      boss.inAir = t < 0.96;
+      if (t >= 1) {
+        boss.y = arenaFloorY;
+        boss.inAir = false;
+        this.shakeTimer = 0.36;
+        if (typeof this.sfx.playBossSlam === "function") {
+          this.sfx.playBossSlam();
+        } else {
+          this.sfx.playBossFall();
+        }
+        for (const dir of [-1, 1]) {
+          this.projectiles.push({
+            fromHero: false,
+            kind: "mud_wave",
+            x: boss.x + dir * 20,
+            y: arenaFloorY - 4,
+            vx: dir * (enraged ? 136 : 112),
+            vy: 0,
+            damage: boss.attack - 1,
+            life: 2.2,
+            groundSkim: true,
+          });
+        }
+        boss.state = "stalk";
+        boss.stateTimer = 0;
+      }
+    } else if (boss.state === "bubbles") {
+      boss.y = arenaFloorY;
+      boss.inAir = false;
+      boss.facing = distToHero < 0 ? -1 : 1;
+      const chargeTime = enraged ? 0.34 : 0.44;
+      if (boss.stateTimer < chargeTime) {
+        boss.puffSac = (boss.stateTimer / chargeTime) * 4;
+      } else {
+        boss.puffSac = 0;
+        if (!boss.actionFired) {
+          boss.actionFired = true;
+          if (typeof this.sfx.playMudSquelch === "function") this.sfx.playMudSquelch();
+          // Spreading bouncing Toxic Bubble Volley covering both bog floor & elevated platforms!
+          const shots = enraged
+            ? [
+                { vx: 72, vy: -96 },
+                { vx: 98, vy: -76 },
+                { vx: 124, vy: -52 },
+                { vx: 146, vy: -28 },
+                { vx: 112, vy: -10 },
+              ]
+            : [
+                { vx: 78, vy: -86 },
+                { vx: 108, vy: -54 },
+                { vx: 134, vy: -18 },
+              ];
+          for (const s of shots) {
+            this.projectiles.push({
+              fromHero: false,
+              kind: "bog_bubble",
+              x: boss.x + boss.facing * 14,
+              y: boss.y - 26,
+              vx: boss.facing * s.vx,
+              vy: s.vy,
+              gravity: 135,
+              bounces: 2,
+              damage: boss.attack - 2,
+              life: 3.0,
+            });
+          }
+        }
+      }
+      if (boss.stateTimer >= chargeTime + 0.5) {
+        boss.puffSac = 0;
+        boss.state = "stalk";
+        boss.stateTimer = 0;
+      }
+    }
+  }
+
   /** Slowly falling volcanic lava rocks from background volcanoes (blocked by roofed Lava Brick dome!). */
   _updateFallingLavaRocks(dt) {
     if (!this.stage.fallingLavaRocks) return;
@@ -3876,12 +4732,57 @@ export class GrasslandGameScene {
       p.life -= dt;
       if (p.life <= 0 || p.x < 0 || p.x > this.stage.length) continue;
 
-      // Stop projectiles hitting solid walls/doors (groundSkim quake waves glide over floor slabs!)
+      // Stage 7 Fire Arrows ignite Burnable Swamp Wood & Bare Dead Swamp Trees!
+      if (p.fromHero && p.isFireArrow) {
+        let ignited = false;
+        for (const bw of this.stage.burnableWoods || []) {
+          if (bw.state === "ash") continue;
+          if (p.x >= bw.x - 2 && p.x <= bw.x + bw.w + 2 && p.y >= bw.y - 4 && p.y <= bw.baseY) {
+            if (bw.state === "intact") {
+              bw.state = "burning";
+              bw.burnTimer = 0;
+              if (typeof this.sfx.playWoodBurn === "function") this.sfx.playWoodBurn();
+              this._addPopup(bw.x + bw.w / 2, bw.y - 4, "IGNITED!", "#ff9b38");
+            }
+            ignited = true;
+            break;
+          }
+        }
+        if (ignited) continue;
+
+        for (const dtTree of this.stage.deadTrees || []) {
+          if (dtTree.state === "ash") continue;
+          if (
+            p.x >= dtTree.trunkX - 3 &&
+            p.x <= dtTree.trunkX + dtTree.trunkW + 3 &&
+            p.y >= dtTree.y - dtTree.h &&
+            p.y <= dtTree.y
+          ) {
+            if (dtTree.state === "intact") {
+              dtTree.state = "burning";
+              dtTree.burnTimer = 0;
+              if (typeof this.sfx.playWoodBurn === "function") this.sfx.playWoodBurn();
+              this._addPopup(dtTree.x, dtTree.y - 30, "SLOW BURN...", "#ff9b38");
+            }
+            ignited = true;
+            break;
+          }
+        }
+        if (ignited) continue;
+      }
+
+      // Stop projectiles hitting solid walls/doors (bouncing bog_bubbles bounce off floor slabs!)
       let blocked = false;
       if (!p.groundSkim) {
         for (const s of solids) {
           if (p.x >= s.x && p.x <= s.x + s.w && p.y >= s.y && p.y <= s.y + s.h) {
-            blocked = true;
+            if (p.bounces > 0 && p.vy > 0 && p.y <= s.y + 8) {
+              p.y = s.y - 1;
+              p.vy = -Math.max(46, Math.abs(p.vy) * 0.85);
+              p.bounces -= 1;
+            } else {
+              blocked = true;
+            }
             break;
           }
         }
@@ -3898,7 +4799,7 @@ export class GrasslandGameScene {
             p.y >= e.y - e.h &&
             p.y <= e.y
           ) {
-            this._damageEnemy(e, p.damage, Math.sign(p.vx) * 14);
+            this._damageEnemy(e, p.damage, Math.sign(p.vx) * 14, Boolean(p.isFireArrow));
             hit = true;
             break;
           }
@@ -3946,23 +4847,30 @@ export class GrasslandGameScene {
     const h = this.hero;
     for (const p of this.stage.pickups) {
       if (p.collected) continue;
-      const rx = p.type === "c4" ? 24 : 10;
-      const ry = p.type === "c4" ? 42 : 13;
+      const rx = p.type === "c4" || p.type === "fire_arrows" ? 24 : 10;
+      const ry = p.type === "c4" || p.type === "fire_arrows" ? 42 : 13;
       if (Math.abs(h.x - p.x) < rx && Math.abs(h.y - 8 - p.y) < ry) {
         p.collected = true;
-        this.sfx.playPickup();
-        if (p.type === "c4") {
-          h.hasC4 = true;
-          this._addPopup(p.x, p.y - 14, "GOT C4!", "#ffe28a");
-        } else if (p.type === "potion") {
-          this.questState.potions += 1;
-          this._addPopup(p.x, p.y - 10, "+1 Potion", "#ffb3c1");
+        if (p.type === "fire_arrows") {
+          h.hasFireArrows = true;
+          if (typeof this.sfx.playFireArrow === "function") this.sfx.playFireArrow();
+          else this.sfx.playPickup();
+          this._addPopup(p.x, p.y - 16, "FIRE ARROWS UNLOCKED!", "#ffca3a");
         } else {
-          this.questState.acorns += 5;
-          this.questState.xp += 10;
-          this.stageStats.acornsEarned += 5;
-          this.stageStats.xpEarned += 10;
-          this._addPopup(p.x, p.y - 10, "+5 Acorns", "#fff1a8");
+          this.sfx.playPickup();
+          if (p.type === "c4") {
+            h.hasC4 = true;
+            this._addPopup(p.x, p.y - 14, "GOT C4!", "#ffe28a");
+          } else if (p.type === "potion") {
+            this.questState.potions += 1;
+            this._addPopup(p.x, p.y - 10, "+1 Potion", "#ffb3c1");
+          } else {
+            this.questState.acorns += 5;
+            this.questState.xp += 10;
+            this.stageStats.acornsEarned += 5;
+            this.stageStats.xpEarned += 10;
+            this._addPopup(p.x, p.y - 10, "+5 Acorns", "#fff1a8");
+          }
         }
       }
     }
@@ -4001,12 +4909,78 @@ export class GrasslandGameScene {
     const isVolcano = this.stage.theme === "volcano";
     const isMine = this.stage.theme === "mine";
     const isSnow = this.stage.theme === "snowy_peaks";
+    const isSwamp = this.stage.theme === "swamp";
 
     pctx.clearRect(0, 0, PW, PH);
 
-    // 1. Sky / Underwater / Volcano / Dark Mine / Snowy Peaks Aurora Parallax Background
+    // 1. Sky / Underwater / Volcano / Dark Mine / Snowy Peaks / Dreary Swamp Parallax Background
     const skyShift = Math.round(-camY * 0.25);
-    if (isSnow) {
+    if (isSwamp) {
+      // Dreary olive-teal twilight bog sky bands
+      pctx.fillStyle = "#0e1a19";
+      pctx.fillRect(0, 0, PW, PH);
+      pctx.fillStyle = "#162925";
+      pctx.fillRect(0, Math.max(0, 26 + Math.round(skyShift * 0.5)), PW, PH);
+      pctx.fillStyle = "#203831";
+      pctx.fillRect(0, Math.max(0, 62 + Math.round(skyShift * 0.5)), PW, PH);
+      pctx.fillStyle = "#2c473b";
+      pctx.fillRect(0, Math.max(0, 98 + Math.round(skyShift * 0.5)), PW, PH);
+
+      // Hazy misty moon peeking through swamp clouds
+      const moonX = Math.round(PW * 0.78 - (camX * 0.02) % 36);
+      const moonY = 22 + Math.round(skyShift * 0.2);
+      pctx.fillStyle = "#c9d9be";
+      pctx.fillRect(moonX - 6, moonY - 5, 12, 10);
+      pctx.fillRect(moonX - 5, moonY - 6, 10, 12);
+      pctx.fillStyle = "#e8f2db";
+      pctx.fillRect(moonX - 4, moonY - 4, 8, 8);
+      blooms.push({
+        x: moonX,
+        y: moonY,
+        r: 36,
+        inner: "rgba(195, 225, 185, 0.28)",
+        outer: "rgba(110, 160, 120, 0)",
+      });
+
+      // Far parallax gnarled swamp cypress treeline silhouettes (keyed by world index so heights stay fixed!)
+      const treeStep = 44;
+      const treeOff = Math.floor(camX * 0.18);
+      const baseTree = Math.floor(treeOff / treeStep);
+      const shiftX = ((treeOff % treeStep) + treeStep) % treeStep;
+      for (let i = -1; i < Math.ceil(PW / treeStep) + 2; i += 1) {
+        const wIdx = baseTree + i;
+        const tx = i * treeStep - shiftX;
+        const hIdx = (((wIdx * 7) % 3) + 3) % 3;
+        const th = 54 + hIdx * 12;
+        pctx.fillStyle = "#13221f";
+        pctx.fillRect(tx + 12, PH - th, 8, th);
+        pctx.fillRect(tx + 2, PH - th - 8, 28, 12);
+        pctx.fillStyle = "#1a2e28";
+        pctx.fillRect(tx + 5, PH - th + 4, 2, 12 + hIdx * 3);
+        pctx.fillRect(tx + 22, PH - th + 4, 2, 10 + hIdx * 4);
+      }
+
+      // Drifting low marsh fog ribbons across the bog horizon
+      for (let i = 0; i < 5; i += 1) {
+        const fx = Math.round(
+          (((i * 74 + this.time * (3.5 + (i % 2) * 1.5) - camX * 0.3) % (PW + 72)) + (PW + 72)) % (PW + 72) - 36,
+        );
+        const fy = 86 + (i % 3) * 14 + Math.round(skyShift * 0.4);
+        pctx.fillStyle = "rgba(155, 195, 165, 0.11)";
+        pctx.fillRect(fx, fy, 52, 6);
+        pctx.fillRect(fx + 8, fy - 2, 34, 3);
+      }
+
+      // Eerie pale-lime marsh fireflies drifting in the mist
+      for (let i = 0; i < 10; i += 1) {
+        const fx = Math.round(
+          (((i * 41 + Math.sin(this.time * 0.8 + i) * 9 - camX * 0.5) % (PW + 16)) + (PW + 16)) % (PW + 16) - 8,
+        );
+        const fy = Math.round(32 + ((i * 21) % 76) + Math.cos(this.time * 1.4 + i) * 5);
+        pctx.fillStyle = i % 2 === 0 ? "#a9ff68" : "#d9ffe6";
+        pctx.fillRect(fx, fy, 1, 1);
+      }
+    } else if (isSnow) {
       // Crisp Arctic Twilight Sky bands
       pctx.fillStyle = "#0c1b36";
       pctx.fillRect(0, 0, PW, PH);
@@ -4389,11 +5363,16 @@ export class GrasslandGameScene {
       }
     }
 
-    // 3. Tall Background Alpine Pine Trees & Scenery Props
+    // 3. Tall Background Alpine Pine Trees, Swamp Cypress Trees & Scenery Props
     for (const pine of this.stage.pines || []) {
       const sx = pine.x - camX;
       if (sx < -32 || sx > PW + 32) continue;
       drawTallPineTree(pctx, sx, pine.y - camY, pine.h || 58);
+    }
+    for (const cyp of this.stage.cypressTrees || []) {
+      const sx = cyp.x - camX;
+      if (sx < -36 || sx > PW + 36) continue;
+      drawSwampCypress(pctx, cyp, sx, cyp.y - camY);
     }
     for (const prop of this.stage.scenery) {
       const sx = prop.x - camX;
@@ -4554,14 +5533,51 @@ export class GrasslandGameScene {
       if (sx < -10 || sx > PW + 10) continue;
       drawHangingIcicle(pctx, ic, sx, ic.y - camY, this.time, blooms);
     }
+    for (const bog of this.stage.shallowBogs || []) {
+      const sx = bog.x - camX;
+      if (sx + bog.w < -8 || sx > PW + 8) continue;
+      drawShallowBog(pctx, bog, sx, bog.y - camY, this.time);
+    }
+    for (const bw of this.stage.burnableWoods || []) {
+      const sx = bw.x - camX;
+      if (sx + bw.w < -16 || sx > PW + 16) continue;
+      drawBurnableWood(pctx, bw, sx, bw.y - camY, this.time, blooms);
+    }
+    for (const dtTree of this.stage.deadTrees || []) {
+      const sx = dtTree.x - camX;
+      if (sx < -60 || sx > PW + 60) continue;
+      drawDeadBareTree(pctx, dtTree, sx, dtTree.y - camY, this.time, blooms);
+    }
 
-    // 7. Elevated jump-through platforms (mossy, forest, volcanic basalt, mine timber, snowy/ice, or secret return cap)
+    // 7. Elevated jump-through platforms (mossy, forest, volcanic basalt, mine timber, snowy/ice, swamp, or secret return cap)
     for (const plat of this.stage.platforms) {
+      let deadTreeParent = null;
+      if (plat.deadTreeId) {
+        deadTreeParent = (this.stage.deadTrees || []).find((t) => t.id === plat.deadTreeId);
+        if (deadTreeParent && deadTreeParent.state === "ash") continue;
+      }
       const sx = Math.round(plat.x - camX);
       const sy = Math.round(plat.y - camY);
       if (sx + plat.w < -4 || sx > PW + 4 || sy < -12 || sy > PH + 12) continue;
       if (plat.style === "ghost_return") {
         drawGhostBlock(pctx, { x: plat.x, y: plat.y, w: plat.w, h: plat.h }, sx, sy, this.time, blooms);
+      } else if (plat.style === "dead_branch") {
+        const charred = deadTreeParent && deadTreeParent.state === "burning";
+        pctx.fillStyle = "#1f1610";
+        pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
+        pctx.fillStyle = charred ? "#332922" : "#4f4034";
+        pctx.fillRect(sx, sy, plat.w, plat.h);
+        pctx.fillStyle = charred ? "#626866" : "#6e5a49";
+        pctx.fillRect(sx + 1, sy, Math.max(2, plat.w - 2), 2);
+      } else if (plat.style === "moss" || isSwamp) {
+        pctx.fillStyle = "#18211b";
+        pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
+        pctx.fillStyle = "#3e6e40";
+        pctx.fillRect(sx, sy, plat.w, 2);
+        pctx.fillStyle = "#699c58";
+        pctx.fillRect(sx, sy, plat.w, 1);
+        pctx.fillStyle = "#384232";
+        pctx.fillRect(sx, sy + 2, plat.w, plat.h - 2);
       } else if (plat.style === "snow_arch") {
         pctx.fillStyle = "#131c2b";
         pctx.fillRect(sx - 1, sy - 1, plat.w + 2, plat.h + 2);
@@ -4680,24 +5696,33 @@ export class GrasslandGameScene {
       drawFallingLavaRock(pctx, rock, sx, rock.y - camY, rock.floorY - camY, this.time, blooms);
     }
 
-    // 10. Hero Scarf Squirrel (Scuba Diving Suit underwater, or cozy Winter Beanie Pip on Snowy Peaks!)
+    // 10. Hero Scarf Squirrel (Scuba Suit underwater, Winter Beanie on Snowy Peaks, Fire Arrows & Quagmire sink in Swamp!)
     const heroSx = this.hero.x - camX;
-    const heroSy = this.hero.y - camY;
+    const heroSy = this.hero.y + Math.round(this.hero.quagmireDepth || 0) - camY;
     drawHeroSprite(
       pctx,
       heroSx,
       heroSy,
       {
         facing: this.hero.facing,
-        action: this.hero.action,
+        action: this.hero.dying ? "ko" : this.hero.action,
         actionProgress: this.hero.actionDuration > 0 ? this.hero.actionTimer / this.hero.actionDuration : 0,
         invulnTimer: this.hero.invulnTimer,
         underwater: isOcean,
         winter: Boolean(this.stage.winterHero),
+        fireArrows: Boolean(this.hero.hasFireArrows),
+        koTimer: this.hero.deathTimer || 0,
       },
       this.time,
       blooms,
     );
+
+    // 10b. Stage 7 Sinking Quagmire Bog foreground lip (drawn over Pip's lower feet as he sinks — head ALWAYS above!)
+    for (const q of this.stage.quagmires || []) {
+      const sx = q.x - camX;
+      if (sx + q.w < -12 || sx > PW + 12) continue;
+      drawQuagmireBog(pctx, q, sx, q.y - camY, this.time, blooms);
+    }
 
     // 11. Projectiles
     for (const proj of this.projectiles) {
@@ -4783,7 +5808,7 @@ export class GrasslandGameScene {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(this.pixCanvas, 0, 0, PW, PH, shakeX, shakeY, W, H);
 
-    // Sunlit / Forest Canopy / Underwater Caustic / Aurora Borealis HD god-rays (disabled inside Mine!)
+    // Sunlit / Forest Canopy / Underwater Caustic / Aurora Borealis / Misty Swamp HD god-rays (disabled inside Mine!)
     const inSnowVault =
       isSnow &&
       this.stage.secretRoom &&
@@ -4794,11 +5819,13 @@ export class GrasslandGameScene {
       ? 0
       : isOcean
         ? 0.78
-        : isSnow
-          ? inSnowVault
-            ? 0
-            : 0.72
-          : Math.max(0, 1 - camY / 45);
+        : isSwamp
+          ? 0.55
+          : isSnow
+            ? inSnowVault
+              ? 0
+              : 0.72
+            : Math.max(0, 1 - camY / 45);
     ctx.globalCompositeOperation = "screen";
     if (surfaceVis > 0.05) {
       for (let i = 0; i < 3; i += 1) {
@@ -4807,6 +5834,9 @@ export class GrasslandGameScene {
         if (isOcean) {
           rayGrad.addColorStop(0, "rgba(110, 240, 255, 0.16)");
           rayGrad.addColorStop(1, "rgba(70, 185, 225, 0)");
+        } else if (isSwamp) {
+          rayGrad.addColorStop(0, `rgba(145, 200, 140, ${0.12 * surfaceVis})`);
+          rayGrad.addColorStop(1, "rgba(85, 130, 95, 0)");
         } else if (isSnow) {
           rayGrad.addColorStop(0, `rgba(118, 245, 220, ${0.15 * surfaceVis})`);
           rayGrad.addColorStop(0.55, `rgba(145, 195, 255, ${0.08 * surfaceVis})`);
@@ -4844,13 +5874,23 @@ export class GrasslandGameScene {
     }
     ctx.restore();
 
-    // Subtle HD-2D atmospheric vignette (deeper cozy lantern-lit subterranean darkness in Stage 5 Mine!)
+    // Subtle HD-2D atmospheric vignette (deeper cozy lantern-lit darkness in Mine, dreary fog in Swamp!)
     ctx.save();
     const vig = ctx.createRadialGradient(W / 2, H / 2, W * (isMine ? 0.22 : 0.28), W / 2, H / 2, W * 0.65);
     vig.addColorStop(0, "rgba(18, 22, 34, 0)");
-    vig.addColorStop(1, isMine ? "rgba(8, 7, 16, 0.48)" : "rgba(18, 22, 34, 0.24)");
+    vig.addColorStop(
+      1,
+      isMine ? "rgba(8, 7, 16, 0.48)" : isSwamp ? "rgba(10, 20, 16, 0.36)" : "rgba(18, 22, 34, 0.24)",
+    );
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
+
+    // Gentle pre-dialog dim as Pip's KO beat settles right before the Game Over dialog fades in
+    if (this.hero.dying && this.hero.deathTimer >= 1.35) {
+      const dimAlpha = Math.min(1, (this.hero.deathTimer - 1.35) / 0.5) * 0.36;
+      ctx.fillStyle = `rgba(10, 14, 24, ${dimAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // Floating crisp RPG popups
     ctx.font = '800 18px "Trebuchet MS", system-ui, sans-serif';
